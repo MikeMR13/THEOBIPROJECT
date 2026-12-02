@@ -204,3 +204,18 @@ body.in-studio>main{max-width:none;margin:0;padding:0}body.in-studio .s2{margin:
  .s2-work .cv{max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){.s2-work{transition:none}}
+/* Página del equipo unificada: pestañas + panel; la vista previa real queda a la derecha. */
+.pf-side{position:sticky;top:calc(var(--hdr,64px) + 64px);display:grid;grid-template-rows:auto minmax(0,1fr);max-height:calc(100vh - var(--hdr,64px) - 84px);min-width:0}
+.pf-side .pf-panel{position:static;max-height:none;min-height:0;border-top:none}
+.pf-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#0f0e0b;border:1px solid #2f2a20}
+.pf-tabs button{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 6px;background:none;border:none;border-right:1px solid #2f2a20;border-bottom:1px solid #2f2a20;color:#a89f8a;font:600 12px/1.25 'IBM Plex Sans',sans-serif;text-align:center;cursor:pointer}
+.pf-tabs button:nth-child(3n){border-right:none}.pf-tabs button:nth-last-child(-n+3){border-bottom:none}
+.pf-tabs button:hover{color:var(--paper)}.pf-tabs button.on{background:#14120d;color:var(--paper);box-shadow:inset 0 -3px 0 var(--gold)}
+.pf-tabs button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.pf-dot{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:#f59e7a}
+.pf-pvhint{font-size:11px}
+.pf-frame.pf-pick .tp2-hero:hover,.pf-frame.pf-pick .tp2-ed:hover,.pf-frame.pf-pick .tp2-links:hover,.pf-frame.pf-pick .tp2-sec:hover,.pf-frame.pf-pick .tp2-stats:hover,.pf-frame.pf-pick .tp2-ann:hover,.pf-frame.pf-pick .tp2-next:hover{outline:2px dashed var(--gold);outline-offset:2px;cursor:pointer}
+.pf-g .pf-link{grid-template-columns:96px minmax(0,1fr);font-size:13px}.pf-g .pf-link input,.pf-g .pf-slug input,.pf-g textarea,.pf-g select{font-size:14px}
+.pf-g .pf-reader>div{padding:14px}.pf-g .pf-logo{width:72px;height:72px}
+@container (max-width:920px){.pf-side{position:static;max-height:none}}
+@media(max-width:767px){.pf-tabs,.pf-pvhint{display:none}}

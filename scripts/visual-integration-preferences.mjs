@@ -68,7 +68,7 @@ assert(!noOrnHTML.includes('tp2-orn'),'Omitir adornos seleccionados por el equip
 
 contains(studio,'id="pf-msim"','selector de temporadas del Studio móvil');
 contains(studio,'UI.mobDeco ? { ...previewBase, seasons: { ...previewBase?.seasons, deco: UI.mobDeco } }','vista previa móvil aislada');
-contains(studio,'TP.render(D, previewDesign','reutilización del diseño original en vista previa');
+contains(studio,'TP.render(data, previewDesign','reutilización del diseño original en vista previa');
 contains(studio,"sb.rpc('team_design_save'","guardado del diseño del equipo");
 contains(studio,"team_design_publish","publicación existente del diseño");
 contains(studioCSS,'.pf-panel,#pf-pub,#pf-discard,.pf-pvbar .pf-seg{display:none}','edición oculta en teléfonos');

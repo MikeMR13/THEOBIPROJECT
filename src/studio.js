@@ -41,13 +41,13 @@ export function createStudio(ctx){
     toast('Las fechas que programes se tomarán en ' + (tz() === devTz() ? 'la hora de tu dispositivo' : 'la hora del equipo') + ' (' + tzName() + ')'); });
   const busy = async (btn, fn) => { if (btn?.disabled) return; if (btn) { btn.disabled = true; btn.dataset.l = btn.textContent; btn.textContent = 'Un momento…'; } try { return await fn(); } catch (e) { toast(e.hint || e.message || 'Error'); } finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.l; } } };
   const ROLE_L = { owner: 'Propietario', admin: 'Administrador', translator: 'Traductor', editor: 'Editor', proofreader: 'Corrector', collaborator: 'Colaborador' };
-  const NAV = [['/estudio','総','Resumen'],['/estudio/anuncios','告','Anuncios'],['/estudio/obras','作','Obras'],['/estudio/glosario','語','Glosario'],['/estudio/importar','入','Importar'],['/estudio/multimedia','画','Multimedia'],['/estudio/flujo','流','Flujo de trabajo'],['/estudio/comunidad','評','Comunidad'],['/estudio/estadisticas','統','Estadísticas'],['/estudio/descargas','落','Descargas'],['/estudio/perfil','顔','Página del equipo'],['/estudio/preferencias','彩','Preferencias'],['/estudio/equipo','班','Equipo'],['/estudio/bitacora','録','Bitácora','log']];
+  const NAV = [['/estudio','総','Resumen'],['/estudio/anuncios','告','Anuncios'],['/estudio/obras','作','Obras'],['/estudio/glosario','語','Glosario'],['/estudio/importar','入','Importar'],['/estudio/multimedia','画','Multimedia'],['/estudio/flujo','流','Flujo de trabajo'],['/estudio/comunidad','評','Comunidad'],['/estudio/estadisticas','統','Estadísticas'],['/estudio/descargas','落','Descargas'],['/estudio/perfil','顔','Página del equipo'],['/estudio/equipo','班','Equipo'],['/estudio/bitacora','録','Bitácora','log']];
   const CRUMB = { '/estudio': 'RESUMEN', '/estudio/obras': 'OBRAS', '/estudio/nueva': 'NUEVA OBRA', '/estudio/glosario': 'GLOSARIO', '/estudio/importar': 'IMPORTAR', '/estudio/multimedia': 'MULTIMEDIA', '/estudio/equipo': 'EQUIPO', '/estudio/flujo': 'FLUJO DE TRABAJO', '/estudio/preferencias': 'PREFERENCIAS', '/estudio/anuncios': 'ANUNCIOS', '/estudio/perfil': 'PÁGINA DEL EQUIPO', '/estudio/bitacora': 'BITÁCORA', '/estudio/comunidad': 'COMUNIDAD', '/estudio/estadisticas': 'ESTADÍSTICAS', '/estudio/descargas': 'DESCARGAS', '/estudio/obra': 'OBRAS · FICHA' };
   // Las agrupaciones son visuales: las rutas y los permisos siguen definidos en NAV.
   const NAV_GROUPS = [
     ['PUBLICACIONES Y CONTENIDO', ['/estudio','/estudio/obras','/estudio/importar','/estudio/multimedia','/estudio/glosario','/estudio/flujo']],
     ['DIFUSIÓN Y SEGUIMIENTO', ['/estudio/anuncios','/estudio/comunidad','/estudio/estadisticas','/estudio/descargas']],
-    ['IDENTIDAD Y GESTIÓN', ['/estudio/perfil','/estudio/preferencias','/estudio/equipo','/estudio/bitacora']]
+    ['IDENTIDAD Y GESTIÓN', ['/estudio/perfil','/estudio/equipo','/estudio/bitacora']]
   ];
   const studioNav = t => NAV_GROUPS.map(([name, paths]) => {
     const list = paths.map(h => NAV.find(n => n[0] === h)).filter(n => n && (!n[3] || can(n[3])));
@@ -687,7 +687,7 @@ export function createStudio(ctx){
         const vLock = c => { const v = VOL[c.volume_id]; return v && v.access && v.access !== 'public' && !(v.access_until && new Date(v.access_until) <= new Date()) ? v : null; }, isL = c => c.access !== 'public' || !!vLock(c);
         const drawL = () => { const b = B(); if (!b) return; const byV = {}; CH.forEach(c => (byV[c.volume_id || '_'] ||= []).push(c));
           b.innerHTML = `<div style="display:grid;gap:14px;margin-top:10px">
-            ${conn ? '' : '<p class="mono" style="margin:0;padding:10px;border:1px solid #f59e7a;color:#f59e7a;font-size:12px">Tu equipo aún no conecta Patreon (Estudio › Página del equipo). Puedes configurar los bloqueos, pero nadie podrá desbloquearlos como mecenas hasta conectarlo.</p>'}
+            ${conn ? '' : '<p class="mono" style="margin:0;padding:10px;border:1px solid #f59e7a;color:#f59e7a;font-size:12px">Tu equipo aún no conecta Patreon (Estudio › Página del equipo › Enlaces y apoyo). Puedes configurar los bloqueos, pero nadie podrá desbloquearlos como mecenas hasta conectarlo.</p>'}
             <div style="display:grid;gap:8px;padding:12px;border:1px solid #2f2a20;background:#16140f"><b>Obra completa</b>
               <span style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="lk-s" ${dis} style="flex:1 1 240px">${opts(enc(SA.access, SA.access_min_price))}</select>
               <label class="mono" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="lk-auto" ${autoReleaseEnabled ? 'checked' : ''} ${dis}> Liberar automáticamente (opcional)</label>
@@ -1001,103 +1001,277 @@ export function createStudio(ctx){
     $('#lmore')?.addEventListener('click', () => { F.n += 100; log(); });
   }
 
-  // página del equipo
+  // ---------- Página del equipo: identidad, contenido, apariencia y temporadas en un solo borrador ----------
   const LANGS = [['ja','Japonés'],['ko','Coreano'],['zh','Chino'],['en','Inglés']];
   const LINKS = [['website','Sitio web','https://…'],['patreon','Patreon','https://patreon.com/…'],['kofi','Ko-fi','https://ko-fi.com/…'],['discord','Discord','https://discord.gg/…'],['twitter','X / Twitter','https://x.com/…']];
-  const SECTS = [['show_featured','Obra destacada'],['show_stats','Estadísticas'],['show_works','Obras'],['show_members','Integrantes']];
+  // Ajustes viejos de «Secciones visibles» y «Obra destacada»: se convierten al orden y a las destacadas del diseño.
+  const LEGACY_SECT = { show_featured: 'featured', show_stats: 'stats', show_works: 'works', show_members: 'members' };
+  const LEGACY_KEYS = [...Object.keys(LEGACY_SECT), 'featured_works'];
+  const PTABS = [['identidad', 'Identidad'], ['contenido', 'Contenido'], ['apariencia', 'Apariencia'], ['animacion', 'Animación y temporadas'], ['enlaces', 'Enlaces y apoyo'], ['ajustes', 'Ajustes']];
+  const PKEYS = { identidad: { p: ['name', 'slug', 'bio', 'langs', 'avatar_path', 'banner_path', 'show_team_logo', 'show_reader_logo'], d: ['motto'] }, contenido: { d: ['order', 'hidden', 'featured'] },
+    apariencia: { d: ['theme', 'template', 'bg', 'accent', 'font', 'cover', 'button', 'logo', 'pattern', 'patternOp', 'custom'] }, animacion: { d: ['anim', 'intensity', 'part', 'seasons'] }, enlaces: { p: ['links'] }, ajustes: { p: ['timezone', 'anniversary', 'anniversary_msg'] } };
+  const PSECT = [['.tp2-links', 'enlaces'], ['.tp2-sec,.tp2-stats,.tp2-ann,.tp2-next,.tp2-feat,.tp2-greet', 'contenido'], ['.tp2-hero,.tp2-ed,.tp2-name,.tp2-motto,.tp2-meta,.tp2-bio,.tp2-logo', 'identidad']];
+  // La antigua ruta /estudio/preferencias abre la pestaña de apariencia de la página unificada.
+  async function prefs(){ const s = new URLSearchParams(location.search).get('s'); history.replaceState({}, '', '/estudio/perfil?s=' + (PTABS.some(t => t[0] === s) ? s : 'apariencia')); return profile(); }
   async function profile(){
     if (!(await ensure())) return;
-    const [{ data: t }, { data: works }, { mem }] = await Promise.all([
-      sb.from('teams').select('id,slug,name,bio,color,langs,settings,avatar_path,banner_path,anniversary,anniversary_msg').eq('id', T.team.id).single(),
-      sb.from('series').select('id,slug,title,short,synopsis,cover_path,translation_status,theme').eq('team_id', T.team.id).is('archived_at', null).order('title'),
-      teamMembers()]);
-    const edit = can('profile'), S0 = t.settings || {};
-    const D = { name: t.name, slug: t.slug, bio: t.bio || '', aniv: t.anniversary || '', anivMsg: t.anniversary_msg || '', color: t.color || '#f2c230', langs: [...(t.langs || [])], avatar: t.avatar_path, banner: t.banner_path,
-      feat: S0.featured_works || '', links: Object.fromEntries(LINKS.map(([k]) => [k, S0[k] || ''])), sect: Object.fromEntries(SECTS.map(([k]) => [k, S0[k] !== false])),
-      logoUpd: S0.show_team_logo !== false, logoReader: S0.show_reader_logo !== false, tz: S0.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone };
-    const cnt = {}; if (works?.length) { const { data: cc } = await sb.from('chapters').select('series_id').in('series_id', works.map(w => w.id)).eq('status', 'published').is('deleted_at', null).limit(5000); (cc || []).forEach(c => cnt[c.series_id] = (cnt[c.series_id] || 0) + 1); }
-    const dis = edit ? '' : 'disabled';
-    app.innerHTML = shell('Página del equipo', `<div class="pfx">
-      <form class="pf-form" id="pf">
-        ${edit ? '' : '<p class="st-card" style="margin:0">Tu rol puede ver esta página, pero no editarla.</p>'}
-        <h2>Datos públicos</h2>
-        <label>Nombre del equipo<input name="name" maxlength="80" required value="${esc(D.name)}" ${dis}></label>
-        <label>Dirección<span class="pf-slug"><span class="mono">obi.lat/equipo/</span><input name="slug" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" required value="${esc(D.slug)}" ${dis}></span><small class="mono">Solo minúsculas, números y guiones. Si la cambias, los enlaces viejos dejarán de funcionar.</small></label>
-        <label><span class="pf-lh">Presentación<span class="mono" id="biocount">${D.bio.length}/600</span></span><textarea name="bio" rows="4" maxlength="600" ${dis}>${esc(D.bio)}</textarea></label>
-        <label>Aniversario del equipo<input type="date" name="anniversary" value="${esc(D.aniv)}" ${dis}><small class="mono">Si la dejas vacía se usa la fecha en que el equipo se creó en el Obi. Sale en el Calendario, con un sello en tu página ese día y un aviso a quien sigue sus obras.</small></label>
-        <label><span class="pf-lh">Mensaje de aniversario<span class="mono" id="anivcount">${D.anivMsg.length}/200</span></span><input name="anniversary_msg" maxlength="200" placeholder="Ej.: ¡Gracias por leer con nosotros!" value="${esc(D.anivMsg)}" ${dis}><small class="mono">Si lo dejas vacío: «N años de ${esc(D.name)}».</small></label>
-        <div class="pf-g"><span class="pf-l">Color del equipo</span><span class="rl-sw" role="radiogroup" aria-label="Color del equipo">${SWATCH.map(c => `<button type="button" role="radio" aria-checked="${D.color === c}" aria-label="${c}" data-pc="${c}" style="background:${c}" ${dis}></button>`).join('')}</span></div>
-        <div class="pf-g"><span class="pf-l">Traducimos del</span><span class="ed-chips">${LANGS.map(([k, l]) => `<button type="button" class="ed-chip ${D.langs.includes(k) ? 'on' : ''}" aria-pressed="${D.langs.includes(k)}" data-lang="${k}" ${dis}>${l}</button>`).join('')}</span></div>
-        <div class="pf-g"><span class="pf-l">Logo</span><span class="pf-up"><span class="pf-logo" id="logobox"></span><span style="display:grid;gap:6px"><label class="btn ghost pf-file">${D.avatar ? 'Cambiar logo' : 'Subir logo'}<input type="file" id="flogo" accept="image/png,image/webp,image/jpeg" hidden ${dis}></label><small class="mono">PNG transparente · mínimo 512×512 · hasta 1 MB</small>${D.avatar && edit ? '<button type="button" class="lnk danger" id="nologo">Quitar logo</button>' : ''}</span></span>
-          <label class="tb-inl"><input type="checkbox" id="lu" ${D.logoUpd ? 'checked' : ''} ${dis}> En la lista de actualizaciones</label><label class="tb-inl"><input type="checkbox" id="lr" ${D.logoReader ? 'checked' : ''} ${dis}> Al inicio de cada capítulo, en lugar de «Traducido por…»</label></div>
-        <div class="pf-g"><span class="pf-l">Portada del perfil</span><span class="pf-up"><label class="btn ghost pf-file">${D.banner ? 'Cambiar portada' : 'Subir portada'}<input type="file" id="fban" accept="image/png,image/jpeg,image/webp" hidden ${dis}></label><small class="mono">1600×400 recomendado · hasta 3 MB. Sin portada se usa el color del equipo.</small>${D.banner && edit ? '<button type="button" class="lnk danger" id="noban">Quitar</button>' : ''}</span></div>
-        <label>Zona horaria del equipo<select name="tz" ${dis}>${[...TZS, ...(TZS.some(x => x[0] === D.tz) ? [] : [[D.tz, D.tz.replace(/_/g, ' ')]])].map(([k, l]) => `<option value="${k}" ${k === D.tz ? 'selected' : ''}>${l} · ${new Date().toLocaleTimeString('es-MX', { timeZone: k, hour: '2-digit', minute: '2-digit' })}</option>`).join('')}</select><small class="mono">Es la hora de referencia del equipo. Cada integrante programa con la hora de su dispositivo y, junto al campo de fecha, puede cambiar a esta. Los lectores ven cada lanzamiento en su propia hora.</small></label>
-        <label>Obra destacada<select name="feat" ${dis}><option value="">Ninguna</option>${(works || []).map(w => `<option value="${w.slug}" ${D.feat === w.slug ? 'selected' : ''}>${esc(w.short || w.title)}</option>`).join('')}</select></label>
-        <div class="pf-g"><span class="pf-l">Secciones visibles</span>${SECTS.map(([k, l]) => `<label class="tb-inl"><input type="checkbox" data-sect="${k}" ${D.sect[k] ? 'checked' : ''} ${dis}> ${l}</label>`).join('')}</div>
-        <div class="pf-g"><span class="pf-l">Redes y apoyo</span>${LINKS.map(([k, l, ph]) => `<label class="pf-link">${l}<input type="url" data-link="${k}" value="${esc(D.links[k])}" placeholder="${ph}" ${dis}></label>`).join('')}</div>
-        <div class="pf-g" id="pt-team"></div>
-        ${edit ? '<span class="pf-save"><span class="mono" id="pfstate"></span><button class="btn" id="pfsave">Guardar página</button></span>' : ''}
-      </form>
-      <div class="pf-pv"><span class="mono" id="pvurl"></span><div id="pv"></div></div></div>`, '/estudio/perfil');
-    bindPicker(profile);
-    import('/patreon.js?v=1').then(m => m.campaignBox(document.getElementById('pt-team'), { sb, url, esc, toast, owner: T.team.id, edit }));
-    const f = $('#pf'); let dirty = false;
-    const draw = () => {
-      const feat = (works || []).find(w => w.slug === D.feat), c = D.color, logo = D.avatar ? media(D.avatar) : '';
-      $('#pvurl').textContent = 'VISTA PÚBLICA · obi.lat/equipo/' + D.slug;
-      $('#logobox').innerHTML = logo ? `<img src="${esc(logo)}" alt="Logo actual">` : '<span class="mono">Sin logo</span>';
-      const langs = LANGS.filter(([k]) => D.langs.includes(k)).map(x => x[1]).join(' · ');
-      $('#pv').innerHTML = `<div class="pf-card"><div class="pf-ban" style="${D.banner ? `background:url('${esc(media(D.banner))}') center/cover` : `background:linear-gradient(135deg, ${c}, #14120d)`}"></div>
-        <div class="pf-in"><span class="pf-av" style="color:${c}">${logo ? `<img src="${esc(logo)}" alt="">` : esc(ini(D.name))}</span>
-        <div style="display:grid;gap:4px"><b class="pf-name">${esc(D.name)}</b><span class="mono">${[langs ? 'Del ' + langs.toLowerCase() : '', (works || []).length + ((works || []).length === 1 ? ' obra' : ' obras'), mem.length + (mem.length === 1 ? ' integrante' : ' integrantes')].filter(Boolean).join(' · ')}</span></div>
-        ${D.bio ? `<p class="pf-bio">${esc(D.bio)}</p>` : ''}
-        <span class="ed-chips">${LINKS.filter(([k]) => D.links[k]).map(([k, l]) => `<span class="pf-chip" style="border-color:${c};color:${c}">${l}</span>`).join('')}</span>
-        ${D.sect.show_featured && feat ? `<div class="pf-feat" style="border-left-color:${c}"><span class="pf-cv" style="${feat.cover_path ? `background:url('${esc(media(feat.cover_path))}') center/cover` : ''}"></span><span style="display:grid;gap:4px;align-content:start;min-width:0"><span class="mono" style="color:${c}">OBRA DESTACADA</span><b>${esc(feat.title)}</b><span class="pf-syn">${esc(feat.synopsis || '')}</span></span></div>` : ''}
-        ${D.sect.show_stats ? `<div class="pf-stats">${[[(works || []).length, 'OBRAS'], [Object.values(cnt).reduce((a, b) => a + b, 0), 'CAPÍTULOS'], [mem.length, 'INTEGRANTES']].map(([v, k]) => `<span><b>${v}</b><span class="mono">${k}</span></span>`).join('')}</div>` : ''}
-        ${D.sect.show_works && works?.length ? `<div class="pf-sec"><span class="mono">OBRAS</span>${works.map(w => `<span class="pf-w"><span class="pf-cv sm" style="border-top-color:${wcolor(w)};${w.cover_path ? `background:url('${esc(media(w.cover_path))}') center/cover` : ''}"></span><span><b>${esc(w.short || w.title)}</b><small>${cnt[w.id] || 0} cap. · ${(TLS[w.translation_status] || ['—'])[0]}</small></span></span>`).join('')}</div>` : ''}
-        ${D.sect.show_members ? `<div class="pf-sec"><span class="mono">INTEGRANTES</span><span class="ed-chips">${mem.map(m => `<span class="pf-chip">${esc(m.profiles?.username || '—')}</span>`).join('')}</span></div>` : ''}
-        </div></div>
-        <div class="pf-reader"><span class="mono">ASÍ SE VE AL INICIO DE UN CAPÍTULO</span><div>${D.logoReader && logo ? `<img src="${esc(logo)}" alt="${esc(D.name)}">` : `<span class="mono">TRADUCIDO POR ${esc(D.name.toUpperCase())}</span>`}<b>Capítulo 1</b></div></div>`;
-    };
-    const touch = () => { dirty = true; if ($('#pfstate')) $('#pfstate').textContent = 'Cambios sin guardar'; draw(); };
-    f.name.oninput = e => { D.name = e.target.value; touch(); };
-    f.slug.oninput = e => { D.slug = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); e.target.value = D.slug; touch(); };
-    f.bio.oninput = e => { D.bio = e.target.value; $('#biocount').textContent = D.bio.length + '/600'; touch(); };
-    f.anniversary.oninput = e => { D.aniv = e.target.value; touch(); };
-    f.anniversary_msg.oninput = e => { D.anivMsg = e.target.value; $('#anivcount').textContent = D.anivMsg.length + '/200'; touch(); };
-    f.feat.onchange = e => { D.feat = e.target.value; touch(); };
-    f.tz.onchange = e => { D.tz = e.target.value; touch(); };
-    f.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { D.color = b.dataset.pc; f.querySelectorAll('[data-pc]').forEach(x => x.setAttribute('aria-checked', x === b)); touch(); });
-    f.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { const k = b.dataset.lang, on = !D.langs.includes(k); D.langs = on ? [...D.langs, k] : D.langs.filter(x => x !== k); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); touch(); });
-    f.querySelectorAll('[data-sect]').forEach(i => i.onchange = () => { D.sect[i.dataset.sect] = i.checked; touch(); });
-    f.querySelectorAll('[data-link]').forEach(i => i.oninput = () => { D.links[i.dataset.link] = i.value.trim(); touch(); });
-    $('#lu').onchange = e => { D.logoUpd = e.target.checked; touch(); };
-    $('#lr').onchange = e => { D.logoReader = e.target.checked; touch(); };
-    const up = async (file, kind, max) => {
+    const TAB = '/estudio/perfil';
+    if (!can('profile')) { app.innerHTML = shell('Página del equipo', `<p class="tb-empty">Tu rol puede ver la página del equipo, pero no editarla. Pide el permiso «Editar la página del equipo» a quien administra el equipo.</p><p><a class="btn ghost" href="/equipo/${esc(T.team.slug)}" target="_blank" rel="noopener">Ver la página publicada ↗</a></p>`, TAB); bindPicker(profile); return; }
+    const [TP, AN] = await Promise.all([import('./teampage.js?v=12'), import('./anim.js?v=8')]); TP.ensureFonts(TP.ALL_FONTS);
+    app.innerHTML = shell('Página del equipo', '<p class="mono">Cargando…</p>', TAB); bindPicker(profile);
+    const [D, drR, { data: ct }, { data: an }] = await Promise.all([TP.loadTeamData(sb, T.team.slug, { members: true }), sb.from('team_design_drafts').select('design,profile,token,updated_at').eq('team_id', T.team.id).maybeSingle(), sb.from('team_custom_themes').select('id,name,design,updated_at').eq('team_id', T.team.id).order('name'), sb.from('teams').select('anniversary,anniversary_msg').eq('id', T.team.id).maybeSingle()]);
+    // Sin la migración 20261202 no existe la columna «profile»: la identidad se guarda directo al publicar.
+    let dr = drR.data, legacy = false;
+    if (drR.error) { legacy = true; dr = (await sb.from('team_design_drafts').select('design,token,updated_at').eq('team_id', T.team.id).maybeSingle()).data; }
+    let mine = ct || [];
+    if (!D) throw new Error('No encontré la página del equipo');
+    Object.assign(D.t, { anniversary: an?.anniversary || '', anniversary_msg: an?.anniversary_msg || '' });
+    const S0 = () => D.t.settings || {};
+    const idOf = t => { const S = t.settings || {}; return { name: t.name || '', slug: t.slug || '', bio: t.bio || '', langs: [...(t.langs || [])].sort(), avatar_path: t.avatar_path || null, banner_path: t.banner_path || null, show_team_logo: S.show_team_logo !== false, show_reader_logo: S.show_reader_logo !== false, links: Object.fromEntries(LINKS.map(([k]) => [k, S[k] || ''])), timezone: S.timezone || devTz(), anniversary: t.anniversary || '', anniversary_msg: t.anniversary_msg || '' }; };
+    const normP = x => { const b = idOf(D.t), s = x && typeof x === 'object' ? x : {}; return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, k === 'links' ? Object.fromEntries(LINKS.map(([l]) => [l, String(s.links?.[l] ?? v[l] ?? '')])) : k === 'langs' ? (Array.isArray(s.langs) ? [...s.langs].sort() : v) : k in s ? s[k] : v])); };
+    const fold = x => { const S = S0(), y = { ...(x && typeof x === 'object' ? x : {}) }, h = Array.isArray(y.hidden) ? [...y.hidden] : []; Object.entries(LEGACY_SECT).forEach(([k, sec]) => { if (S[k] === false && !h.includes(sec)) h.push(sec); }); y.hidden = h; if (!(Array.isArray(y.featured) && y.featured.length) && S.featured_works) y.featured = [S.featured_works]; return y; };
+    const pubD = () => TP.normalize(fold(D.t.design), D.t.color), pubP = () => idOf(D.t);
+    let d = TP.normalize(fold(dr?.design && Object.keys(dr.design).length ? dr.design : D.t.design), D.t.color), P = normP(dr?.profile), token = dr?.token || null, saveT = 0, savedAt = dr?.updated_at || null, saving = false;
+    const J = JSON.stringify, pChanged = () => J(P) !== J(pubP()), pending = () => J(d) !== J(pubD()) || pChanged();
+    const tabDirty = k => { const g = PKEYS[k], a = pubD(), b = pubP(); return (g.d || []).some(x => J(d[x]) !== J(a[x])) || (g.p || []).some(x => J(P[x]) !== J(b[x])); };
+    const q0 = new URLSearchParams(location.search).get('s');
+    const UI = { tab: PTABS.some(t => t[0] === q0) ? q0 : 'identidad', dev: matchMedia('(max-width:767px)').matches ? 'mobile' : 'desk', mobDeco: null, open: new Set() };
+    const CLIP = [['.pf-mine', 3, 'temas'], ['.pf-themes', 4, 'temas'], ['.pf-fonts', 6, 'tipografías'], ['.pf-pats', 8, 'patrones'], ['#pf-hist', 3, 'versiones'], ['.pf-featpick', 5, 'obras']];
+    const clip = () => CLIP.forEach(([sel, n, w]) => { const box = app.querySelector(sel); if (!box) return; const kids = [...box.children].filter(k => !k.classList.contains('pf-more')); box.querySelector(':scope > .pf-more')?.remove(); if (kids.length <= n) return; const open = UI.open.has(sel), hid = kids.slice(n).filter(k => !k.classList.contains('on') && !k.querySelector('.on')); kids.forEach(k => k.hidden = false); if (!open) hid.forEach(k => k.hidden = true); const b = document.createElement('button'); b.type = 'button'; b.className = 'pf-more'; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Ver menos' : `Ver más ${w} (${hid.length})`; b.onclick = () => { open ? UI.open.delete(sel) : UI.open.add(sel); clip(); }; box.appendChild(b); });
+    const seg = (k, opts, extra = '') => `<div class="pf-seg" role="radiogroup">${Object.entries(opts).map(([v, l]) => `<button type="button" role="radio" aria-checked="${d[k] === v}" class="${d[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" ${extra}>${esc(Array.isArray(l) ? l[0] : l)}</button>`).join('')}</div>`;
+    const cnt = (id, n, max) => `<span class="mono" id="${id}">${n} / ${max}</span>`;
+    // ----- pestañas -----
+    const identidad = () => { const logo = P.avatar_path ? media(P.avatar_path) : ''; return `
+      <section class="pf-g"><h3>Nombre y dirección</h3>
+        <label class="pf-lbl">Nombre del equipo<input id="pf-name" maxlength="80" required value="${esc(P.name)}"></label>
+        <label class="pf-lbl">Dirección<span class="pf-slug"><span class="mono">obi.lat/equipo/</span><input id="pf-slug" maxlength="40" spellcheck="false" value="${esc(P.slug)}"></span><span class="pf-note">Solo minúsculas, números y guiones. Si la cambias, los enlaces viejos dejarán de funcionar.</span></label>
+        <label class="pf-lbl"><span class="pf-lh">Lema · aparece bajo el nombre${cnt('pf-mc', d.motto.length, 120)}</span><input id="pf-motto" maxlength="120" value="${esc(d.motto)}" placeholder="p. ej. Traducciones con cariño desde 2019"></label>
+        <label class="pf-lbl"><span class="pf-lh">Presentación${cnt('pf-bc', P.bio.length, 600)}</span><textarea id="pf-bio" rows="4" maxlength="600">${esc(P.bio)}</textarea></label></section>
+      <section class="pf-g"><h3>Logo</h3><div class="pf-up"><span class="pf-logo">${logo ? `<img src="${esc(logo)}" alt="Logo actual">` : '<span class="mono">Sin logo</span>'}</span><span style="display:grid;gap:6px"><label class="btn ghost pf-file">${logo ? 'Cambiar logo' : 'Subir logo'}<input type="file" id="pf-flogo" accept="image/png,image/webp,image/jpeg" hidden></label><span class="pf-note">PNG transparente · mínimo 512×512 · hasta 1 MB</span>${logo ? '<button type="button" class="lnk danger" id="pf-nologo">Quitar logo</button>' : ''}</span></div>
+        <label class="pf-sw2"><input type="checkbox" id="pf-lu" ${P.show_team_logo ? 'checked' : ''}><span>Mostrarlo en la lista de actualizaciones</span></label>
+        <label class="pf-sw2"><input type="checkbox" id="pf-lr" ${P.show_reader_logo ? 'checked' : ''}><span>Al inicio de cada capítulo, en lugar de «Traducido por…»</span></label>
+        <div class="pf-reader"><span class="mono">ASÍ SE VE AL INICIO DE UN CAPÍTULO</span><div>${P.show_reader_logo && logo ? `<img src="${esc(logo)}" alt="${esc(P.name)}">` : `<span class="mono">TRADUCIDO POR ${esc(P.name.toUpperCase())}</span>`}<b>Capítulo 1</b></div></div></section>
+      <section class="pf-g"><h3>Portada</h3><div class="pf-up"><label class="btn ghost pf-file">${P.banner_path ? 'Cambiar portada' : 'Subir portada'}<input type="file" id="pf-fban" accept="image/png,image/jpeg,image/webp" hidden></label>${P.banner_path ? '<button type="button" class="lnk danger" id="pf-noban">Quitar</button>' : ''}</div><p class="pf-note">1600×400 recomendado · hasta 3 MB. Sin portada se usa el color del equipo.</p></section>
+      <section class="pf-g"><h3>Traducimos del</h3><span class="ed-chips">${LANGS.map(([k, l]) => `<button type="button" class="ed-chip ${P.langs.includes(k) ? 'on' : ''}" aria-pressed="${P.langs.includes(k)}" data-lang="${k}">${l}</button>`).join('')}</span></section>`; };
+    const contenido = () => `
+      <section class="pf-g"><h3>Secciones y orden</h3><p class="pf-note">Arrastra para ordenar o usa las flechas. El ojo oculta una sección sin borrarla.</p>
+        <ol class="pf-ord" id="pf-ord">${d.order.map((k, i) => `<li draggable="true" data-sec="${k}" class="${d.hidden.includes(k) ? 'off' : ''}"><span class="pf-grip" aria-hidden="true">⋮⋮</span><b>${TP.SECTIONS[k]}</b><span class="pf-oa"><button type="button" data-up="${i}" aria-label="Subir ${TP.SECTIONS[k]}" ${i ? '' : 'disabled'}>↑</button><button type="button" data-dn="${i}" aria-label="Bajar ${TP.SECTIONS[k]}" ${i < d.order.length - 1 ? '' : 'disabled'}>↓</button><button type="button" data-eye="${k}" aria-pressed="${!d.hidden.includes(k)}" aria-label="${d.hidden.includes(k) ? 'Mostrar' : 'Ocultar'} ${TP.SECTIONS[k]}">${d.hidden.includes(k) ? '◌' : '◉'}</button></span></li>`).join('')}</ol></section>
+      <section class="pf-g"><h3>Obras destacadas</h3><p class="pf-note">Hasta 3, en el orden en que las marques. Con más de una se muestran en carrusel.</p>
+        <div class="pf-featpick">${D.works.map(w => { const i = d.featured.indexOf(w.slug); return `<label class="pf-fw ${i >= 0 ? 'on' : ''}"><input type="checkbox" data-feat="${esc(w.slug)}" ${i >= 0 ? 'checked' : ''}><span>${esc(w.short || w.title)}</span>${i >= 0 ? `<em>${i + 1}</em>` : ''}</label>`; }).join('') || '<p class="pf-note">Aún no hay obras publicadas.</p>'}</div></section>
+      <section class="pf-g"><h3>Anuncio</h3><p class="pf-note">El texto del anuncio se publica en <a href="/estudio/anuncios">Estudio › Anuncios</a>. Aquí solo decides dónde va en el orden de arriba.</p></section>`;
+    const mineHTML = () => { const curId = d.theme?.startsWith?.('mine:') ? +d.theme.slice(5) : null; return `<section class="pf-g"><h3>Mis temas</h3>
+        ${mine.length ? `<div class="pf-mine">${mine.map(m => { const x = TP.normalize(m.design, D.t.color), B = TP.palette(x); return `<div class="pf-mt ${curId === m.id ? 'on' : ''}"><button type="button" class="pf-th" data-mine="${m.id}" style="background:${B.bg};color:${B.fg}" aria-pressed="${curId === m.id}"><span class="pf-sw" style="background:${x.accent}"></span><b style="font-family:${TP.TFONTS[x.font][1]}">${esc(m.name)}</b><small style="color:${B.mu}">${TP.TEMPLATES[x.template][0]} · ${TP.BGS[x.bg].l}</small></button><span class="pf-ma"><button class="lnk" data-mexp="${m.id}">Exportar</button>${curId === m.id ? `<button class="lnk" data-mupd="${m.id}">Guardar cambios en este tema</button>` : ''}<button class="lnk" data-mren="${m.id}">Renombrar</button><button class="lnk danger" data-mdel="${m.id}">Borrar</button></span></div>`; }).join('')}</div>` : '<p class="pf-note">Guarda la combinación actual para volver a ella cuando quieras. Tus temas son privados del equipo.</p>'}
+        ${mine.length < 12 ? `<div class="pf-save"><input id="pf-tname" maxlength="40" placeholder="Nombre del tema, p. ej. Otoño del equipo" aria-label="Nombre del tema"><button type="button" class="btn sm" id="pf-tsave">Guardar como tema</button></div>` : '<p class="pf-note">Llegaste al máximo de 12 temas propios.</p>'}</section>`; };
+    const SW = ['#f2c230', '#d9922b', '#f59e7a', '#d9668a', '#c9a8f2', '#8cc3f2', '#3f7a4f', '#a9d18e'];
+    const apariencia = () => `
+      <section class="pf-g"><h3>Temas listos</h3><div class="pf-themes">${Object.entries(TP.THEMES).map(([k, th]) => { const B = TP.BGS[th.d.bg]; return `<button type="button" class="pf-th ${d.theme === k ? 'on' : ''}" data-theme="${k}" aria-pressed="${d.theme === k}" style="background:${B.bg};color:${B.fg}"><span class="pf-sw" style="background:${th.d.accent}"></span><b style="font-family:${TP.TFONTS[th.d.font][1]}">${th.l}</b><small style="color:${B.mu}">${TP.TEMPLATES[th.d.template][0]} · ${B.l}</small></button>`; }).join('')}</div>
+        <p class="pf-note">Un tema llena las opciones de esta pestaña, incluido el color del equipo. Después puedes ajustar cada una.</p></section>
+      ${mineHTML()}
+      <section class="pf-g"><h3>Plantilla</h3><div class="pf-tpls">${Object.entries(TP.TEMPLATES).map(([k, [l, h]]) => `<button type="button" class="pf-tpl ${d.template === k ? 'on' : ''}" data-k="template" data-v="${k}" aria-pressed="${d.template === k}"><i class="pf-ic pf-ic-${k}" aria-hidden="true"></i><b>${l}</b><small>${h}</small></button>`).join('')}</div></section>
+      <section class="pf-g"><h3>Color y fondo</h3>
+        <div class="pf-row"><span>Color del equipo</span><span class="pf-col"><span class="rl-sw" role="radiogroup" aria-label="Colores sugeridos">${SW.map(c => `<button type="button" role="radio" aria-checked="${d.accent === c}" aria-label="${c}" data-acc="${c}" style="background:${c}"></button>`).join('')}</span></span></div>
+        <label class="pf-row"><span>Otro color</span><span class="pf-col"><input type="color" id="pf-ac" value="${d.accent}" aria-label="Color del equipo"><input id="pf-hex" value="${d.accent}" maxlength="7" spellcheck="false" aria-label="Código del color"></span></label>
+        <p class="pf-note">Es el acento de la página y el color con el que se identifica al equipo en el resto del sitio.</p>
+        <div class="pf-row"><span>Fondo</span>${seg('bg', Object.fromEntries(Object.entries(TP.BGS).map(([k, v]) => [k, v.l])))}</div>
+        ${d.bg === 'propio' ? `<div class="pf-cust">${[['bg', 'Fondo'], ['sf', 'Tarjetas'], ['fg', 'Texto']].map(([k, l]) => `<label class="pf-row"><span>${l}</span><span class="pf-col"><input type="color" data-cc="${k}" value="${d.custom[k]}" aria-label="Color de ${l.toLowerCase()}"><input data-cx="${k}" value="${d.custom[k]}" maxlength="7" spellcheck="false" aria-label="Código de ${l.toLowerCase()}" class="pf-hx"></span></label>`).join('')}</div>` : ''}
+        <p class="pf-note" id="pf-ctr"></p></section>
+      <section class="pf-g"><h3>Tipografía de títulos</h3><div class="pf-fonts">${Object.entries(TP.TFONTS).map(([k, [l, f, w]]) => `<button type="button" class="pf-f ${d.font === k ? 'on' : ''}" data-k="font" data-v="${k}" aria-pressed="${d.font === k}"><b style="font-family:${f};font-weight:${w}">${esc(P.name)}</b><small>${l}</small></button>`).join('')}</div></section>
+      <section class="pf-g"><h3>Formas</h3>
+        <div class="pf-row"><span>Portadas</span>${seg('cover', TP.COVERS)}</div>
+        <div class="pf-row"><span>Botones</span>${seg('button', TP.BUTTONS)}</div>
+        <div class="pf-row"><span>Logo</span>${seg('logo', TP.LOGOS)}</div></section>
+      <section class="pf-g"><h3>Patrón de fondo</h3><div class="pf-pats">${Object.entries(TP.PATTERNS).map(([k, l]) => `<button type="button" class="pf-pt ${d.pattern === k ? 'on' : ''}" data-k="pattern" data-v="${k}" aria-pressed="${d.pattern === k}" title="${l}"><span style="${TP.vars({ ...d, pattern: k, patternOp: 40 })}"></span><small>${l.split(' · ')[0]}</small></button>`).join('')}</div>
+        <label class="pf-row"><span>Intensidad</span><span class="pf-col"><input type="range" id="pf-op" min="0" max="30" value="${d.patternOp}" ${d.pattern === 'none' ? 'disabled' : ''} aria-label="Intensidad del patrón"><output id="pf-opv">${d.patternOp} %</output></span></label></section>`;
+    const animacion = () => `
+      <section class="pf-g"><h3>Animaciones</h3>
+        <div class="pf-tg">${Object.entries(TP.ANIMS).map(([k, l]) => `<label class="pf-sw2"><input type="checkbox" data-an="${k}" ${d.anim[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+        <div class="pf-row"><span>Intensidad</span>${seg('intensity', TP.INTENS)}</div>
+        ${d.anim.particles ? `<div class="pf-cust"><label class="pf-lbl">Partículas<select id="pf-pt">${Object.entries(TP.PARTS).map(([k, l]) => `<option value="${k}" ${d.part.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <div class="pf-row"><span>Cantidad</span><div class="pf-seg">${Object.entries(TP.DENS).map(([k, l]) => `<button type="button" data-pk="density" data-pv="${k}" class="${d.part.density === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+          <div class="pf-row"><span>Dónde</span><div class="pf-seg">${[['banner', 'Solo banner'], ['page', 'Toda la página']].map(([k, l]) => `<button type="button" data-pk="where" data-pv="${k}" class="${d.part.where === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+          <div class="pf-row"><span>Color</span><span class="pf-col"><div class="pf-seg">${[['accent', 'Acento'], ['custom', 'Propio']].map(([k, l]) => `<button type="button" data-pk="mode" data-pv="${k}" class="${d.part.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>${d.part.mode === 'custom' ? `<input type="color" id="pf-pc" value="${d.part.color}" aria-label="Color de las partículas">` : ''}</span></div></div>` : ''}
+        <p class="pf-note">En celulares las animaciones van más ligeras, y no se muestran a quien tiene activado «reducir movimiento» en su dispositivo.</p></section>
+      <section class="pf-g"><h3>Temas de temporada</h3>
+        <p class="pf-note">Cambian colores, fondo y partículas en sus fechas. Marca cuáles se activan solos; te avisamos 7 días antes.</p>
+        <div class="pf-row"><span>Hemisferio</span><div class="pf-seg">${[['norte', 'Norte'], ['sur', 'Sur']].map(([k, l]) => `<button type="button" data-hemi="${k}" class="${d.seasons.hemi === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <div class="pf-row"><span>Decoración</span><div class="pf-seg">${[['full', 'Completa'], ['min', 'Solo colores']].map(([k, l]) => `<button type="button" data-deco="${k}" class="${d.seasons.deco === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <p class="pf-note">Completa: patrón de la temporada, figuras en las esquinas del banner, sello junto al nombre y detalles en títulos y tarjetas.</p>
+        <label class="pf-lbl">Activar uno ahora (sin esperar su fecha)<select id="pf-sman"><option value="">Ninguno · seguir el calendario</option>${Object.entries(TP.SEASONS).map(([k, s]) => `<option value="${k}" ${d.seasons.manual === k ? 'selected' : ''}>${s.l}</option>`).join('')}</select></label>
+        <div class="pf-seas">${Object.entries(AN.SGROUPS).map(([g, gl]) => `<details class="pf-sg" ${UI.sg === g ? 'open' : ''} data-sgd="${g}"><summary>${gl}<span class="mono">${Object.entries(TP.SEASONS).filter(([k, s]) => s.g === g && d.seasons.auto.includes(k)).length} automáticos</span></summary>
+          ${Object.entries(TP.SEASONS).filter(([, s]) => s.g === g).map(([k, s]) => `<div class="pf-se"><label class="pf-sw2"><input type="checkbox" data-sauto="${k}" ${d.seasons.auto.includes(k) ? 'checked' : ''}><span><i class="pf-sw" style="background:${s.ac}"></i> ${s.l}</span></label><button type="button" class="lnk" data-sedit="${k}">${UI.se === k ? 'Cerrar' : 'Saludo y adorno'}</button>
+            ${UI.se === k ? `<div class="pf-cust"><label class="pf-lbl">Saludo (opcional)<input data-sgreet="${k}" maxlength="140" value="${esc(d.seasons.greet[k] || '')}" placeholder="p. ej. ¡Feliz ${esc(s.l)} de parte del equipo!"></label>
+              <label class="pf-sw2"><input type="checkbox" data-snoorn="${k}" ${d.seasons.noOrn.includes(k) ? '' : 'checked'}> Mostrar adorno en el banner${d.seasons.orn[k] ? ' (el tuyo)' : ' (incluido: guirnalda de la temporada)'}</label>
+              <div class="pf-row"><span>Adorno propio</span><span class="pf-col">${d.seasons.orn[k] ? `<button class="lnk danger" data-sorn0="${k}">Quitar</button>` : ''}<label class="lnk" style="cursor:pointer">${d.seasons.orn[k] ? 'Cambiar' : 'Subir imagen'}<input type="file" accept="image/png,image/webp,image/gif" data-sorn="${k}" hidden></label></span></div>
+              <p class="pf-note">Opcional: reemplaza la guirnalda incluida. PNG o WebP con fondo transparente, ancho; se repite a lo largo del borde inferior del banner. Máx. 2 MB.</p><button type="button" class="btn ghost sm" data-ssim="${k}">Ver en la vista previa</button></div>` : ''}</div>`).join('')}</details>`).join('')}</div></section>`;
+    const enlaces = () => `
+      <section class="pf-g"><h3>Redes y apoyo</h3><p class="pf-note">Solo se muestran los que tengan enlace. Deben empezar con https://</p>
+        ${LINKS.map(([k, l, ph]) => `<label class="pf-link">${l}<input type="url" data-link="${k}" value="${esc(P.links[k])}" placeholder="${ph}"></label>`).join('')}<p class="pf-note" id="pf-lerr" style="color:#f59e7a"></p></section>
+      <div class="pf-g" id="pt-team"><p class="pf-note">Cargando Patreon…</p></div>`;
+    const ajustes = () => `
+      <section class="pf-g"><h3>Zona horaria del equipo</h3><select id="pf-tz" aria-label="Zona horaria del equipo">${[...TZS, ...(TZS.some(x => x[0] === P.timezone) ? [] : [[P.timezone, P.timezone.replace(/_/g, ' ')]])].map(([k, l]) => `<option value="${k}" ${k === P.timezone ? 'selected' : ''}>${l} · ${new Date().toLocaleTimeString('es-MX', { timeZone: k, hour: '2-digit', minute: '2-digit' })}</option>`).join('')}</select>
+        <p class="pf-note">Es la hora de referencia del equipo. Cada integrante programa con la hora de su dispositivo y, junto al campo de fecha, puede cambiar a esta. Los lectores ven cada lanzamiento en su propia hora.</p></section>
+      <section class="pf-g"><h3>Aniversario</h3><label class="pf-lbl">Fecha<input type="date" id="pf-aniv" value="${esc(P.anniversary)}"></label>
+        <label class="pf-lbl"><span class="pf-lh">Mensaje${cnt('pf-ac2', P.anniversary_msg.length, 200)}</span><input id="pf-anivm" maxlength="200" value="${esc(P.anniversary_msg)}" placeholder="Si lo dejas vacío: «N años de ${esc(P.name)}»"></label>
+        <p class="pf-note">Sin fecha se usa el día en que el equipo se creó en el Obi. Sale en el Calendario, con un sello en tu página ese día y un aviso a quien sigue sus obras.</p></section>
+      <section class="pf-g"><h3>Historial</h3><div id="pf-hist"><p class="pf-note">Cargando…</p></div><p class="pf-note">Se guardan las últimas 10 versiones publicadas del diseño. Restaurar una la pone en el borrador; no se publica hasta que pulses «Publicar cambios».</p></section>
+      <section class="pf-g"><h3>Copias del diseño</h3><div class="pf-io"><button type="button" class="lnk" id="pf-exp">Exportar el diseño actual</button><label class="lnk" style="cursor:pointer">Importar tema…<input type="file" id="pf-imp" accept=".json,application/json" hidden></label></div><p class="pf-note">Atajos: Ctrl+Z deshace y Ctrl+Shift+Z rehace.</p></section>`;
+    const VIEWS = { identidad, contenido, apariencia, animacion, enlaces, ajustes };
+    const tabsHTML = () => PTABS.map(([k, l]) => `<button type="button" role="tab" id="pf-tab-${k}" aria-controls="pf-panel" aria-selected="${UI.tab === k}" class="${UI.tab === k ? 'on' : ''}" data-ptab="${k}">${l}${tabDirty(k) ? '<i class="pf-dot" title="Cambios sin publicar" aria-label="con cambios sin publicar"></i>' : ''}</button>`).join('');
+    const panel = () => VIEWS[UI.tab]();
+    app.querySelector('.s2-main').innerHTML = app.querySelector('.s2-head').outerHTML + `<div class="pfx">
+      <div class="pf-bar"><span class="pf-st" id="pf-st" role="status"></span><span class="pf-acts"><button class="btn ghost sm" id="pf-share">Copiar enlace de vista previa</button><button class="btn ghost sm" id="pf-discard">Descartar cambios</button><button class="btn sm" id="pf-pub">Publicar cambios</button><a class="lnk" href="/equipo/${esc(D.t.slug)}" target="_blank" rel="noopener" id="pf-live">Ver página publicada ↗</a></span></div>
+      ${legacy ? '<p class="pf-mob" style="display:block">Falta ejecutar el SQL 20261202_pagina_equipo_unificada.sql: los cambios de nombre, logo, redes y ajustes se guardan solo al publicar.</p>' : ''}
+      <p class="pf-mob">Para editar la página usa una computadora o tableta. Aquí puedes ver el borrador y compartirlo.</p>
+      <div class="pf-grid"><div class="pf-side"><nav class="pf-tabs" role="tablist" aria-label="Partes de la página" id="pf-tabs">${tabsHTML()}</nav><aside class="pf-panel" id="pf-panel" role="tabpanel" aria-labelledby="pf-tab-${UI.tab}">${panel()}</aside></div>
+        <div class="pf-pvw"><div class="pf-mobile-sim" aria-label="Simulación móvil de temporadas">
+          <strong>Temas de temporada · Vista previa móvil</strong>
+          <p class="pf-note">Puedes visualizar temporadas y adornos sin guardar ni publicar cambios. La edición completa está disponible en tableta o computadora.</p>
+          <label class="pf-lbl" for="pf-msim">Temporada a visualizar</label>
+          <select id="pf-msim" aria-label="Temporada a visualizar"><option value="auto">Según la fecha del equipo</option><option value="">Sin temporada</option>${Object.entries(AN.SEASONS).map(([k,s]) => `<option value="${k}">${esc(s.l)}</option>`).join('')}</select>
+          <span class="pf-note">Tipo de decoración (solo simulación)</span>
+          <div class="pf-mobile-dec" role="group" aria-label="Tipo de decoración">
+            <button type="button" data-mdeco="full" aria-pressed="false">Completa</button>
+            <button type="button" data-mdeco="min" aria-pressed="false">Solo colores</button>
+          </div>
+          <span class="pf-note" role="status">La simulación no altera el borrador ni el tema publicado.</span>
+        </div><div class="pf-pvbar"><span class="mono" id="pf-pvl">VISTA PREVIA DEL BORRADOR</span><button type="button" class="ed-btn" id="pf-cmp" aria-pressed="false">Comparar con lo publicado</button><select id="pf-sim" aria-label="Simular temporada" class="pf-simsel"><option value="auto">Temporada: según la fecha</option><option value="">Sin temporada</option>${Object.entries(AN.SEASONS).map(([k, s]) => `<option value="${k}">Simular ${s.l}</option>`).join('')}</select><span class="pf-seg"><button type="button" data-dev="desk">Escritorio</button><button type="button" data-dev="mobile">Móvil</button></span></div><p class="pf-note pf-pvhint">Haz clic en una parte de la vista previa para editarla.</p><div class="pf-frame" id="pf-frame"></div></div></div></div>`;
+    // Datos de la vista previa: la identidad del borrador sobre los datos publicados.
+    const draftData = () => { const S = { ...S0() }; LEGACY_KEYS.forEach(k => delete S[k]); LINKS.forEach(([k]) => { if (P.links[k]) S[k] = P.links[k]; else delete S[k]; }); return { ...D, t: { ...D.t, name: P.name, slug: P.slug, bio: P.bio, langs: P.langs, avatar_path: P.avatar_path, banner_path: P.banner_path, color: d.accent, settings: { ...S, show_team_logo: P.show_team_logo, show_reader_logo: P.show_reader_logo, timezone: P.timezone } } }; };
+    let pvQ = 0, showPub = false;
+    const pvNow = () => { pvQ = 0; const f = $('#pf-frame'); if (!f) return; const previewBase = showPub ? D.t.design : d, previewDesign = matchMedia('(max-width:767px)').matches && UI.mobDeco ? { ...previewBase, seasons: { ...previewBase?.seasons, deco: UI.mobDeco } } : previewBase; const data = showPub ? D : draftData(); const cmp = $('#pf-cmp'); if (cmp) { cmp.classList.toggle('on', showPub); cmp.setAttribute('aria-pressed', showPub); cmp.textContent = showPub ? 'Viendo lo publicado' : 'Comparar con lo publicado'; } $('#pf-pvl').textContent = showPub ? 'VERSIÓN PUBLICADA' : 'VISTA PREVIA DEL BORRADOR'; f.classList.toggle('mobile', UI.dev === 'mobile'); f.classList.toggle('pf-pick', !showPub); UI.stop?.(); f.innerHTML = TP.render(data, previewDesign, { esc, media, sim: UI.sim, top: '<div class="tp2-top"><a class="tp2-edit" href="#">⚙ Personalizar</a></div>' + (pending() && !showPub ? '<div class="tp2-draft"><b>Vista previa del borrador</b><span>Así se verá la página cuando publiques los cambios.</span></div>' : '') }); f.querySelectorAll('a').forEach(a => a.addEventListener('click', e => e.preventDefault())); const rt = f.querySelector('.tp2'); TP.bind(rt); TP.fillFollow(rt, false, 0); UI.stop = AN.animate(rt, TP.effective(previewDesign, data.t.color, UI.sim), { scroller: f, mobile: UI.dev === 'mobile' }); const sl = $('#pf-sim'); if (sl) sl.value = UI.sim ?? 'auto'; const ms = $('#pf-msim'); if (ms) ms.value = UI.sim ?? 'auto'; app.querySelectorAll('[data-mdeco]').forEach(b => { const on = UI.mobDeco === b.dataset.mdeco; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); app.querySelectorAll('[data-dev]').forEach(b => b.classList.toggle('on', b.dataset.dev === UI.dev)); };
+    const pv = () => { if (!pvQ) pvQ = requestAnimationFrame(pvNow); };
+    const contrastNote = () => { const el = $('#pf-ctr'); if (!el) return; const v = TP.vars(d), act = v.match(/--act:(#[0-9a-f]{6})/i)[1]; const tc = TP.textContrast(d); el.textContent = [tc < 4.5 ? `El texto casi no se lee sobre el fondo (contraste ${tc.toFixed(1)}:1; se recomienda 4.5 o más).` : '', act.toLowerCase() !== d.accent ? 'Este color tiene poco contraste con el fondo: en los textos se usa una versión más legible.' : ''].filter(Boolean).join(' '); el.style.color = tc < 4.5 ? '#f59e7a' : ''; };
+    const status = () => { const s = $('#pf-st'); if (!s) return; s.className = 'pf-st' + (pending() ? ' warn' : ''); const n = PTABS.filter(([k]) => tabDirty(k)).length; s.textContent = saving ? 'Guardando borrador…' : pending() ? `● Borrador sin publicar · ${n === 1 ? '1 pestaña' : n + ' pestañas'} con cambios` + (savedAt && !legacy ? ' · guardado ' + fmtTz(savedAt, { hour: '2-digit', minute: '2-digit' }) : '') : '✓ Lo que ves es lo publicado'; $('#pf-pub').disabled = !pending(); $('#pf-discard').disabled = !pending(); const tb = $('#pf-tabs'); if (tb) { tb.innerHTML = tabsHTML(); bindTabs(); } };
+    const saveNow = () => legacy ? sb.rpc('team_design_save', { p_team: T.team.id, p_design: d }) : sb.rpc('team_page_save', { p_team: T.team.id, p_design: d, p_profile: pChanged() ? P : null });
+    const save = () => { clearTimeout(saveT); saveT = setTimeout(async () => { saving = true; status(); saveT = 0; const { data, error } = await saveNow(); saving = false; if (error) { toast(errMsg(error)); } else savedAt = data; status(); }, 700); };
+    const redraw = (keep = true) => { const pn = $('#pf-panel'), y = keep ? pn.scrollTop : 0; pn.innerHTML = panel(); pn.setAttribute('aria-labelledby', 'pf-tab-' + UI.tab); bindPanel(); clip(); pn.scrollTop = y; if (UI.tab === 'ajustes') hist(); contrastNote(); };
+    const goTab = k => { if (!VIEWS[k] || k === UI.tab) return; UI.tab = k; history.replaceState({}, '', location.pathname + '?s=' + k); status(); redraw(false); $('#pf-panel').scrollIntoView?.({ block: 'nearest' }); };
+    function bindTabs(){ app.querySelectorAll('[data-ptab]').forEach(b => { b.onclick = () => goTab(b.dataset.ptab); b.onkeydown = e => { const i = PTABS.findIndex(t => t[0] === UI.tab), j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : -9; if (j < -1) return; e.preventDefault(); goTab(PTABS[(j + PTABS.length) % PTABS.length][0]); $('#pf-tab-' + UI.tab)?.focus(); }; }); }
+    const set = (o, full) => { d = TP.normalize({ ...d, ...o }, D.t.color); showPub = false; if (!('theme' in o) && Object.keys(o).some(k => !['order', 'hidden', 'featured', 'announce', 'motto', 'seasons', 'anim', 'part', 'intensity'].includes(k)) && !String(d.theme).startsWith('mine:')) d.theme = 'custom'; pv(); contrastNote(); status(); save(); track?.(); if (full) redraw(); };
+    const setP = (o, full) => { P = { ...P, ...o }; showPub = false; pv(); status(); save(); track?.(); if (full) redraw(); };
+    async function hist(){
+      const { data } = await sb.from('team_design_versions').select('id,created_at,design,created_by').eq('team_id', T.team.id).order('created_at', { ascending: false }).limit(10);
+      const nm = await names((data || []).map(x => x.created_by)), box = $('#pf-hist'); if (!box) return;
+      box.innerHTML = (data || []).map((v, i) => { const x = TP.normalize(v.design, D.t.color); return `<div class="pf-h"><span class="pf-sw" style="background:${x.accent}"></span><span><b>${i === 0 ? 'Publicada ahora' : fmtTz(v.created_at, { dateStyle: 'medium', timeStyle: 'short' })}</b><small>${esc((TP.THEMES[x.theme]?.l || 'Personalizado') + ' · ' + TP.TEMPLATES[x.template][0] + ' · ' + (nm[v.created_by] || ''))}</small></span>${i ? `<button class="lnk" data-rest="${v.id}">Restaurar</button>` : '<span></span>'}</div>`; }).join('') || '<p class="pf-note">Aún no publicas ningún diseño.</p>'; clip();
+      box.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => busy(b, async () => { const r = await rpc('team_design_restore', { p_version: +b.dataset.rest }); d = TP.normalize(r, D.t.color); savedAt = new Date().toISOString(); redraw(); pv(); status(); toast('Versión restaurada en el borrador'); }));
+    }
+    const upImg = async (file, kind, max) => {
       if (!file) return; if (file.size > max) throw new Error(`La imagen pesa más de ${max / 1048576} MB`);
       if (kind === 'logo') { const img = await createImageBitmap(file).catch(() => null); if (img && (img.width < 512 || img.height < 512)) toast('Aviso: el logo mide menos de 512×512 y puede verse borroso'); }
-      const path = `${T.team.id}/profile/${kind}-${Date.now()}.${(file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+      const path = `${T.team.id}/profile/${kind}-${Date.now()}.${(file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'}`;
       const { error } = await sb.storage.from('obi-media').upload(path, file, { contentType: file.type }); if (error) throw error;
       return path;
     };
-    $('#flogo').onchange = e => busy(null, async () => { const p = await up(e.target.files[0], 'logo', 1048576); if (p) { D.avatar = p; touch(); } e.target.value = ''; });
-    $('#fban').onchange = e => busy(null, async () => { const p = await up(e.target.files[0], 'banner', 3 * 1048576); if (p) { D.banner = p; touch(); } e.target.value = ''; });
-    $('#nologo')?.addEventListener('click', () => { D.avatar = null; touch(); });
-    $('#noban')?.addEventListener('click', () => { D.banner = null; touch(); });
-    f.onsubmit = e => { e.preventDefault(); busy($('#pfsave'), async () => {
-      if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(D.slug)) throw new Error('La dirección debe tener de 3 a 40 caracteres: minúsculas, números y guiones');
-      if (D.name.trim().length < 2) throw new Error('El nombre es muy corto');
-      const bad = LINKS.find(([k]) => D.links[k] && !/^https:\/\//.test(D.links[k])); if (bad) throw new Error(bad[1] + ': el enlace debe empezar con https://');
-      if (D.slug !== t.slug && !confirm(`¿Cambiar la dirección a obi.lat/equipo/${D.slug}? Los enlaces viejos dejarán de funcionar.`)) return;
-      const settings = { ...S0, ...D.links, ...D.sect, featured_works: D.feat, show_team_logo: D.logoUpd, show_reader_logo: D.logoReader, timezone: D.tz };
-      const { error } = await sb.from('teams').update({ name: D.name.trim(), slug: D.slug, bio: D.bio.trim() || null, color: D.color, langs: D.langs, avatar_path: D.avatar, banner_path: D.banner, settings, anniversary: D.aniv || null, anniversary_msg: D.anivMsg.trim() || null }).eq('id', T.team.id);
-      if (error) throw new Error(/teams_slug_key/.test(error.message) ? 'Esa dirección ya la usa otro equipo' : /teams_profile_checks/.test(error.message) ? 'Revisa el nombre, la dirección y la presentación' : errMsg(error));
-      Object.assign(t, { slug: D.slug }); Object.assign(T.team, { name: D.name.trim(), color: D.color, slug: D.slug }); T.tz = D.tz; dirty = false;
-      $('#pfstate').textContent = '✓ Guardado'; toast('Página del equipo guardada');
-    }); };
-    const leave = e => { if (!document.body.contains(f)) return removeEventListener('beforeunload', leave); if (dirty) { e.preventDefault(); e.returnValue = ''; } };
+    const dl = (name, txt) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() + '.obi-tema.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+    function bindPanel(){
+      const P_ = $('#pf-panel'), on = (sel, ev, fn) => { const el = P_.querySelector(sel); if (el) el[ev] = fn; };
+      // identidad
+      on('#pf-name', 'oninput', e => { setP({ name: e.target.value }); });
+      on('#pf-slug', 'oninput', e => { const v = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); e.target.value = v; setP({ slug: v }); });
+      on('#pf-bio', 'oninput', e => { $('#pf-bc').textContent = e.target.value.length + ' / 600'; setP({ bio: e.target.value }); });
+      on('#pf-motto', 'oninput', e => { $('#pf-mc').textContent = e.target.value.length + ' / 120'; set({ motto: e.target.value }); });
+      on('#pf-lu', 'onchange', e => setP({ show_team_logo: e.target.checked }));
+      on('#pf-lr', 'onchange', e => setP({ show_reader_logo: e.target.checked }, true));
+      on('#pf-flogo', 'onchange', e => busy(null, async () => { const p = await upImg(e.target.files[0], 'logo', 1048576); e.target.value = ''; if (p) setP({ avatar_path: p }, true); }));
+      on('#pf-fban', 'onchange', e => busy(null, async () => { const p = await upImg(e.target.files[0], 'banner', 3 * 1048576); e.target.value = ''; if (p) setP({ banner_path: p }, true); }));
+      on('#pf-nologo', 'onclick', () => setP({ avatar_path: null }, true));
+      on('#pf-noban', 'onclick', () => setP({ banner_path: null }, true));
+      P_.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { const k = b.dataset.lang, add = !P.langs.includes(k); b.classList.toggle('on', add); b.setAttribute('aria-pressed', add); setP({ langs: (add ? [...P.langs, k] : P.langs.filter(x => x !== k)).sort() }); });
+      // enlaces
+      P_.querySelectorAll('[data-link]').forEach(i => i.oninput = () => { setP({ links: { ...P.links, [i.dataset.link]: i.value.trim() } }); const bad = LINKS.filter(([k]) => P.links[k] && !/^https:\/\//.test(P.links[k])).map(x => x[1]); $('#pf-lerr').textContent = bad.length ? bad.join(', ') + ': el enlace debe empezar con https://' : ''; });
+      if (UI.tab === 'enlaces') import('/patreon.js?v=1').then(m => { const el = document.getElementById('pt-team'); if (el) { el.innerHTML = ''; m.campaignBox(el, { sb, url, esc, toast, owner: T.team.id, edit: true }); } });
+      // ajustes
+      on('#pf-tz', 'onchange', e => setP({ timezone: e.target.value }));
+      on('#pf-aniv', 'oninput', e => setP({ anniversary: e.target.value }));
+      on('#pf-anivm', 'oninput', e => { $('#pf-ac2').textContent = e.target.value.length + ' / 200'; setP({ anniversary_msg: e.target.value }); });
+      on('#pf-exp', 'onclick', () => dl(P.name + '-diseno', TP.exportTheme(P.name, d)));
+      on('#pf-imp', 'onchange', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 40000) return toast('El archivo es demasiado grande'); f.text().then(async txt => { try { const th = TP.importTheme(txt), look = TP.normalize(th.design, D.t.color); const { motto, theme, featured, announce, order, hidden, ...des } = look; let name = th.name; if (mine.some(x => x.name === name)) name = (name + ' (importado)').slice(0, 40); if (mine.length >= 12) { set({ ...des }, true); return toast('Tema aplicado al borrador (ya tienes 12 temas guardados)'); } const { data, error } = await sb.from('team_custom_themes').insert({ team_id: T.team.id, name, design: des }).select('id,name,design,updated_at').single(); if (error) throw new Error(errMsg(error)); mine = [...mine, data].sort((a, b) => a.name.localeCompare(b.name)); set({ ...des, theme: 'mine:' + data.id }, true); toast('Tema «' + name + '» importado y aplicado'); } catch (er) { toast(er.message || 'No se pudo leer el archivo'); } }); });
+      // apariencia
+      P_.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => set({ ...TP.THEMES[b.dataset.theme].d, theme: b.dataset.theme }, true));
+      P_.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { set({ [b.dataset.k]: b.dataset.v }); P_.querySelectorAll(`[data-k="${b.dataset.k}"]`).forEach(x => { const o = x.dataset.v === b.dataset.v; x.classList.toggle('on', o); x.setAttribute(x.getAttribute('role') === 'radio' ? 'aria-checked' : 'aria-pressed', o); }); if (b.dataset.k === 'pattern') $('#pf-op').disabled = b.dataset.v === 'none'; if (b.dataset.k === 'bg') { if (b.dataset.v === 'propio' && !d._seeded) { const c = TP.palette({ ...d, bg: 'oscuro' }); d.custom = { bg: c.bg, sf: c.sf, fg: c.fg }; } redraw(); pv(); } P_.querySelectorAll('.pf-th').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); });
+      P_.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => set({ accent: b.dataset.acc }, true));
+      P_.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => { const m = mine.find(x => x.id === +b.dataset.mine); set({ ...TP.normalize(m.design, D.t.color), motto: d.motto, order: d.order, hidden: d.hidden, featured: d.featured, announce: d.announce, seasons: d.seasons, theme: 'mine:' + m.id }, true); });
+      P_.querySelectorAll('[data-mupd]').forEach(b => b.onclick = () => busy(b, async () => { const id = +b.dataset.mupd, { motto, ...des } = d; const { error } = await sb.from('team_custom_themes').update({ design: des, updated_at: new Date().toISOString() }).eq('id', id); if (error) throw new Error(errMsg(error)); mine.find(x => x.id === id).design = des; toast('Tema actualizado'); }));
+      P_.querySelectorAll('[data-mren]').forEach(b => b.onclick = () => busy(b, async () => { const m = mine.find(x => x.id === +b.dataset.mren), n = (prompt('Nuevo nombre del tema', m.name) || '').trim().slice(0, 40); if (!n || n === m.name) return; const { error } = await sb.from('team_custom_themes').update({ name: n }).eq('id', m.id); if (error) throw new Error(/duplicate|unique/.test(error.message) ? 'Ya tienes un tema con ese nombre' : errMsg(error)); m.name = n; redraw(); }));
+      P_.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => busy(b, async () => { const m = mine.find(x => x.id === +b.dataset.mdel); if (!confirm(`¿Borrar el tema «${m.name}»? El borrador actual no cambia.`)) return; const { error } = await sb.from('team_custom_themes').delete().eq('id', m.id); if (error) throw new Error(errMsg(error)); mine = mine.filter(x => x !== m); if (d.theme === 'mine:' + m.id) d.theme = 'custom'; redraw(); }));
+      on('#pf-tsave', 'onclick', e => busy(e.currentTarget, async () => { const n = $('#pf-tname').value.trim().slice(0, 40); if (!n) throw new Error('Ponle nombre al tema'); const { motto, theme, seasons, featured, announce, order, hidden, ...des } = d; const { data, error } = await sb.from('team_custom_themes').insert({ team_id: T.team.id, name: n, design: des }).select('id,name,design,updated_at').single(); if (error) throw new Error(/duplicate|unique/.test(error.message) ? 'Ya tienes un tema con ese nombre' : errMsg(error)); mine = [...mine, data].sort((a, b) => a.name.localeCompare(b.name)); d.theme = 'mine:' + data.id; save(); redraw(); toast('Tema «' + n + '» guardado'); }));
+      P_.querySelectorAll('[data-mexp]').forEach(b => b.onclick = () => { const m = mine.find(x => x.id === +b.dataset.mexp); dl(m.name, TP.exportTheme(m.name, m.design)); });
+      P_.querySelectorAll('[data-cc]').forEach(i => i.oninput = () => { P_.querySelector(`[data-cx="${i.dataset.cc}"]`).value = i.value; set({ custom: { ...d.custom, [i.dataset.cc]: i.value } }); });
+      P_.querySelectorAll('[data-cx]').forEach(i => i.oninput = () => { if (/^#[0-9a-f]{6}$/i.test(i.value)) { P_.querySelector(`[data-cc="${i.dataset.cx}"]`).value = i.value; set({ custom: { ...d.custom, [i.dataset.cx]: i.value } }); } });
+      const ac = $('#pf-ac'), hx = $('#pf-hex'), swOn = () => P_.querySelectorAll('[data-acc]').forEach(x => x.setAttribute('aria-checked', x.dataset.acc === d.accent));
+      if (ac) { ac.oninput = () => { hx.value = ac.value; set({ accent: ac.value }); swOn(); }; hx.oninput = () => { if (/^#[0-9a-f]{6}$/i.test(hx.value)) { ac.value = hx.value; set({ accent: hx.value.toLowerCase() }); swOn(); } }; }
+      on('#pf-op', 'oninput', e => { $('#pf-opv').textContent = e.target.value + ' %'; set({ patternOp: +e.target.value }); });
+      // contenido: orden de secciones
+      const move = (i, j) => { const o = [...d.order]; const [x] = o.splice(i, 1); o.splice(j, 0, x); set({ order: o }, true); };
+      P_.querySelectorAll('[data-up]').forEach(b => b.onclick = () => move(+b.dataset.up, +b.dataset.up - 1));
+      P_.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => move(+b.dataset.dn, +b.dataset.dn + 1));
+      P_.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const k = b.dataset.eye; set({ hidden: d.hidden.includes(k) ? d.hidden.filter(x => x !== k) : [...d.hidden, k] }, true); });
+      const ord = $('#pf-ord');
+      if (ord) { let dragK = null;
+        ord.addEventListener('dragstart', e => { const li = e.target.closest('li'); dragK = li?.dataset.sec; li?.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; });
+        ord.addEventListener('dragover', e => { e.preventDefault(); const li = e.target.closest('li'); ord.querySelectorAll('.over').forEach(x => x.classList.remove('over')); if (li && li.dataset.sec !== dragK) li.classList.add('over'); });
+        ord.addEventListener('drop', e => { e.preventDefault(); const li = e.target.closest('li'); if (!li || !dragK || li.dataset.sec === dragK) return; move(d.order.indexOf(dragK), d.order.indexOf(li.dataset.sec)); dragK = null; });
+        ord.addEventListener('dragend', () => { dragK = null; ord.querySelectorAll('.drag,.over').forEach(x => x.classList.remove('drag', 'over')); }); }
+      P_.querySelectorAll('[data-feat]').forEach(c => c.onchange = () => { const s = c.dataset.feat; let f = d.featured.filter(x => x !== s); if (c.checked) { if (f.length >= 3) { c.checked = false; return toast('Máximo 3 obras destacadas'); } f = [...f, s]; } set({ featured: f }, true); });
+      // animación y temporadas
+      P_.querySelectorAll('[data-an]').forEach(c => c.onchange = () => set({ anim: { ...d.anim, [c.dataset.an]: c.checked } }, c.dataset.an === 'particles'));
+      P_.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => set({ part: { ...d.part, [b.dataset.pk]: b.dataset.pv } }, true));
+      on('#pf-pt', 'onchange', e => set({ part: { ...d.part, type: e.target.value } }));
+      on('#pf-pc', 'oninput', e => set({ part: { ...d.part, color: e.target.value } }));
+      const SS = o => set({ seasons: { ...d.seasons, ...o } }, true);
+      P_.querySelectorAll('[data-deco]').forEach(b => b.onclick = () => SS({ deco: b.dataset.deco }));
+      P_.querySelectorAll('[data-hemi]').forEach(b => b.onclick = () => SS({ hemi: b.dataset.hemi }));
+      on('#pf-sman', 'onchange', e => SS({ manual: e.target.value }));
+      P_.querySelectorAll('[data-sgd]').forEach(x => x.ontoggle = () => { if (x.open) UI.sg = x.dataset.sgd; else if (UI.sg === x.dataset.sgd) UI.sg = null; });
+      P_.querySelectorAll('[data-sauto]').forEach(c => c.onchange = () => { const k = c.dataset.sauto; UI.sg = TP.SEASONS[k].g; SS({ auto: c.checked ? [...d.seasons.auto, k] : d.seasons.auto.filter(x => x !== k) }); });
+      P_.querySelectorAll('[data-sedit]').forEach(b => b.onclick = () => { UI.se = UI.se === b.dataset.sedit ? null : b.dataset.sedit; UI.sg = TP.SEASONS[b.dataset.sedit].g; redraw(); });
+      P_.querySelectorAll('[data-sgreet]').forEach(i => i.oninput = () => set({ seasons: { ...d.seasons, greet: { ...d.seasons.greet, [i.dataset.sgreet]: i.value } } }));
+      P_.querySelectorAll('[data-snoorn]').forEach(c => c.onchange = () => { const k = c.dataset.snoorn; UI.sim = k; SS({ noOrn: c.checked ? d.seasons.noOrn.filter(x => x !== k) : [...d.seasons.noOrn, k] }); });
+      P_.querySelectorAll('[data-sorn0]').forEach(b => b.onclick = () => { const o = { ...d.seasons.orn }; delete o[b.dataset.sorn0]; SS({ orn: o }); });
+      P_.querySelectorAll('[data-sorn]').forEach(i => i.onchange = async () => { const f = i.files[0]; i.value = ''; if (!f) return; if (f.size > 2e6) return toast('El adorno pesa más de 2 MB'); const k = i.dataset.sorn, path = `${T.team.id}/equipo/temporadas/${k}-${Date.now()}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`; const { error } = await sb.storage.from('obi-media').upload(path, f, { contentType: f.type }); if (error) return toast(errMsg(error)); SS({ orn: { ...d.seasons.orn, [k]: path } }); UI.sim = k; pv(); toast('Adorno subido · se ve en la vista previa'); });
+      P_.querySelectorAll('[data-ssim]').forEach(b => b.onclick = () => { UI.sim = b.dataset.ssim; pv(); toast('Vista previa con ' + TP.SEASONS[UI.sim].l); });
+    }
+    bindTabs(); bindPanel(); clip(); pv(); contrastNote(); status(); if (UI.tab === 'ajustes') hist();
+    app.querySelectorAll('[data-dev]').forEach(b => b.onclick = () => { UI.dev = b.dataset.dev; pv(); });
+    $('#pf-cmp').onclick = () => { showPub = !showPub; pv(); };
+    $('#pf-sim').onchange = e => { UI.sim = e.target.value === 'auto' ? undefined : e.target.value; pv(); };
+    $('#pf-msim').onchange = e => { UI.sim = e.target.value === 'auto' ? undefined : e.target.value; pv(); };
+    app.querySelectorAll('[data-mdeco]').forEach(b => b.onclick = () => { UI.mobDeco = b.dataset.mdeco; pv(); });
+    // Clic en la vista previa: abre la pestaña que edita esa parte.
+    $('#pf-frame').addEventListener('click', e => { if (showPub || e.target.closest('[data-car],[data-follow]')) return; const hit = PSECT.find(([sel]) => e.target.closest(sel)); if (hit) goTab(hit[1]); });
+    // deshacer / rehacer (diseño e identidad)
+    const past = [], future = []; let lastPush = 0, snap = J({ d, P });
+    const track = () => { const now = Date.now(), cur = J({ d, P }); if (cur === snap) return; if (now - lastPush > 500 || !past.length) past.push(snap); if (past.length > 60) past.shift(); future.length = 0; snap = cur; lastPush = now; };
+    const jump = (from, to) => { if (!from.length) return toast(from === past ? 'Nada que deshacer' : 'Nada que rehacer'); to.push(J({ d, P })); const x = JSON.parse(from.pop()); d = TP.normalize(x.d, D.t.color); P = normP(x.P); snap = J({ d, P }); redraw(); pv(); contrastNote(); status(); save(); };
+    const key = e => { if (!document.body.contains($('#pf-panel') || document.createElement('i'))) return removeEventListener('keydown', key); if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName) && document.activeElement.type !== 'color' && document.activeElement.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? jump(future, past) : jump(past, future); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); jump(future, past); } };
+    addEventListener('keydown', key);
+    // no perder el último cambio al salir
+    const flush = () => { if (saveT) { clearTimeout(saveT); saveT = 0; saveNow(); } };
+    const leave = e => { if (!document.body.contains($('#pf-panel') || document.createElement('i'))) return removeEventListener('beforeunload', leave); if (saveT || saving || (legacy && pChanged())) { flush(); e.preventDefault(); e.returnValue = ''; } };
     addEventListener('beforeunload', leave);
-    draw();
+    document.addEventListener('click', function nav(e){ if (!$('#pf-panel')) return document.removeEventListener('click', nav, true); if (e.target.closest('a[href]')) flush(); }, true);
+    const checkP = () => {
+      if (P.name.trim().length < 2) { goTab('identidad'); throw new Error('El nombre del equipo es muy corto'); }
+      if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(P.slug)) { goTab('identidad'); throw new Error('La dirección debe tener de 3 a 40 caracteres: minúsculas, números y guiones'); }
+      const bad = LINKS.find(([k]) => P.links[k] && !/^https:\/\//.test(P.links[k])); if (bad) { goTab('enlaces'); throw new Error(bad[1] + ': el enlace debe empezar con https://'); }
+    };
+    $('#pf-pub').onclick = e => busy(e.currentTarget, async () => {
+      clearTimeout(saveT); saveT = 0; const idCh = pChanged();
+      if (idCh) checkP();
+      if (idCh && P.slug !== D.t.slug && !confirm(`¿Cambiar la dirección a obi.lat/equipo/${P.slug}? Los enlaces viejos dejarán de funcionar.`)) return;
+      const S = { ...S0() }; LEGACY_KEYS.forEach(k => delete S[k]); LINKS.forEach(([k]) => { if (P.links[k]) S[k] = P.links[k]; else delete S[k]; }); Object.assign(S, { show_team_logo: P.show_team_logo, show_reader_logo: P.show_reader_logo, timezone: P.timezone });
+      if (legacy) {
+        if (idCh || d.accent !== D.t.color || LEGACY_KEYS.some(k => k in S0())) { const { error } = await sb.from('teams').update({ name: P.name.trim(), slug: P.slug, bio: P.bio.trim() || null, color: d.accent, langs: P.langs, avatar_path: P.avatar_path, banner_path: P.banner_path, settings: S, anniversary: P.anniversary || null, anniversary_msg: P.anniversary_msg.trim() || null }).eq('id', T.team.id);
+          if (error) throw new Error(/teams_slug_key/.test(error.message) ? 'Esa dirección ya la usa otro equipo' : /teams_profile_checks/.test(error.message) ? 'Revisa el nombre, la dirección y la presentación' : errMsg(error)); }
+        await rpc('team_design_save', { p_team: T.team.id, p_design: d });
+      } else await rpc('team_page_save', { p_team: T.team.id, p_design: d, p_profile: idCh ? P : null });
+      await rpc('team_design_publish', { p_team: T.team.id });
+      Object.assign(D.t, { name: P.name.trim(), slug: P.slug, bio: P.bio.trim(), langs: [...P.langs], avatar_path: P.avatar_path, banner_path: P.banner_path, anniversary: P.anniversary, anniversary_msg: P.anniversary_msg.trim(), color: d.accent, settings: S, design: d });
+      P = idOf(D.t); Object.assign(T.team, { name: D.t.name, color: d.accent, slug: D.t.slug }); T.tz = P.timezone; snap = J({ d, P });
+      $('#pf-live').href = '/equipo/' + D.t.slug; status(); redraw(); pv(); toast('Página publicada');
+    });
+    $('#pf-discard').onclick = e => busy(e.currentTarget, async () => { if (!confirm('¿Descartar el borrador y volver a lo publicado?')) return; clearTimeout(saveT); saveT = 0; d = pubD(); P = pubP(); await rpc(legacy ? 'team_design_save' : 'team_page_save', legacy ? { p_team: T.team.id, p_design: d } : { p_team: T.team.id, p_design: d, p_profile: null }); redraw(); pv(); status(); toast('Borrador descartado'); });
+    $('#pf-share').onclick = e => busy(e.currentTarget, async () => { clearTimeout(saveT); saveT = 0; const { error } = await saveNow(); if (error) throw new Error(errMsg(error)); if (!token) token = await rpc('team_design_new_token', { p_team: T.team.id }); const link = location.origin + '/equipo/' + D.t.slug + '?vista=' + token; try { await navigator.clipboard.writeText(link); toast('Enlace copiado · cualquiera con él ve el borrador'); } catch { prompt('Copia este enlace:', link); } });
   }
 
   // ---------- lectores: comunidad, estadísticas y descargas ----------
@@ -1281,7 +1455,7 @@ export function createStudio(ctx){
     const state = x => !x.title && !x.text ? ['Sin anuncio', '#a89f8a'] : x.until && x.until < today() ? ['Caducado · ya no se muestra', '#f59e7a'] : ['Publicado · visible en la página', '#a9d18e'];
     app.innerHTML = shell('Anuncios', `<div class="an">
       <section class="an-box"><div class="an-h"><h2>Anuncio del equipo</h2><span class="mono" id="an-st" style="color:${state(pub)[1]}">● ${state(pub)[0]}</span></div>
-        <p class="mono">Se muestra como tarjeta destacada en <a href="/equipo/${esc(T.team.slug)}" target="_blank" rel="noopener">tu página pública ↗</a>. El lugar en la página se elige en <a href="/estudio/preferencias">Preferencias › Secciones y orden</a>.</p>
+        <p class="mono">Se muestra como tarjeta destacada en <a href="/equipo/${esc(T.team.slug)}" target="_blank" rel="noopener">tu página pública ↗</a>. El lugar en la página se elige en <a href="/estudio/perfil?s=contenido">Página del equipo › Contenido</a>.</p>
         ${ed ? '' : '<p class="tb-empty">Tu rol no permite publicar anuncios. Pide el permiso «Perfil».</p>'}
         <div class="an-f">
           <label>Título<input id="an-t" maxlength="80" value="${esc(A.title)}" placeholder="p. ej. ¡Volumen 3 este viernes!" ${ed ? '' : 'disabled'}></label>
@@ -1300,175 +1474,6 @@ export function createStudio(ctx){
     $('#an-pub')?.addEventListener('click', e => busy(e.currentTarget, async () => { await send(A); toast('Anuncio publicado'); }));
     $('#an-del')?.addEventListener('click', e => busy(e.currentTarget, async () => { if (!confirm('¿Quitar el anuncio de la página del equipo?')) return; A = { title: '', text: '', label: '', url: '', until: '' }; ['#an-t', '#an-x', '#an-l', '#an-u', '#an-d'].forEach(s => $(s).value = ''); $('#an-c').textContent = '0 / 300'; await send(A); toast('Anuncio quitado'); }));
     draw();
-  }
-
-  // ---------- Preferencias: diseño de la página pública del equipo ----------
-  async function prefs(){
-    if (!(await ensure())) return;
-    const TAB = '/estudio/preferencias';
-    if (!can('profile')) { app.innerHTML = shell('Preferencias de la página', '<p class="tb-empty">Tu rol no permite personalizar la página del equipo. Pide el permiso «Perfil» a quien administra el equipo.</p>', TAB); bindPicker(prefs); return; }
-    const [TP, AN] = await Promise.all([import('./teampage.js?v=12'), import('./anim.js?v=8')]); TP.ensureFonts(TP.ALL_FONTS);
-    app.innerHTML = shell('Preferencias de la página', '<p class="mono">Cargando…</p>', TAB); bindPicker(prefs);
-    const [D, { data: dr }, { data: ct }] = await Promise.all([TP.loadTeamData(sb, T.team.slug), sb.from('team_design_drafts').select('design,token,updated_at').eq('team_id', T.team.id).maybeSingle(), sb.from('team_custom_themes').select('id,name,design,updated_at').eq('team_id', T.team.id).order('name')]);
-    let mine = ct || [];
-    if (!D) throw new Error('No encontré la página del equipo');
-    let d = TP.normalize(dr?.design && Object.keys(dr.design).length ? dr.design : D.t.design, D.t.color), token = dr?.token || null, saveT = 0, savedAt = dr?.updated_at || null, saving = false;
-    const pubJSON = () => JSON.stringify(TP.normalize(D.t.design, D.t.color)), pending = () => JSON.stringify(d) !== pubJSON();
-    const UI = { dev: matchMedia('(max-width:767px)').matches ? 'mobile' : 'desk', mobDeco: null, open: new Set() };
-    const CLIP = [['.pf-mine', 3, 'temas'], ['.pf-themes', 4, 'temas'], ['.pf-fonts', 6, 'tipografías'], ['.pf-pats', 8, 'patrones'], ['#pf-hist', 3, 'versiones'], ['.pf-featpick', 5, 'obras']];
-    const clip = () => CLIP.forEach(([sel, n, w]) => { const box = app.querySelector(sel); if (!box) return; const kids = [...box.children].filter(k => !k.classList.contains('pf-more')); box.querySelector(':scope > .pf-more')?.remove(); if (kids.length <= n) return; const open = UI.open.has(sel), hid = kids.slice(n).filter(k => !k.classList.contains('on') && !k.querySelector('.on')); kids.forEach(k => k.hidden = false); if (!open) hid.forEach(k => k.hidden = true); const b = document.createElement('button'); b.type = 'button'; b.className = 'pf-more'; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Ver menos' : `Ver más ${w} (${hid.length})`; b.onclick = () => { open ? UI.open.delete(sel) : UI.open.add(sel); clip(); }; box.appendChild(b); });
-    const seg = (k, opts, extra = '') => `<div class="pf-seg" role="radiogroup">${Object.entries(opts).map(([v, l]) => `<button type="button" role="radio" aria-checked="${d[k] === v}" class="${d[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" ${extra}>${esc(Array.isArray(l) ? l[0] : l)}</button>`).join('')}</div>`;
-    const mineHTML = () => { const curId = d.theme?.startsWith?.('mine:') ? +d.theme.slice(5) : null; return `<section class="pf-g"><h3>Mis temas</h3>
-        ${mine.length ? `<div class="pf-mine">${mine.map(m => { const x = TP.normalize(m.design, D.t.color), B = TP.palette(x); return `<div class="pf-mt ${curId === m.id ? 'on' : ''}"><button type="button" class="pf-th" data-mine="${m.id}" style="background:${B.bg};color:${B.fg}" aria-pressed="${curId === m.id}"><span class="pf-sw" style="background:${x.accent}"></span><b style="font-family:${TP.TFONTS[x.font][1]}">${esc(m.name)}</b><small style="color:${B.mu}">${TP.TEMPLATES[x.template][0]} · ${TP.BGS[x.bg].l}</small></button><span class="pf-ma"><button class="lnk" data-mexp="${m.id}">Exportar</button>${curId === m.id ? `<button class="lnk" data-mupd="${m.id}">Guardar cambios en este tema</button>` : ''}<button class="lnk" data-mren="${m.id}">Renombrar</button><button class="lnk danger" data-mdel="${m.id}">Borrar</button></span></div>`; }).join('')}</div>` : '<p class="pf-note">Aún no tienes temas propios. Ajusta colores, fondo, tipografía y formas, y guárdalo con un nombre.</p>'}
-        ${mine.length < 12 ? `<div class="pf-save"><input id="pf-tname" maxlength="40" placeholder="Nombre del tema, p. ej. Otoño del equipo" aria-label="Nombre del tema"><button type="button" class="btn sm" id="pf-tsave">Guardar como tema</button></div>` : '<p class="pf-note">Llegaste al máximo de 12 temas propios.</p>'}
-        <div class="pf-io"><button type="button" class="lnk" id="pf-exp">Exportar el diseño actual</button><label class="lnk" style="cursor:pointer">Importar tema…<input type="file" id="pf-imp" accept=".json,application/json" hidden></label></div>
-        <p class="pf-note">Tus temas son privados del equipo. Aplicar uno solo cambia el borrador.</p></section>`; };
-    const panel = () => `
-      ${mineHTML()}
-      <section class="pf-g"><h3>Temas listos</h3><div class="pf-themes">${Object.entries(TP.THEMES).map(([k, th]) => { const B = TP.BGS[th.d.bg]; return `<button type="button" class="pf-th ${d.theme === k ? 'on' : ''}" data-theme="${k}" aria-pressed="${d.theme === k}" style="background:${B.bg};color:${B.fg}"><span class="pf-sw" style="background:${th.d.accent}"></span><b style="font-family:${TP.TFONTS[th.d.font][1]}">${th.l}</b><small style="color:${B.mu}">${TP.TEMPLATES[th.d.template][0]} · ${B.l}</small></button>`; }).join('')}</div>
-        <p class="pf-note">Un tema llena todas las opciones de abajo. Después puedes ajustar cada una.</p></section>
-      <section class="pf-g"><h3>Plantilla</h3><div class="pf-tpls">${Object.entries(TP.TEMPLATES).map(([k, [l, h]]) => `<button type="button" class="pf-tpl ${d.template === k ? 'on' : ''}" data-k="template" data-v="${k}" aria-pressed="${d.template === k}"><i class="pf-ic pf-ic-${k}" aria-hidden="true"></i><b>${l}</b><small>${h}</small></button>`).join('')}</div></section>
-      <section class="pf-g"><h3>Color y fondo</h3>
-        <label class="pf-row"><span>Acento</span><span class="pf-col"><input type="color" id="pf-ac" value="${d.accent}" aria-label="Color de acento"><input id="pf-hex" value="${d.accent}" maxlength="7" spellcheck="false" aria-label="Código del color"></span></label>
-        <div class="pf-row"><span>Fondo</span>${seg('bg', Object.fromEntries(Object.entries(TP.BGS).map(([k, v]) => [k, v.l])))}</div>
-        ${d.bg === 'propio' ? `<div class="pf-cust">${[['bg', 'Fondo'], ['sf', 'Tarjetas'], ['fg', 'Texto']].map(([k, l]) => `<label class="pf-row"><span>${l}</span><span class="pf-col"><input type="color" data-cc="${k}" value="${d.custom[k]}" aria-label="Color de ${l.toLowerCase()}"><input data-cx="${k}" value="${d.custom[k]}" maxlength="7" spellcheck="false" aria-label="Código de ${l.toLowerCase()}" class="pf-hx"></span></label>`).join('')}</div>` : ''}
-        <p class="pf-note" id="pf-ctr"></p></section>
-      <section class="pf-g"><h3>Tipografía de títulos</h3><div class="pf-fonts">${Object.entries(TP.TFONTS).map(([k, [l, f, w]]) => `<button type="button" class="pf-f ${d.font === k ? 'on' : ''}" data-k="font" data-v="${k}" aria-pressed="${d.font === k}"><b style="font-family:${f};font-weight:${w}">${esc(D.t.name)}</b><small>${l}</small></button>`).join('')}</div></section>
-      <section class="pf-g"><h3>Formas</h3>
-        <div class="pf-row"><span>Portadas</span>${seg('cover', TP.COVERS)}</div>
-        <div class="pf-row"><span>Botones</span>${seg('button', TP.BUTTONS)}</div>
-        <div class="pf-row"><span>Logo</span>${seg('logo', TP.LOGOS)}</div></section>
-      <section class="pf-g"><h3>Patrón de fondo</h3><div class="pf-pats">${Object.entries(TP.PATTERNS).map(([k, l]) => `<button type="button" class="pf-pt ${d.pattern === k ? 'on' : ''}" data-k="pattern" data-v="${k}" aria-pressed="${d.pattern === k}" title="${l}"><span style="${TP.vars({ ...d, pattern: k, patternOp: 40 })}"></span><small>${l.split(' · ')[0]}</small></button>`).join('')}</div>
-        <label class="pf-row"><span>Intensidad</span><span class="pf-col"><input type="range" id="pf-op" min="0" max="30" value="${d.patternOp}" ${d.pattern === 'none' ? 'disabled' : ''} aria-label="Intensidad del patrón"><output id="pf-opv">${d.patternOp} %</output></span></label></section>
-      <section class="pf-g"><h3>Lema</h3><label class="pf-lbl"><span class="pf-lh">Aparece bajo el nombre del equipo<span class="mono" id="pf-mc">${d.motto.length} / 120</span></span><input id="pf-motto" maxlength="120" value="${esc(d.motto)}" placeholder="p. ej. Traducciones con cariño desde 2019"></label></section>
-      <section class="pf-g"><h3>Secciones y orden</h3><p class="pf-note">Arrastra para ordenar o usa las flechas. El ojo oculta una sección sin borrarla.</p>
-        <ol class="pf-ord" id="pf-ord">${d.order.map((k, i) => `<li draggable="true" data-sec="${k}" class="${d.hidden.includes(k) ? 'off' : ''}"><span class="pf-grip" aria-hidden="true">⋮⋮</span><b>${TP.SECTIONS[k]}</b><span class="pf-oa"><button type="button" data-up="${i}" aria-label="Subir ${TP.SECTIONS[k]}" ${i ? '' : 'disabled'}>↑</button><button type="button" data-dn="${i}" aria-label="Bajar ${TP.SECTIONS[k]}" ${i < d.order.length - 1 ? '' : 'disabled'}>↓</button><button type="button" data-eye="${k}" aria-pressed="${!d.hidden.includes(k)}" aria-label="${d.hidden.includes(k) ? 'Mostrar' : 'Ocultar'} ${TP.SECTIONS[k]}">${d.hidden.includes(k) ? '◌' : '◉'}</button></span></li>`).join('')}</ol></section>
-      <section class="pf-g"><h3>Anuncio</h3><p class="pf-note">El anuncio ahora tiene su propia sección: <a href="/estudio/anuncios">Estudio › Anuncios</a>. Aquí solo decides dónde va en el orden de arriba.</p></section>
-      <section class="pf-g"><h3>Obras destacadas</h3><p class="pf-note">Hasta 3. Con más de una se muestran en carrusel.</p>
-        <div class="pf-featpick">${D.works.map(w => { const i = d.featured.indexOf(w.slug); return `<label class="pf-fw ${i >= 0 ? 'on' : ''}"><input type="checkbox" data-feat="${esc(w.slug)}" ${i >= 0 ? 'checked' : ''}><span>${esc(w.short || w.title)}</span>${i >= 0 ? `<em>${i + 1}</em>` : ''}</label>`; }).join('') || '<p class="pf-note">Aún no hay obras publicadas.</p>'}</div></section>
-      <section class="pf-g"><h3>Animaciones</h3>
-        <div class="pf-tg">${Object.entries(TP.ANIMS).map(([k, l]) => `<label class="pf-sw2"><input type="checkbox" data-an="${k}" ${d.anim[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
-        <div class="pf-row"><span>Intensidad</span>${seg('intensity', TP.INTENS)}</div>
-        ${d.anim.particles ? `<div class="pf-cust"><label class="pf-lbl">Partículas<select id="pf-pt">${Object.entries(TP.PARTS).map(([k, l]) => `<option value="${k}" ${d.part.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          <div class="pf-row"><span>Cantidad</span><div class="pf-seg">${Object.entries(TP.DENS).map(([k, l]) => `<button type="button" data-pk="density" data-pv="${k}" class="${d.part.density === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-          <div class="pf-row"><span>Dónde</span><div class="pf-seg">${[['banner', 'Solo banner'], ['page', 'Toda la página']].map(([k, l]) => `<button type="button" data-pk="where" data-pv="${k}" class="${d.part.where === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-          <div class="pf-row"><span>Color</span><span class="pf-col"><div class="pf-seg">${[['accent', 'Acento'], ['custom', 'Propio']].map(([k, l]) => `<button type="button" data-pk="mode" data-pv="${k}" class="${d.part.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>${d.part.mode === 'custom' ? `<input type="color" id="pf-pc" value="${d.part.color}" aria-label="Color de las partículas">` : ''}</span></div></div>` : ''}
-        <p class="pf-note">En celulares las animaciones van más ligeras, y no se muestran a quien tiene activado «reducir movimiento» en su dispositivo.</p></section>
-      <section class="pf-g"><h3>Temas de temporada</h3>
-        <p class="pf-note">Cambian colores, fondo y partículas en sus fechas. Marca cuáles se activan solos; te avisamos 7 días antes.</p>
-        <div class="pf-row"><span>Hemisferio</span>${(() => { const h = d.seasons.hemi; return `<div class="pf-seg">${[['norte', 'Norte'], ['sur', 'Sur']].map(([k, l]) => `<button type="button" data-hemi="${k}" class="${h === k ? 'on' : ''}">${l}</button>`).join('')}</div>`; })()}</div>
-        <div class="pf-row"><span>Decoración</span><div class="pf-seg">${[['full', 'Completa'], ['min', 'Solo colores']].map(([k, l]) => `<button type="button" data-deco="${k}" class="${d.seasons.deco === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-        <p class="pf-note">Completa: patrón de la temporada, figuras en las esquinas del banner, sello junto al nombre y detalles en títulos y tarjetas.</p>
-        <label class="pf-lbl">Activar uno ahora (sin esperar su fecha)<select id="pf-sman"><option value="">Ninguno · seguir el calendario</option>${Object.entries(TP.SEASONS).map(([k, s]) => `<option value="${k}" ${d.seasons.manual === k ? 'selected' : ''}>${s.l}</option>`).join('')}</select></label>
-        ${Object.entries(TP.SGROUPS || {}).length ? '' : ''}
-        <div class="pf-seas">${Object.entries(AN.SGROUPS).map(([g, gl]) => `<details class="pf-sg" ${UI.sg === g ? 'open' : ''} data-sgd="${g}"><summary>${gl}<span class="mono">${Object.entries(TP.SEASONS).filter(([k, s]) => s.g === g && d.seasons.auto.includes(k)).length} automáticos</span></summary>
-          ${Object.entries(TP.SEASONS).filter(([, s]) => s.g === g).map(([k, s]) => `<div class="pf-se"><label class="pf-sw2"><input type="checkbox" data-sauto="${k}" ${d.seasons.auto.includes(k) ? 'checked' : ''}><span><i class="pf-sw" style="background:${s.ac}"></i> ${s.l}</span></label><button type="button" class="lnk" data-sedit="${k}">${UI.se === k ? 'Cerrar' : 'Saludo y adorno'}</button>
-            ${UI.se === k ? `<div class="pf-cust"><label class="pf-lbl">Saludo (opcional)<input data-sgreet="${k}" maxlength="140" value="${esc(d.seasons.greet[k] || '')}" placeholder="p. ej. ¡Feliz ${esc(s.l)} de parte del equipo!"></label>
-              <label class="pf-sw2"><input type="checkbox" data-snoorn="${k}" ${d.seasons.noOrn.includes(k) ? '' : 'checked'}> Mostrar adorno en el banner${d.seasons.orn[k] ? ' (el tuyo)' : ' (incluido: guirnalda de la temporada)'}</label>
-              <div class="pf-row"><span>Adorno propio</span><span class="pf-col">${d.seasons.orn[k] ? `<button class="lnk danger" data-sorn0="${k}">Quitar</button>` : ''}<label class="lnk" style="cursor:pointer">${d.seasons.orn[k] ? 'Cambiar' : 'Subir imagen'}<input type="file" accept="image/png,image/webp,image/gif" data-sorn="${k}" hidden></label></span></div>
-              <p class="pf-note">Opcional: reemplaza la guirnalda incluida. PNG o WebP con fondo transparente, ancho; se repite a lo largo del borde inferior del banner. Máx. 2 MB.</p><button type="button" class="btn ghost sm" data-ssim="${k}">Ver en la vista previa</button></div>` : ''}</div>`).join('')}</details>`).join('')}</div></section>
-      <section class="pf-g"><h3>Historial</h3><div id="pf-hist"><p class="pf-note">Cargando…</p></div><p class="pf-note">Se guardan las últimas 10 versiones publicadas. Restaurar una la pone en el borrador; no se publica hasta que pulses «Publicar cambios».</p></section>
-      <p class="pf-note">Atajos: Ctrl+Z deshace y Ctrl+Shift+Z rehace.</p>
-      <p class="pf-note">Todo lo de esta página se guarda en el borrador hasta que pulses «Publicar cambios». Nombre, bio, logo, banner y redes se editan en <a href="/estudio/perfil">Página del equipo</a>.</p>`;
-    app.querySelector('.s2-main').innerHTML = app.querySelector('.s2-head').outerHTML + `<div class="pfx">
-      <div class="pf-bar"><span class="pf-st" id="pf-st" role="status"></span><span class="pf-acts"><button class="btn ghost sm" id="pf-share">Copiar enlace de vista previa</button><button class="btn ghost sm" id="pf-discard">Descartar cambios</button><button class="btn sm" id="pf-pub">Publicar cambios</button><a class="lnk" href="/equipo/${esc(T.team.slug)}" target="_blank" rel="noopener">Ver página publicada ↗</a></span></div>
-      <p class="pf-mob">Para editar la página usa una computadora o tableta. Aquí puedes ver el borrador y compartirlo.</p>
-      <div class="pf-grid"><aside class="pf-panel" id="pf-panel">${panel()}</aside>
-        <div class="pf-pvw"><div class="pf-mobile-sim" aria-label="Simulación móvil de temporadas">
-          <strong>Temas de temporada · Vista previa móvil</strong>
-          <p class="pf-note">Puedes visualizar temporadas y adornos sin guardar ni publicar cambios. La edición completa está disponible en tableta o computadora.</p>
-          <label class="pf-lbl" for="pf-msim">Temporada a visualizar</label>
-          <select id="pf-msim" aria-label="Temporada a visualizar"><option value="auto">Según la fecha del equipo</option><option value="">Sin temporada</option>${Object.entries(AN.SEASONS).map(([k,s]) => `<option value="${k}">${esc(s.l)}</option>`).join('')}</select>
-          <span class="pf-note">Tipo de decoración (solo simulación)</span>
-          <div class="pf-mobile-dec" role="group" aria-label="Tipo de decoración">
-            <button type="button" data-mdeco="full" aria-pressed="false">Completa</button>
-            <button type="button" data-mdeco="min" aria-pressed="false">Solo colores</button>
-          </div>
-          <span class="pf-note" role="status">La simulación no altera el borrador ni el tema publicado.</span>
-        </div><div class="pf-pvbar"><span class="mono" id="pf-pvl">VISTA PREVIA DEL BORRADOR</span><button type="button" class="ed-btn" id="pf-cmp" aria-pressed="false">Comparar con lo publicado</button><select id="pf-sim" aria-label="Simular temporada" class="pf-simsel"><option value="auto">Temporada: según la fecha</option><option value="">Sin temporada</option>${Object.entries(AN.SEASONS).map(([k, s]) => `<option value="${k}">Simular ${s.l}</option>`).join('')}</select><span class="pf-seg"><button type="button" data-dev="desk">Escritorio</button><button type="button" data-dev="mobile">Móvil</button></span></div><div class="pf-frame" id="pf-frame"></div></div></div></div>`;
-    let pvQ = 0, showPub = false;
-    const pvNow = () => { pvQ = 0; const f = $('#pf-frame'); if (!f) return; const previewBase = showPub ? D.t.design : d, previewDesign = matchMedia('(max-width:767px)').matches && UI.mobDeco ? { ...previewBase, seasons: { ...previewBase?.seasons, deco: UI.mobDeco } } : previewBase; const cmp = $('#pf-cmp'); if (cmp) { cmp.classList.toggle('on', showPub); cmp.setAttribute('aria-pressed', showPub); cmp.textContent = showPub ? 'Viendo lo publicado' : 'Comparar con lo publicado'; } $('#pf-pvl').textContent = showPub ? 'VERSIÓN PUBLICADA' : 'VISTA PREVIA DEL BORRADOR'; f.classList.toggle('mobile', UI.dev === 'mobile'); UI.stop?.(); f.innerHTML = TP.render(D, previewDesign, { esc, media, sim: UI.sim, top: '<div class="tp2-top"><a class="tp2-edit" href="#">⚙ Personalizar</a></div>' + (D.t.design && JSON.stringify(TP.normalize(D.t.design, D.t.color)) !== JSON.stringify(d) && !showPub ? '<div class="tp2-draft"><b>Vista previa del borrador</b><span>Así se verá la página cuando publiques los cambios.</span></div>' : '') }); f.querySelectorAll('a').forEach(a => a.addEventListener('click', e => e.preventDefault())); const rt = f.querySelector('.tp2'); TP.bind(rt); TP.fillFollow(rt, false, 0); UI.stop = AN.animate(rt, TP.effective(previewDesign, D.t.color, UI.sim), { scroller: f, mobile: UI.dev === 'mobile' }); const sl = $('#pf-sim'); if (sl) sl.value = UI.sim ?? 'auto'; const ms = $('#pf-msim'); if (ms) ms.value = UI.sim ?? 'auto'; app.querySelectorAll('[data-mdeco]').forEach(b => { const chosen = (UI.mobDeco || TP.normalize(previewBase, D.t.color).seasons.deco) === b.dataset.mdeco; b.classList.toggle('on', chosen); b.setAttribute('aria-pressed', String(chosen)); }); app.querySelectorAll('[data-dev]').forEach(b => b.classList.toggle('on', b.dataset.dev === UI.dev)); };
-    const pv = () => { if (!pvQ) pvQ = requestAnimationFrame(pvNow); };
-    const contrastNote = () => { const B = TP.BGS[d.bg], v = TP.vars(d), act = v.match(/--act:(#[0-9a-f]{6})/i)[1]; const tc = TP.textContrast(d); $('#pf-ctr').textContent = [tc < 4.5 ? `El texto casi no se lee sobre el fondo (contraste ${tc.toFixed(1)}:1; se recomienda 4.5 o más).` : '', act.toLowerCase() !== d.accent ? 'Este acento tiene poco contraste con el fondo: en los textos se usa una versión más legible.' : ''].filter(Boolean).join(' '); $('#pf-ctr').style.color = tc < 4.5 ? '#f59e7a' : ''; };
-    const status = () => { const s = $('#pf-st'); if (!s) return; s.className = 'pf-st' + (pending() ? ' warn' : ''); s.textContent = saving ? 'Guardando borrador…' : pending() ? '● Borrador con cambios sin publicar' + (savedAt ? ' · guardado ' + fmtTz(savedAt, { hour: '2-digit', minute: '2-digit' }) : '') : '✓ Lo que ves es lo publicado'; $('#pf-pub').disabled = !pending(); $('#pf-discard').disabled = !pending(); };
-    const save = () => { clearTimeout(saveT); saveT = setTimeout(async () => { saving = true; status(); saveT = 0; const { data, error } = await sb.rpc('team_design_save', { p_team: T.team.id, p_design: d }); saving = false; if (error) { toast(errMsg(error)); } else savedAt = data; status(); }, 700); };
-    const redraw = () => { const y = $('#pf-panel').scrollTop; $('#pf-panel').innerHTML = panel(); bindPanel(); clip(); $('#pf-panel').scrollTop = y; hist(); };
-    const set = (o, full) => { d = TP.normalize({ ...d, ...o }, D.t.color); showPub = false; if (!('theme' in o) && Object.keys(o).some(k => !['order', 'hidden', 'featured', 'announce', 'motto', 'seasons', 'anim', 'part', 'intensity'].includes(k)) && !String(d.theme).startsWith('mine:')) d.theme = 'custom'; pv(); contrastNote(); status(); save(); track?.(); if (full) redraw(); };
-    async function hist(){
-      const { data } = await sb.from('team_design_versions').select('id,created_at,design,created_by').eq('team_id', T.team.id).order('created_at', { ascending: false }).limit(10);
-      const nm = await names((data || []).map(x => x.created_by)), box = $('#pf-hist'); if (!box) return;
-      box.innerHTML = (data || []).map((v, i) => { const x = TP.normalize(v.design, D.t.color); return `<div class="pf-h"><span class="pf-sw" style="background:${x.accent}"></span><span><b>${i === 0 ? 'Publicada ahora' : fmtTz(v.created_at, { dateStyle: 'medium', timeStyle: 'short' })}</b><small>${esc((TP.THEMES[x.theme]?.l || 'Personalizado') + ' · ' + TP.TEMPLATES[x.template][0] + ' · ' + (nm[v.created_by] || ''))}</small></span>${i ? `<button class="lnk" data-rest="${v.id}">Restaurar</button>` : '<span></span>'}</div>`; }).join('') || '<p class="pf-note">Aún no publicas ningún diseño.</p>'; clip();
-      box.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => busy(b, async () => { const r = await rpc('team_design_restore', { p_version: +b.dataset.rest }); d = TP.normalize(r, D.t.color); savedAt = new Date().toISOString(); redraw(); pv(); status(); toast('Versión restaurada en el borrador'); }));
-    }
-    function bindPanel(){
-      const P = $('#pf-panel');
-      P.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => set({ ...TP.THEMES[b.dataset.theme].d, theme: b.dataset.theme }, true));
-      P.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { set({ [b.dataset.k]: b.dataset.v }); P.querySelectorAll(`[data-k="${b.dataset.k}"]`).forEach(x => { const o = x.dataset.v === b.dataset.v; x.classList.toggle('on', o); x.setAttribute(x.getAttribute('role') === 'radio' ? 'aria-checked' : 'aria-pressed', o); }); if (b.dataset.k === 'pattern') $('#pf-op').disabled = b.dataset.v === 'none'; if (b.dataset.k === 'bg') { if (b.dataset.v === 'propio' && !d._seeded) { d.custom = { ...TP.palette({ ...d, bg: 'oscuro' }) }; d.custom = { bg: d.custom.bg, sf: d.custom.sf, fg: d.custom.fg }; } redraw(); pv(); } P.querySelectorAll('.pf-th').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); });
-      P.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => { const m = mine.find(x => x.id === +b.dataset.mine); set({ ...TP.normalize(m.design, D.t.color), motto: d.motto, theme: 'mine:' + m.id }, true); });
-      P.querySelectorAll('[data-mupd]').forEach(b => b.onclick = () => busy(b, async () => { const id = +b.dataset.mupd, { motto, ...des } = d; const { error } = await sb.from('team_custom_themes').update({ design: des, updated_at: new Date().toISOString() }).eq('id', id); if (error) throw new Error(errMsg(error)); mine.find(x => x.id === id).design = des; toast('Tema actualizado'); }));
-      P.querySelectorAll('[data-mren]').forEach(b => b.onclick = () => busy(b, async () => { const m = mine.find(x => x.id === +b.dataset.mren), n = (prompt('Nuevo nombre del tema', m.name) || '').trim().slice(0, 40); if (!n || n === m.name) return; const { error } = await sb.from('team_custom_themes').update({ name: n }).eq('id', m.id); if (error) throw new Error(/duplicate|unique/.test(error.message) ? 'Ya tienes un tema con ese nombre' : errMsg(error)); m.name = n; redraw(); }));
-      P.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => busy(b, async () => { const m = mine.find(x => x.id === +b.dataset.mdel); if (!confirm(`¿Borrar el tema «${m.name}»? El borrador actual no cambia.`)) return; const { error } = await sb.from('team_custom_themes').delete().eq('id', m.id); if (error) throw new Error(errMsg(error)); mine = mine.filter(x => x !== m); if (d.theme === 'mine:' + m.id) d.theme = 'custom'; redraw(); }));
-      $('#pf-tsave')?.addEventListener('click', e => busy(e.currentTarget, async () => { const n = $('#pf-tname').value.trim().slice(0, 40); if (!n) throw new Error('Ponle nombre al tema'); const { motto, theme, seasons, featured, announce, order, hidden, ...des } = d; const { data, error } = await sb.from('team_custom_themes').insert({ team_id: T.team.id, name: n, design: des }).select('id,name,design,updated_at').single(); if (error) throw new Error(/duplicate|unique/.test(error.message) ? 'Ya tienes un tema con ese nombre' : errMsg(error)); mine = [...mine, data].sort((a, b) => a.name.localeCompare(b.name)); d.theme = 'mine:' + data.id; save(); redraw(); toast('Tema «' + n + '» guardado'); }));
-      P.querySelectorAll('[data-cc]').forEach(i => i.oninput = () => { P.querySelector(`[data-cx="${i.dataset.cc}"]`).value = i.value; set({ custom: { ...d.custom, [i.dataset.cc]: i.value } }); });
-      P.querySelectorAll('[data-cx]').forEach(i => i.oninput = () => { if (/^#[0-9a-f]{6}$/i.test(i.value)) { P.querySelector(`[data-cc="${i.dataset.cx}"]`).value = i.value; set({ custom: { ...d.custom, [i.dataset.cx]: i.value } }); } });
-      const dl = (name, txt) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() + '.obi-tema.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
-      $('#pf-exp').onclick = () => dl(T.team.name + '-diseno', TP.exportTheme(T.team.name, d));
-      P.querySelectorAll('[data-mexp]').forEach(b => b.onclick = () => { const m = mine.find(x => x.id === +b.dataset.mexp); dl(m.name, TP.exportTheme(m.name, m.design)); });
-      $('#pf-imp').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 40000) return toast('El archivo es demasiado grande'); f.text().then(async txt => { try { const th = TP.importTheme(txt), look = TP.normalize(th.design, D.t.color); const { motto, theme, featured, announce, order, hidden, ...des } = look; let name = th.name; if (mine.some(x => x.name === name)) name = (name + ' (importado)').slice(0, 40); if (mine.length >= 12) { set({ ...des }, true); return toast('Tema aplicado al borrador (ya tienes 12 temas guardados)'); } const { data, error } = await sb.from('team_custom_themes').insert({ team_id: T.team.id, name, design: des }).select('id,name,design,updated_at').single(); if (error) throw new Error(errMsg(error)); mine = [...mine, data].sort((a, b) => a.name.localeCompare(b.name)); set({ ...des, theme: 'mine:' + data.id }, true); toast('Tema «' + name + '» importado y aplicado'); } catch (er) { toast(er.message || 'No se pudo leer el archivo'); } }); };
-      // orden de secciones
-      const move = (i, j) => { const o = [...d.order]; const [x] = o.splice(i, 1); o.splice(j, 0, x); set({ order: o }, true); };
-      P.querySelectorAll('[data-up]').forEach(b => b.onclick = () => move(+b.dataset.up, +b.dataset.up - 1));
-      P.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => move(+b.dataset.dn, +b.dataset.dn + 1));
-      P.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const k = b.dataset.eye; set({ hidden: d.hidden.includes(k) ? d.hidden.filter(x => x !== k) : [...d.hidden, k] }, true); });
-      let dragK = null; const ord = $('#pf-ord');
-      ord.addEventListener('dragstart', e => { const li = e.target.closest('li'); dragK = li?.dataset.sec; li?.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; });
-      ord.addEventListener('dragover', e => { e.preventDefault(); const li = e.target.closest('li'); ord.querySelectorAll('.over').forEach(x => x.classList.remove('over')); if (li && li.dataset.sec !== dragK) li.classList.add('over'); });
-      ord.addEventListener('drop', e => { e.preventDefault(); const li = e.target.closest('li'); if (!li || !dragK || li.dataset.sec === dragK) return; move(d.order.indexOf(dragK), d.order.indexOf(li.dataset.sec)); dragK = null; });
-      ord.addEventListener('dragend', () => { dragK = null; ord.querySelectorAll('.drag,.over').forEach(x => x.classList.remove('drag', 'over')); });
-      // destacadas
-      P.querySelectorAll('[data-feat]').forEach(c => c.onchange = () => { const s = c.dataset.feat; let f = d.featured.filter(x => x !== s); if (c.checked) { if (f.length >= 3) { c.checked = false; return toast('Máximo 3 obras destacadas'); } f = [...f, s]; } set({ featured: f }, true); });
-      P.querySelectorAll('[data-an]').forEach(c => c.onchange = () => set({ anim: { ...d.anim, [c.dataset.an]: c.checked } }, c.dataset.an === 'particles'));
-      P.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => set({ part: { ...d.part, [b.dataset.pk]: b.dataset.pv } }, true));
-      $('#pf-pt')?.addEventListener('change', e => set({ part: { ...d.part, type: e.target.value } }));
-      $('#pf-pc')?.addEventListener('input', e => set({ part: { ...d.part, color: e.target.value } }));
-      const SS = o => set({ seasons: { ...d.seasons, ...o } }, true);
-      P.querySelectorAll('[data-deco]').forEach(b => b.onclick = () => SS({ deco: b.dataset.deco }));
-      P.querySelectorAll('[data-hemi]').forEach(b => b.onclick = () => SS({ hemi: b.dataset.hemi }));
-      $('#pf-sman').onchange = e => SS({ manual: e.target.value });
-      P.querySelectorAll('[data-sgd]').forEach(x => x.ontoggle = () => { if (x.open) UI.sg = x.dataset.sgd; else if (UI.sg === x.dataset.sgd) UI.sg = null; });
-      P.querySelectorAll('[data-sauto]').forEach(c => c.onchange = () => { const k = c.dataset.sauto; UI.sg = TP.SEASONS[k].g; SS({ auto: c.checked ? [...d.seasons.auto, k] : d.seasons.auto.filter(x => x !== k) }); });
-      P.querySelectorAll('[data-sedit]').forEach(b => b.onclick = () => { UI.se = UI.se === b.dataset.sedit ? null : b.dataset.sedit; UI.sg = TP.SEASONS[b.dataset.sedit].g; redraw(); });
-      P.querySelectorAll('[data-sgreet]').forEach(i => i.oninput = () => set({ seasons: { ...d.seasons, greet: { ...d.seasons.greet, [i.dataset.sgreet]: i.value } } }));
-      P.querySelectorAll('[data-snoorn]').forEach(c => c.onchange = () => { const k = c.dataset.snoorn; UI.sim = k; SS({ noOrn: c.checked ? d.seasons.noOrn.filter(x => x !== k) : [...d.seasons.noOrn, k] }); });
-      P.querySelectorAll('[data-sorn0]').forEach(b => b.onclick = () => { const o = { ...d.seasons.orn }; delete o[b.dataset.sorn0]; SS({ orn: o }); });
-      P.querySelectorAll('[data-sorn]').forEach(i => i.onchange = async () => { const f = i.files[0]; i.value = ''; if (!f) return; if (f.size > 2e6) return toast('El adorno pesa más de 2 MB'); const k = i.dataset.sorn, path = `${T.team.id}/equipo/temporadas/${k}-${Date.now()}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`; const { error } = await sb.storage.from('obi-media').upload(path, f, { contentType: f.type }); if (error) return toast(errMsg(error)); SS({ orn: { ...d.seasons.orn, [k]: path } }); UI.sim = k; pv(); toast('Adorno subido · se ve en la vista previa'); });
-      P.querySelectorAll('[data-ssim]').forEach(b => b.onclick = () => { UI.sim = b.dataset.ssim; pv(); toast('Vista previa con ' + TP.SEASONS[UI.sim].l); });
-      const ac = $('#pf-ac'), hx = $('#pf-hex');
-      ac.oninput = () => { hx.value = ac.value; set({ accent: ac.value }); };
-      hx.oninput = () => { if (/^#[0-9a-f]{6}$/i.test(hx.value)) { ac.value = hx.value; set({ accent: hx.value }); } };
-      $('#pf-op').oninput = e => { $('#pf-opv').textContent = e.target.value + ' %'; set({ patternOp: +e.target.value }); };
-      $('#pf-motto').oninput = e => { $('#pf-mc').textContent = e.target.value.length + ' / 120'; set({ motto: e.target.value }); };
-    }
-    bindPanel(); clip(); pv(); contrastNote(); status(); hist();
-    app.querySelectorAll('[data-dev]').forEach(b => b.onclick = () => { UI.dev = b.dataset.dev; pv(); });
-    $('#pf-cmp').onclick = () => { showPub = !showPub; pv(); };
-    $('#pf-sim').onchange = e => { UI.sim = e.target.value === 'auto' ? undefined : e.target.value; pv(); };
-    $('#pf-msim').onchange = e => { UI.sim = e.target.value === 'auto' ? undefined : e.target.value; pv(); };
-    app.querySelectorAll('[data-mdeco]').forEach(b => b.onclick = () => { UI.mobDeco = b.dataset.mdeco; pv(); });
-    // deshacer / rehacer
-    const past = [], future = []; let lastPush = 0, snap = JSON.stringify(d);
-    const track = () => { const now = Date.now(), cur = JSON.stringify(d); if (cur === snap) return; if (now - lastPush > 500 || !past.length) past.push(snap); if (past.length > 60) past.shift(); future.length = 0; snap = cur; lastPush = now; };
-    const jump = (from, to) => { if (!from.length) return toast(from === past ? 'Nada que deshacer' : 'Nada que rehacer'); to.push(JSON.stringify(d)); d = TP.normalize(JSON.parse(from.pop()), D.t.color); snap = JSON.stringify(d); redraw(); pv(); contrastNote(); status(); save(); };
-    const key = e => { if (!document.body.contains($('#pf-panel') || document.createElement('i'))) return removeEventListener('keydown', key); if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName) && document.activeElement.type !== 'color' && document.activeElement.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? jump(future, past) : jump(past, future); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); jump(future, past); } };
-    addEventListener('keydown', key);
-    // 6) no perder el último cambio al salir
-    const flush = () => { if (saveT) { clearTimeout(saveT); saveT = 0; sb.rpc('team_design_save', { p_team: T.team.id, p_design: d }); } };
-    const leave = e => { if (!document.body.contains($('#pf-panel') || document.createElement('i'))) return removeEventListener('beforeunload', leave); if (saveT || saving) { flush(); e.preventDefault(); e.returnValue = ''; } };
-    addEventListener('beforeunload', leave);
-    document.addEventListener('click', function nav(e){ if (!$('#pf-panel')) return document.removeEventListener('click', nav, true); if (e.target.closest('a[href]')) flush(); }, true);
-    $('#pf-pub').onclick = e => busy(e.currentTarget, async () => { clearTimeout(saveT); await rpc('team_design_save', { p_team: T.team.id, p_design: d }); await rpc('team_design_publish', { p_team: T.team.id }); D.t.design = d; status(); hist(); toast('Página publicada'); });
-    $('#pf-discard').onclick = e => busy(e.currentTarget, async () => { if (!confirm('¿Descartar el borrador y volver a lo publicado?')) return; clearTimeout(saveT); d = TP.normalize(D.t.design, D.t.color); await rpc('team_design_save', { p_team: T.team.id, p_design: d }); redraw(); pv(); status(); toast('Borrador descartado'); });
-    $('#pf-share').onclick = e => busy(e.currentTarget, async () => { clearTimeout(saveT); await rpc('team_design_save', { p_team: T.team.id, p_design: d }); if (!token) token = await rpc('team_design_new_token', { p_team: T.team.id }); const link = location.origin + '/equipo/' + T.team.slug + '?vista=' + token; try { await navigator.clipboard.writeText(link); toast('Enlace copiado · cualquiera con él ve el borrador'); } catch { prompt('Copia este enlace:', link); } });
   }
 
   return { home, works, newWork, work, editor, importer, library: () => library(), team, board, log, profile, prefs, announcements, community, stats, downloads, glossary, isMember: async () => { const u = getUser(); if (!u) return false; const { count } = await sb.from('team_members').select('*', { count: 'exact', head: true }).eq('user_id', u.id); return count > 0; } };

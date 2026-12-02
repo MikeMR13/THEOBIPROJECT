@@ -141,13 +141,13 @@ export function vars(d){
   return `--bg:${B.bg};--sf:${B.sf};--fg:${fgText};--mu:${mutedText};--ln:${B.ln};--ac:${a};--act:${aText};--on:${onA};--tf:${F[1]};--tw:${F[2]};--pat:${patternURL(d.pattern, a)};--pop:${d.patternOp / 100}`;
 }
 
-export async function loadTeamData(sb, slug){
+export async function loadTeamData(sb, slug, opt = {}){
   const { data: t } = await sb.from('teams').select('id,slug,name,bio,color,langs,settings,design,avatar_path,banner_path,status').eq('slug', slug).maybeSingle();
   if (!t) return null;
   const S = t.settings || {};
   const [{ data: works }, { data: mem }, { data: next }] = await Promise.all([
     sb.from('series').select('id,slug,title,short,synopsis,cover_path,translation_status,views,chapters(count)').eq('team_id', t.id).eq('published', true).is('archived_at', null).order('title'),
-    S.show_members !== false ? sb.from('team_members').select('role,profiles(username),team_roles(name,color)').eq('team_id', t.id) : { data: [] },
+    opt.members || (S.show_members !== false && !normalize(t.design, t.color).hidden.includes('members')) ? sb.from('team_members').select('role,profiles(username),team_roles(name,color)').eq('team_id', t.id) : { data: [] },
     sb.from('schedule').select('at,label,series!inner(team_id,slug,title)').eq('series.team_id', t.id).gte('at', new Date().toISOString()).order('at').limit(1)]);
   // Invitaciones aceptadas: nunca leer collaborations directamente desde la vista pública.
   // La RPC solo devuelve IDs de obras publicadas y activas; los perfiles ajenos no filtran invitaciones.
