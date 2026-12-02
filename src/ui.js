@@ -2348,7 +2348,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       ? sb.from('rankings').select('series_id', { count: 'exact', head: true }).eq('list', R.list).eq('period', 'semana')
       : null;
     const loadTeams = () => teamPromise ||= sb.from('series')
-      .select('id,team_id,teams(name,slug,color)').eq('published', true)
+      .select('id,team_id,teams(id,name,slug,color)').eq('published', true)
       .then(({ data, error }) => {
         if (error) throw error;
         teamRows = data || [];
@@ -2505,7 +2505,12 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       if (my !== tk || !box.isConnected) return;
       const team = teams.find(t => t.slug === R.team);
       if (!team) { box.innerHTML = '<p class="mono">Aún no hay equipos con obras publicadas.</p>'; return; }
-      const ids = teamRows.filter(s => s.teams?.slug === team.slug).map(s => s.id);
+      const ownIds = teamRows.filter(s => s.teams?.slug === team.slug).map(s => s.id);
+      // Incluir obras donde el equipo colabora (crédito compartido aceptado).
+      const sharedRes = team.id ? await sb.rpc('team_public_collaboration_series', { p_team_id: team.id }).then(r => r, () => ({ data: [] })) : { data: [] };
+      if (my !== tk || !box.isConnected) return;
+      const sharedIds = new Set((sharedRes.data || []).map(r => r.series_id).filter(id => id && !ownIds.includes(id)));
+      const ids = [...ownIds, ...sharedIds];
       if (!ids.length) { box.innerHTML = '<p class="mono">Este equipo no tiene obras publicadas.</p>'; return; }
       const { data, error } = await sb.from('rankings').select('series_id,score,pos').eq('list', 'leidas').eq('period', 'semana').in('series_id', ids).order('score', { ascending: false }).limit(50);
       if (my !== tk || !box.isConnected) return;
@@ -2569,10 +2574,20 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
   }
   async function teamRank(root, teamId, insertRanking){
     // La posición corresponde al ranking general, no a una clasificación interna del equipo.
-    const { data: tw, error: worksError } = await sb.from('series')
-      .select('id,slug,title,cover_path,cover_thumb_path')
-      .eq('team_id', teamId).eq('published', true);
-    if (worksError || !tw?.length || !root?.isConnected) return;
+    const WORK = 'id,slug,title,cover_path,cover_thumb_path';
+    const [{ data: own, error: worksError }, shared] = await Promise.all([
+      sb.from('series').select(WORK).eq('team_id', teamId).eq('published', true),
+      // Obras ajenas donde el equipo colabora (colaboración aceptada y pública).
+      sb.rpc('team_public_collaboration_series', { p_team_id: teamId }).then(r => r, () => ({ data: [] }))
+    ]);
+    if (worksError || !root?.isConnected) return;
+    let tw = own || [];
+    const extra = [...new Set((shared?.data || []).map(r => r.series_id))].filter(id => id && !tw.some(w => w.id === id)).slice(0, 200);
+    if (extra.length) {
+      const { data: ex } = await sb.from('series').select(WORK).in('id', extra).eq('published', true).is('archived_at', null);
+      tw = tw.concat((ex || []).map(w => ({ ...w, shared: true })));
+    }
+    if (!tw.length || !root?.isConnected) return;
     const { data: tr, error: rankingError } = await sb.from('rankings')
       .select('series_id,pos,prev_pos,score,computed_at')
       .eq('list', 'leidas').eq('period', 'semana').lte('pos', 50)
@@ -2603,7 +2618,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         return `<a class="tp2-rki" href="/serie/${esc(w.slug)}">
           <span class="n" aria-hidden="true">#${r.pos}</span>
           <span class="cv">${image ? `<img src="${esc(media(image))}" alt="" loading="lazy" decoding="async">` : '<span aria-hidden="true">書</span>'}</span>
-          <span class="tp2-rki-main"><b>${esc(w.title)}</b><small>Puesto ${r.pos} de 50 · general</small></span>
+          <span class="tp2-rki-main"><b>${esc(w.title)}</b><small>Puesto ${r.pos} de 50 · general${w.shared ? ' · en colaboración' : ''}</small></span>
           <span class="tp2-rki-metrics"><span class="tp2-rk-score">${readings(r)}</span>${movement(r)}</span>
         </a>`; }).join('')}</div>
       <p class="tp2-rk-foot">Lecturas únicas por lector o dispositivo y día, acumuladas durante los últimos 7 días. Una persona puede contar en varios días.${anyPrev ? ' ▲ Sube · ▼ Baja · = Sin cambios · Nuevo: entró al Top 50 desde la última actualización.' : ''}${updatedAt ? ' Actualizado ' + esc(ago(updatedAt)) + ' · se recalcula cada 6 horas.' : ''}</p>

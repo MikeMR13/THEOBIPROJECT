@@ -53,6 +53,19 @@ assert.match(reinviteSql, /REVOKE ALL ON FUNCTION public\.invite_series_collabor
 assert.match(reinviteSql, /CREATE POLICY "series read invited collaborator"[\s\S]*?private\.collab_invited_visible\(id\)/, 'El invitado debe ver la obra aunque no esté publicada');
 assert.match(reinviteSql, /c\.status IN \('pending', 'active'\)/, 'Revocadas y rechazadas no conceden lectura');
 assert.match(studioSource, /c\.series\?\.slug \?/, 'La lista de colaboraciones no debe fallar con obras no visibles');
+const notifySql = readFileSync(new URL('../supabase/migrations/20261202_collaboration_notify_leave.sql', import.meta.url), 'utf8');
+assert.match(notifySql, /CREATE POLICY "collab decide"[\s\S]*?status IN \('pending', 'active'\)[\s\S]*?private\.team_role_of\(invited_team\) IS NOT NULL/, 'El invitado puede salir de una colaboración activa');
+assert.match(notifySql, /WITH CHECK \(\s*status IN \('active', 'declined'\)/, 'Salir reutiliza declined para permitir reinvitar');
+assert.match(notifySql, /AFTER INSERT OR UPDATE OF status ON public\.collaborations/, 'Cada cambio de estado genera aviso');
+assert.match(notifySql, /m\.user_id IS DISTINCT FROM p_actor/, 'No avisar a quien hizo el cambio');
+assert.match(notifySql, /REVOKE ALL ON FUNCTION private\.notify_collaboration\(\)/);
+for (const phrase of ['te invita a colaborar', 'aceptó colaborar', 'rechazó la invitación', 'dejó de colaborar', 'retiró la colaboración', 'canceló la invitación'])
+  assert(notifySql.includes(phrase), 'Aviso: ' + phrase);
+assert.match(studioSource, /data-leave="\$\{c\.id\}"/, 'El invitado tiene botón para dejar de colaborar');
+assert.match(studioSource, /update\(\{ status: COLLABORATION_STATUS\.declined \}\)\.eq\('id', b\.dataset\.leave\)\.eq\('status', COLLABORATION_STATUS\.active\)\.select\('id'\)\.maybeSingle\(\)/);
+assert.match(studioSource, /colaboracion: '#a9d18e'/, 'Color propio para avisos de colaboración');
+const uiSource = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+assert.equal((uiSource.match(/team_public_collaboration_series/g) || []).length, 2, 'Ranking del equipo y vista por equipos incluyen colaboraciones');
 assert.match(studioSource, /data-reinvite=/, 'La ficha debe ofrecer Volver a invitar');
 assert.match(studioSource, /\.in\('status', \[COLLABORATION_STATUS\.pending, COLLABORATION_STATUS\.active\]\)\.select\('id'\)\.maybeSingle\(\)/, 'Revocar debe confirmar el cambio en la base');
 assert.deepEqual(rankCollaboratorTeams([teams[3], teams[2], teams[2]], 'otro').map(t => t.id), ['t-new', 't-other']);

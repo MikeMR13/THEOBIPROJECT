@@ -15,14 +15,21 @@ async function render(works, rankings, options = {}) {
   let output = '', cssCalls = 0, rankingColumns = '';
   const root = { isConnected: true };
   const sb = {
+    rpc(name, args) {
+      assert.equal(name, 'team_public_collaboration_series');
+      assert.equal(args.p_team_id, 'team-1');
+      return Promise.resolve({ data: (options.shared || []).map(w => ({ series_id: w.id })), error: null });
+    },
     from(table) {
       assert(['series', 'rankings'].includes(table), 'Solo se consultan obras y rankings');
       const chain = {
         select(cols) { if (table === 'rankings') rankingColumns = cols; return chain; },
-        eq() { return chain; }, lte() { return chain; }, in() { return chain; },
+        eq() { return chain; }, lte() { return chain; }, is() { return chain; },
+        in(col) { if (table === 'series' && col === 'id') chain.sharedQuery = true; return chain; },
         order() { return Promise.resolve({ data: rankings, error: options.rankingError || null }); },
         then(resolve, reject) {
-          return Promise.resolve({ data: works, error: options.worksError || null }).then(resolve, reject);
+          const data = chain.sharedQuery ? (options.shared || []) : works;
+          return Promise.resolve({ data, error: options.worksError || null }).then(resolve, reject);
         }
       };
       return chain;
@@ -75,6 +82,14 @@ assert.equal((await render(works, [])).html, '', 'Sin obras en el Top 50 no apar
 assert.equal((await render([], rankings)).html, '', 'Sin obras publicadas no aparece sección');
 assert.equal((await render(works, rankings, { rankingError: new Error('network') })).html, '', 'Error de consulta no revela datos incoherentes');
 assert.equal((await render(works, rankings, { worksError: new Error('network') })).html, '', 'Error en obras no revela datos incoherentes');
+
+const shared = await render(works.slice(0, 1), [
+  { series_id: 'a', pos: 3, prev_pos: 3, score: 40 },
+  { series_id: 'z', pos: 9, prev_pos: 9, score: 12 }
+], { shared: [{ id: 'z', slug: 'obra-z', title: 'Obra compartida', cover_path: '' }] });
+assert(shared.html.includes('Obra compartida') && shared.html.includes('· en colaboración'), 'Incluir obras en colaboración marcadas como tales');
+const onlyShared = await render([], [{ series_id: 'z', pos: 9, prev_pos: 9, score: 12 }], { shared: [{ id: 'z', slug: 'obra-z', title: 'Obra compartida', cover_path: '' }] });
+assert(onlyShared.html.includes('Obra compartida'), 'Un equipo solo colaborador también muestra su Top 50');
 
 const cssStart = source.indexOf('const RK_CSS = `'), cssEnd = source.indexOf('`;', cssStart);
 assert(cssStart >= 0 && cssEnd > cssStart, 'Existe CSS de ranking');
