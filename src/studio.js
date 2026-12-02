@@ -467,7 +467,7 @@ export function createStudio(ctx){
     } }), 17000);
     const [{ works: list, chs, sched, scheduleOk }, { data: inv }, { data: collab }, { data: selectedFeature }, announced] = await studioBounded(Promise.all([baseRequest,
       sb.from('collaborations').select('id,status,series(title),inviter:teams!collaborations_inviter_team_fkey(name)').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.pending),
-      sb.from('collaborations').select('series(slug,title,teams(name))').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.active),
+      sb.from('collaborations').select('series(slug,title,published,teams(name))').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.active),
       sb.from('team_featured_series').select('series_id,updated_at').eq('team_id', T.team.id).maybeSingle().then(r=>r,()=>({data:null})),
       loadPublicUpcoming(sb)]), 17000);
     if (!live()) return;
@@ -502,12 +502,12 @@ export function createStudio(ctx){
       try { await navigator.clipboard.writeText(link); toast('Enlace público del primer vistazo copiado'); }
       catch { await inputObi('Copia el enlace público:', { title:'Primer vistazo', defaultValue:link }); }
     };
-    const body = `${scheduleOk ? '' : '<p role="status" class="mono">La programación no se pudo verificar; los próximos lanzamientos podrían estar incompletos. Recarga para reintentar.</p>'}${(inv || []).map(c => `<div class="st-card"><span>${esc(c.inviter?.name || 'Un equipo')} te invita a colaborar en <strong>${esc(c.series?.title)}</strong></span><span><button class="btn" data-acc="${c.id}">Aceptar</button> <button class="btn ghost" data-rej="${c.id}">Rechazar</button></span></div>`).join('')}
+    const body = `${scheduleOk ? '' : '<p role="status" class="mono">La programación no se pudo verificar; los próximos lanzamientos podrían estar incompletos. Recarga para reintentar.</p>'}${(inv || []).map(c => `<div class="st-card"><span>${esc(c.inviter?.name || 'Un equipo')} te invita a colaborar en <strong>${esc(c.series?.title || 'una obra aún no publicada')}</strong></span><span><button class="btn" data-acc="${c.id}">Aceptar</button> <button class="btn ghost" data-rej="${c.id}">Rechazar</button></span></div>`).join('')}
       ${pick && list.length ? '<div class="st-card"><span>¿En qué obra va el nuevo capítulo? Toca «＋ Nuevo capítulo» en la obra.</span></div>' : ''}
       ${list.length ? `<div id="studio-prelaunch-metrics">${createPrelaunchMetricsPanel(prelaunchIds, prelaunchMetrics, prelaunchViews)}${renderPrelaunchInterestFunnel(prelaunchIds, prelaunchMetrics, prelaunchViews, list)}</div>${toolbar}
        <p class="mono s2-feature-note">${featuredSeriesId ? '★ Recomendación actual: ' + esc(list.find(w=>w.id===featuredSeriesId)?.title || 'Obra destacada') + (featuredExpiresAt ? ' · hasta '+esc(fmtTz(featuredExpiresAt,{dateStyle:'medium'})) : '') : 'Puedes destacar una obra publicada durante 7 días'} · una por equipo.</p>
        <div class="s2-works" id="s2-work-list" data-view="${state.view}"></div>` : emptyState()}
-      ${(collab || []).length ? `<h2 class="s2-h2">Colaboraciones</h2><div class="s2-box">${collab.map(c => `<p><a href="/serie/${c.series.slug}">${esc(c.series.title)}</a> <span class="mono">de ${esc(c.series.teams?.name)}</span></p>`).join('')}</div>` : ''}`;
+      ${(collab || []).length ? `<h2 class="s2-h2">Colaboraciones</h2><div class="s2-box">${collab.map(c => c.series?.slug ? `<p><a href="/serie/${esc(c.series.slug)}">${esc(c.series.title)}</a> <span class="mono">de ${esc(c.series.teams?.name || 'otro equipo')}${c.series.published === false ? ' · aún no publicada' : ''}</span></p>` : '<p class="mono">Obra en colaboración aún no visible</p>').join('')}</div>` : ''}`;
     if (!live()) return;
     app.innerHTML = shell('Mis obras', body, path); bindPicker(works);
     const refreshWorks = bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,toast,works,newChapter,featuredSeriesId,copyPrelaunch});

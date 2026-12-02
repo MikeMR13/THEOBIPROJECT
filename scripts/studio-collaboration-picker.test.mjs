@@ -50,6 +50,9 @@ assert.match(reinviteSql, /ON CONFLICT \(series_id, invited_team\) DO UPDATE[\s\
 assert.match(reinviteSql, /private\.team_role_of\(v_owner\) IS NULL OR NOT private\.can_edit_team\(v_owner\)/, 'Reinvitar exige ser integrante con edición del equipo dueño');
 assert.match(reinviteSql, /SECURITY DEFINER\s+SET search_path TO ''/);
 assert.match(reinviteSql, /REVOKE ALL ON FUNCTION public\.invite_series_collaboration\(uuid, uuid\) FROM PUBLIC, anon/);
+assert.match(reinviteSql, /CREATE POLICY "series read invited collaborator"[\s\S]*?private\.collab_invited_visible\(id\)/, 'El invitado debe ver la obra aunque no esté publicada');
+assert.match(reinviteSql, /c\.status IN \('pending', 'active'\)/, 'Revocadas y rechazadas no conceden lectura');
+assert.match(studioSource, /c\.series\?\.slug \?/, 'La lista de colaboraciones no debe fallar con obras no visibles');
 assert.match(studioSource, /data-reinvite=/, 'La ficha debe ofrecer Volver a invitar');
 assert.match(studioSource, /\.in\('status', \[COLLABORATION_STATUS\.pending, COLLABORATION_STATUS\.active\]\)\.select\('id'\)\.maybeSingle\(\)/, 'Revocar debe confirmar el cambio en la base');
 assert.deepEqual(rankCollaboratorTeams([teams[3], teams[2], teams[2]], 'otro').map(t => t.id), ['t-new', 't-other']);

@@ -67,3 +67,27 @@ GRANT EXECUTE ON FUNCTION public.invite_series_collaboration(uuid, uuid) TO auth
 
 -- Higiene: anon nunca debe poder insertar (RLS ya lo bloqueaba).
 REVOKE INSERT ON public.collaborations FROM anon;
+
+-- El equipo invitado debe poder leer la ficha (título, portada) de la obra mientras la
+-- invitación esté pendiente o activa, aunque la obra aún no esté publicada.
+-- Sin esto, el Estudio del invitado mostraba invitaciones sin título y la lista
+-- "Colaboraciones" fallaba al leer series.slug de una fila nula.
+CREATE OR REPLACE FUNCTION private.collab_invited_visible(s uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.collaborations c
+    JOIN public.team_members m ON m.team_id = c.invited_team AND m.user_id = auth.uid()
+    WHERE c.series_id = s
+      AND c.status IN ('pending', 'active')
+  )
+$function$;
+
+DROP POLICY IF EXISTS "series read invited collaborator" ON public.series;
+CREATE POLICY "series read invited collaborator"
+ON public.series FOR SELECT TO authenticated
+USING (private.collab_invited_visible(id));
