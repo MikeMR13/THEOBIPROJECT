@@ -1,7 +1,7 @@
 // Pruebas sin credenciales ni red: resultados, selección explícita y bloqueo de duplicados.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { normalizeCollaboratorQuery, unavailableCollaboratorReason, rankCollaboratorTeams, initCollaborationTeamPicker, COLLABORATION_STATUS } from '../src/studio-collaboration-picker.js';
+import { normalizeCollaboratorQuery, unavailableCollaboratorReason, rankCollaboratorTeams, initCollaborationTeamPicker, COLLABORATION_STATUS, reinviteHint, collaborationInviteError } from '../src/studio-collaboration-picker.js';
 
 // Los valores que envía Estudio deben coincidir con collaborations_status_check.
 assert.deepEqual(Object.values(COLLABORATION_STATUS), ['pending', 'active', 'declined', 'revoked']);
@@ -38,7 +38,20 @@ const teams = [
 assert.equal(unavailableCollaboratorReason(teams[0], 't-own', []), 'Es tu propio equipo');
 assert.equal(unavailableCollaboratorReason(teams[1], 't-own', [{ invited_team: 't-existing', status: 'pending' }]), 'Invitación pendiente');
 assert.equal(unavailableCollaboratorReason(teams[1], 't-own', [{ invited_team: 't-existing', status: 'active' }]), 'Ya colabora');
-assert.equal(unavailableCollaboratorReason(teams[1], 't-own', [{ invited_team: 't-existing', status: 'revoked' }]), 'Invitación revocada');
+assert.equal(unavailableCollaboratorReason(teams[1], 't-own', [{ invited_team: 't-existing', status: 'revoked' }]), '', 'Una invitación revocada se puede reenviar');
+assert.equal(unavailableCollaboratorReason(teams[1], 't-own', [{ invited_team: 't-existing', status: 'declined' }]), '', 'Una invitación rechazada se puede reenviar');
+assert.match(reinviteHint(teams[1], [{ invited_team: 't-existing', status: 'revoked' }]), /volver a invitar/);
+assert.equal(reinviteHint(teams[2], []), '');
+assert.match(collaborationInviteError({ message: 'COLLAB_EXISTS:active', code: '23505' }).message, /ya colabora/);
+assert.match(collaborationInviteError({ message: 'COLLAB_EXISTS:pending', code: '23505' }).message, /pendiente/);
+assert.match(collaborationInviteError({ code: 'PGRST202', message: 'Could not find the function public.invite_series_collaboration' }).message, /migración/);
+const reinviteSql = readFileSync(new URL('../supabase/migrations/20261202_collaboration_reinvite.sql', import.meta.url), 'utf8');
+assert.match(reinviteSql, /ON CONFLICT \(series_id, invited_team\) DO UPDATE[\s\S]*WHERE c\.status IN \('revoked', 'declined'\)/, 'Solo se reactivan invitaciones cerradas');
+assert.match(reinviteSql, /private\.team_role_of\(v_owner\) IS NULL OR NOT private\.can_edit_team\(v_owner\)/, 'Reinvitar exige ser integrante con edición del equipo dueño');
+assert.match(reinviteSql, /SECURITY DEFINER\s+SET search_path TO ''/);
+assert.match(reinviteSql, /REVOKE ALL ON FUNCTION public\.invite_series_collaboration\(uuid, uuid\) FROM PUBLIC, anon/);
+assert.match(studioSource, /data-reinvite=/, 'La ficha debe ofrecer Volver a invitar');
+assert.match(studioSource, /\.in\('status', \[COLLABORATION_STATUS\.pending, COLLABORATION_STATUS\.active\]\)\.select\('id'\)\.maybeSingle\(\)/, 'Revocar debe confirmar el cambio en la base');
 assert.deepEqual(rankCollaboratorTeams([teams[3], teams[2], teams[2]], 'otro').map(t => t.id), ['t-new', 't-other']);
 
 class Element {
@@ -78,9 +91,17 @@ const invite = new Element('button');
 input.root = root;
 root.append(input, list, status, invite);
 const sent = [], notices = [], errors = [];
-const existing = [{ invited_team: 't-existing', status: 'pending' }];
-const serverExisting = [];
+const existing = [{ invited_team: 't-existing', status: 'pending' }, { invited_team: 't-other', status: 'revoked' }];
+const serverExisting = [{ series_id: 'series-1', invited_team: 't-other', status: 'revoked' }];
 const sb = {
+  rpc(name, args) {
+    assert.equal(name, 'invite_series_collaboration');
+    const row = serverExisting.find(c => c.series_id === args.p_series_id && c.invited_team === args.p_invited_team);
+    if (row && (row.status === 'pending' || row.status === 'active')) return Promise.resolve({ data: null, error: { code: '23505', message: 'COLLAB_EXISTS:' + row.status } });
+    sent.push(args);
+    if (row) row.status = 'pending'; else serverExisting.push({ series_id: args.p_series_id, invited_team: args.p_invited_team, status: 'pending' });
+    return Promise.resolve({ data: [{ id: sent.length, status: 'pending', reinvited: !!row }], error: null });
+  },
   from(table) {
     const query = { conditions: {}, col: '', pattern: '' };
     const builder = {
@@ -92,11 +113,6 @@ const sb = {
         if (table === 'collaborations') return Promise.resolve({ data: serverExisting.filter(c => c.series_id === query.conditions.series_id && c.invited_team === query.conditions.invited_team) });
         throw new Error('Tabla inesperada: ' + table);
       },
-      insert(row) {
-        assert.equal(table, 'collaborations');
-        sent.push(row); serverExisting.push(row);
-        return Promise.resolve({ error: null });
-      }
     };
     return builder;
   }
@@ -115,7 +131,8 @@ await input.fire('input');
 await new Promise(resolve => setTimeout(resolve, 350));
 assert.equal(list.hidden, false);
 assert.equal(list.children.length, 3, 'Combina nombre y alias sin duplicar resultados');
-assert.equal(list.children.filter(x => x.disabled).length, 1, 'La invitación ya existente no se puede seleccionar');
+assert.equal(list.children.filter(x => x.disabled).length, 1, 'La invitación pendiente no se puede seleccionar');
+assert.equal(list.children.find(x => x.children[1].children[1].textContent === '@grupo-otro').disabled, false, 'La revocada sí se puede volver a invitar');
 const eligible = list.children.find(x => !x.disabled && x.children[1].children[1].textContent === '@otro-grupo');
 assert(eligible, 'Debe mostrarse el alias correcto');
 await eligible.fire('click');
@@ -132,11 +149,28 @@ const chosen = list.children.find(x => !x.disabled && x.children[1].children[1].
 await chosen.fire('click');
 await invite.fire('click');
 assert.equal(sent.length, 1);
-assert.deepEqual(sent[0], { series_id: 'series-1', inviter_team: 't-own', invited_team: 't-new', status: COLLABORATION_STATUS.pending });
+assert.deepEqual(sent[0], { p_series_id: 'series-1', p_invited_team: 't-new' });
 assert.equal(refreshes, 1);
 assert.match(notices[0], /Otro Grupo/);
 await invite.fire('click');
+assert.equal(sent.length, 1, 'Tras enviar, se limpia la selección y no se reenvía con otro clic');
+assert.match(status.textContent, /Selecciona un equipo/);
+// Aunque la lista local esté desactualizada, el servidor bloquea el duplicado.
+await chosen.fire('click');
+await invite.fire('click');
 assert.equal(sent.length, 1, 'La comprobación en servidor también bloquea los duplicados');
-assert.match(errors[0], /Ya existe una invitación/);
+assert.match(errors[0], /Ya existe una invitación pendiente/);
 assert.equal(invite.disabled, true);
-console.log('studio collaboration picker: selección, búsqueda y duplicados OK');
+// Reinvitar un equipo revocado
+input.value = 'grupo';
+await input.fire('input');
+await new Promise(resolve => setTimeout(resolve, 350));
+const revokedOption = list.children.find(x => x.children[1].children[1].textContent === '@grupo-otro');
+assert.match(revokedOption.children[2].textContent, /volver a invitar/);
+await revokedOption.fire('click');
+await invite.fire('click');
+assert.equal(sent.length, 2, 'La invitación revocada se reenvía');
+assert.deepEqual(sent[1], { p_series_id: 'series-1', p_invited_team: 't-other' });
+assert.match(notices[1], /reenviada a Grupo Otro/);
+assert.equal(serverExisting.find(c => c.invited_team === 't-other').status, 'pending');
+console.log('studio collaboration picker: selección, búsqueda, duplicados y reinvitación OK');

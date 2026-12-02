@@ -9,11 +9,29 @@ export function normalizeCollaboratorQuery(value) {
 export function unavailableCollaboratorReason(team, ownTeamId, collaborations = []) {
   if (team.id === ownTeamId) return 'Es tu propio equipo';
   const existing = collaborations.find(c => c.invited_team === team.id || c.invited?.id === team.id);
-  if (!existing) return '';
+  // Revocadas y rechazadas se pueden volver a invitar (la RPC reactiva la misma fila).
+  if (!existing || REINVITABLE.has(existing.status)) return '';
   return ({
-    pending: 'Invitación pendiente', accepted: 'Ya colabora', active: 'Ya colabora',
-    rejected: 'Invitación rechazada', declined: 'Invitación rechazada', revoked: 'Invitación revocada'
+    pending: 'Invitación pendiente', accepted: 'Ya colabora', active: 'Ya colabora'
   })[existing.status] || 'Ya existe una invitación';
+}
+
+export const REINVITABLE = new Set(['revoked', 'declined', 'rejected']);
+
+// Nota visible junto al equipo en el buscador cuando la invitación anterior se cerró.
+export function reinviteHint(team, collaborations = []) {
+  const existing = collaborations.find(c => c.invited_team === team.id || c.invited?.id === team.id);
+  if (!existing) return '';
+  return ({ revoked: 'Revocada · puedes volver a invitar', declined: 'Rechazó antes · puedes volver a invitar', rejected: 'Rechazó antes · puedes volver a invitar' })[existing.status] || '';
+}
+
+// Traduce los errores de la RPC invite_series_collaboration a mensajes para el publicador.
+export function collaborationInviteError(error) {
+  const msg = String(error?.message || '');
+  if (/COLLAB_EXISTS:active/.test(msg)) return new Error('Este equipo ya colabora en esta obra');
+  if (/COLLAB_EXISTS/.test(msg) || error?.code === '23505') return new Error('Ya existe una invitación pendiente para este equipo y esta obra');
+  if (error?.code === 'PGRST202' || /invite_series_collaboration/.test(msg)) return new Error('Falta aplicar la migración de colaboraciones en Supabase (invite_series_collaboration)');
+  return error instanceof Error ? error : new Error(msg || 'No se pudo enviar la invitación');
 }
 
 export function rankCollaboratorTeams(teams, term) {
@@ -47,7 +65,7 @@ export function initCollaborationTeamPicker({ sb, input, list, status, invite, o
     selected = team;
     input.value = '@' + team.slug;
     invite.disabled = false;
-    note('Seleccionado: ' + team.name + ' (@' + team.slug + '). Pulsa Invitar para confirmar.');
+    note('Seleccionado: ' + team.name + ' (@' + team.slug + '). ' + (reinviteHint(team, collaborations) ? 'Se enviará una nueva invitación. ' : '') + 'Pulsa Invitar para confirmar.');
     close();
   };
 
@@ -91,10 +109,11 @@ export function initCollaborationTeamPicker({ sb, input, list, status, invite, o
         alias.textContent = '@' + team.slug;
         details.append(name, alias);
         button.append(avatar, details);
-        if (reason) {
+        const hintText = reason || reinviteHint(team, collaborations);
+        if (hintText) {
           const hint = document.createElement('small');
           hint.className = 'wk-inv-reason';
-          hint.textContent = reason;
+          hint.textContent = hintText;
           button.append(hint);
         }
         button.addEventListener('click', () => choose(team));
@@ -149,19 +168,18 @@ export function initCollaborationTeamPicker({ sb, input, list, status, invite, o
     const team = selected;
     if (!team) { note('Selecciona un equipo del listado antes de invitar.'); return; }
     await busy(invite, async () => {
-      const { data: previous, error: lookupError } = await sb.from('collaborations')
-        .select('id,status').eq('series_id', seriesId).eq('invited_team', team.id).limit(1);
-      if (lookupError) throw lookupError;
-      if (previous?.length) {
-        selected = null;
-        note('Este equipo ya tiene una invitación registrada para esta obra.');
-        throw new Error('Ya existe una invitación para este equipo y esta obra');
+      // Una sola llamada atómica: crea la invitación o reactiva una revocada/rechazada.
+      const { data, error } = await sb.rpc('invite_series_collaboration', { p_series_id: seriesId, p_invited_team: team.id });
+      if (error) {
+        if (/COLLAB_EXISTS/.test(String(error.message || '')) || error.code === '23505') {
+          selected = null;
+          note('Este equipo ya tiene una invitación vigente para esta obra.');
+        }
+        throw collaborationInviteError(error);
       }
-      const { error } = await sb.from('collaborations').insert({
-        series_id: seriesId, inviter_team: ownTeamId, invited_team: team.id, status: COLLABORATION_STATUS.pending
-      });
-      if (error) throw error.code === '23505' ? new Error('Ya existe una invitación para este equipo y esta obra') : error;
-      toast('Invitación enviada a ' + team.name);
+      const row = Array.isArray(data) ? data[0] : data;
+      selected = null;
+      toast((row?.reinvited ? 'Invitación reenviada a ' : 'Invitación enviada a ') + team.name);
       onSuccess();
     });
     invite.disabled = !selected;
