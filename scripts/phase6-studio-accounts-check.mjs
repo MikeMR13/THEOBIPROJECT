@@ -41,7 +41,7 @@ assert(studio.includes("if (!can('profile'))"),'La sección de edición debe exi
 assert(studio.includes("sb.rpc('my_team_permissions', { t: team.id })"),'Los permisos dependen del equipo actual');
 assert(studio.includes("if (T.userId !== uid || getUser()?.id !== uid || T.team?.id !== team.id) return false;"),'No aplicar permisos de otra sesión');
 assert(studio.includes("if (await pickTeam(e.target.value))"),'El selector no continúa si falla el cambio de equipo');
-assert(studio.includes('TP.render(D, previewDesign'),'Vista previa renderizada desde el diseño sin publicar');
+assert(studio.includes('TP.render(data, previewDesign'),'Vista previa renderizada desde el diseño sin publicar');
 assert(studio.includes("team_design_publish"),'Publicación explícita preservada');
 assert(studio.includes("team_design_restore"),'Historial de versiones preservado');
 assert(studio.includes("team_design_save"),'Guardado automático de escritorio preservado');

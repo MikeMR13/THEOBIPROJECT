@@ -108,5 +108,5 @@ for (const marker of [
 }
 assert.match(styles,/\.pf-mobile-order-buttons button/);
 assert.match(studio,/data-dev="mobile"/);
-assert.match(studio,/TP\.render\(D, previewDesign/);
+assert.match(studio,/TP\.render\(data, previewDesign/);
 console.log('Perfil grupal Fase 5: móvil independiente, vista previa, privacidad, guardados y legado OK');

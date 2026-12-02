@@ -2637,14 +2637,21 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     if (!D) { app.innerHTML = '<h1>Este equipo no está en el estante</h1><p><a href="/catalogo">Ir al catálogo</a></p>'; return; }
     const tok = new URLSearchParams(location.search).get('vista');
     let design = D.t.design, draft = false;
-    if (tok && /^[0-9a-f-]{36}$/i.test(tok)) { const { data } = await sb.rpc('team_design_preview', { p_slug: slug, p_token: tok }); if (data) { design = data; draft = true; } }
+    if (tok && /^[0-9a-f-]{36}$/i.test(tok)) {
+      // Borrador compartido: diseño e identidad (nombre, logo, portada, redes). Sin la migración 20261202 solo hay diseño.
+      const r = await sb.rpc('team_page_preview', { p_slug: slug, p_token: tok });
+      if (!r.error && r.data?.design) { design = r.data.design; draft = true; const P = r.data.profile;
+        if (P && typeof P === 'object') { const S = { ...(D.t.settings || {}) }; ['website', 'patreon', 'kofi', 'discord', 'twitter'].forEach(k => { const v = P.links?.[k]; if (/^https:\/\//.test(v || '')) S[k] = v; else delete S[k]; });
+          D.t = { ...D.t, name: P.name || D.t.name, bio: P.bio ?? D.t.bio, langs: Array.isArray(P.langs) ? P.langs : D.t.langs, avatar_path: P.avatar_path ?? null, banner_path: P.banner_path ?? null, color: design.accent || D.t.color, settings: S }; } }
+      else { const { data } = await sb.rpc('team_design_preview', { p_slug: slug, p_token: tok }); if (data) { design = data; draft = true; } }
+    }
     let canEdit = false; const u2 = (await sb.auth.getUser()).data.user;
     if (u2) { const { data: p } = await sb.rpc('my_team_permissions', { t: D.t.id }); canEdit = !!p?.profile; }
     TP.ensureFonts([TP.normalize(design, D.t.color).font]);
     document.title = D.t.name + ' · El Obi del Lector';
     let md = document.querySelector('meta[name=description]'); if (!md) { md = document.createElement('meta'); md.name = 'description'; document.head.appendChild(md); } md.content = (TP.normalize(design).motto || D.t.bio || 'Grupo traductor en El Obi del Lector').slice(0, 160);
     const publicSeasonOff = (() => { try { return localStorage.getItem('obi-season') === 'off'; } catch { return false; } })();
-    const top = (canEdit ? '<div class="tp2-top"><a class="tp2-edit" href="/estudio/preferencias">⚙ Personalizar</a></div>' : '') + (draft ? '<div class="tp2-draft"><b>Vista previa del borrador</b><span>Así se verá la página cuando el equipo publique los cambios.</span></div>' : '');
+    const top = (canEdit ? '<div class="tp2-top"><a class="tp2-edit" href="/estudio/perfil">⚙ Personalizar</a></div>' : '') + (draft ? '<div class="tp2-draft"><b>Vista previa del borrador</b><span>Así se verá la página cuando el equipo publique los cambios.</span></div>' : '');
     app.innerHTML = `<div class="tp2-page">${TP.render(D, design, { esc, media, top, sim: publicSeasonOff ? '' : undefined })}</div>`;
     const root = app.querySelector('.tp2'); TP.bind(root); if (!draft) teamRank(root, D.t.id, TP.insertTeamRanking);
     // Sello de aniversario: solo ese día (fecha del equipo o, si no hay, la de creación).

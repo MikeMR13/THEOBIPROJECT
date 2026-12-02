@@ -20,7 +20,7 @@ const slice=(src,start,end)=>{
 const paths=text=>[...text.matchAll(/'(\/estudio(?:\/[a-z]+)?)'/g)].map(m=>m[1]);
 const nav=paths(slice(studio,'const NAV = ','const CRUMB = '));
 const groups=paths(slice(studio,'const NAV_GROUPS = ','const studioNav = '));
-assert.equal(nav.length,15,'Estudio debe conservar los 14 destinos anteriores y añadir Difusión');
+assert.equal(nav.length,14,'Estudio debe conservar sus destinos (Preferencias ahora vive dentro de Página del equipo) y añadir Difusión');
 assert.equal(new Set(nav).size,nav.length,'Rutas repetidas en navegación');
 assert(nav.includes('/estudio/difusion'),'Difusión debe tener navegación propia');
 assert.deepEqual([...nav].sort(),[...groups].sort(),'Grupos de navegación incompletos o con rutas duplicadas');
