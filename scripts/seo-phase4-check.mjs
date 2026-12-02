@@ -75,9 +75,10 @@ try{
   const studioSeo=readFileSync(new URL('../src/studio-seo.js',import.meta.url),'utf8');
   const adminSeo=readFileSync(new URL('../src/admin-seo.js',import.meta.url),'utf8');
   assert.match(studio,/bindSeriesSeo/);
-  assert.match(studio,/teamSeoProfileHTML/);
+  // La página del equipo unificada pinta los campos SEO del equipo en la pestaña Ajustes.
+  assert.match(studio,/data-tseo="title"/);
   assert.match(studioSeo,/data-tseo/);
-  assert.match(studio,/seo: cleanSeo\(D\.seo/);
+  assert.match(studio,/seo = cleanSeo\(ID\.seo/);
   assert.match(studio,/\['seo', 'SEO y compartir'\]/);
   assert.match(studioSeo,/canEdit:?\s*[=,]/);
   assert.match(studioSeo,/\.select\('theme,team_id'\)/);
