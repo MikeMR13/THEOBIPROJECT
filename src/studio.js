@@ -3,7 +3,7 @@ import { parseVolumeNumber, nextVolumeNumber } from './volume-number.js';
 import { confirmObi, noticeObi, inputObi } from './obi-dialog.js';
 import { STUDIO_TEAM_PERMS } from './studio-team-permissions.js?v=1';
 import { previewShareLink, resetTeamSession } from './studio-preview-share.js?v=1';
-import { initCollaborationTeamPicker, COLLABORATION_STATUS } from './studio-collaboration-picker.js?v=1';
+import { initCollaborationTeamPicker, collaborationInviteError, COLLABORATION_STATUS } from './studio-collaboration-picker.js?v=2';
 import { seriesPublicationHTML, bindSeriesPublication } from './studio-series-publication.js?v=2';
 import { bindSeriesSeo, teamSeoProfileHTML } from './studio-seo.js?v=2';
 import { dailyViewsScale, viewsColumnMeaning, reviewCountsForWorks } from './studio-stats-display.js';
@@ -175,7 +175,7 @@ export function createStudio(ctx){
   async function bellOpen(){
     const box = document.getElementById('st-bell-list'); box.hidden = false; document.getElementById('st-bell').setAttribute('aria-expanded', 'true'); box.innerHTML = '<p class="mono" style="padding:12px;margin:0">Cargando…</p>';
     const { data } = await sb.from('notifications').select('id,kind,body,link,read,created_at').eq('user_id', getUser().id).order('created_at', { ascending: false }).limit(25);
-    const K = { errata: '#f59e7a', respuesta: '#8cc3f2', tablero: '#f2c230', revision: '#c9a8f2' };
+    const K = { errata: '#f59e7a', respuesta: '#8cc3f2', tablero: '#f2c230', revision: '#c9a8f2', colaboracion: '#a9d18e' };
     box.innerHTML = `<div class="s2-poph"><b>Avisos</b>${(data || []).some(x => !x.read) ? '<button type="button" class="lnk" id="st-readall">Marcar todo leído</button>' : ''}</div>` + ((data || []).map(x => `<a class="s2-nt${x.read ? '' : ' new'}" href="${esc(/^\/[\w\/-]*$/.test(x.link?.href || '') ? x.link.href : '/estudio')}"><i style="background:${K[x.kind] || '#a89f8a'}"></i><span>${esc(x.body)}<small>${agoS(x.created_at)}</small></span></a>`).join('') || '<p class="mono" style="padding:12px;margin:0">Sin avisos por ahora.</p>');
     document.getElementById('st-readall')?.addEventListener('click', async e => { e.stopPropagation(); await sb.rpc('notifications_read_all'); box.querySelectorAll('.s2-nt.new').forEach(a => a.classList.remove('new')); e.target.remove(); bellCount(); });
   }
@@ -467,7 +467,7 @@ export function createStudio(ctx){
     } }), 17000);
     const [{ works: list, chs, sched, scheduleOk }, { data: inv }, { data: collab }, { data: selectedFeature }, announced] = await studioBounded(Promise.all([baseRequest,
       sb.from('collaborations').select('id,status,series(title),inviter:teams!collaborations_inviter_team_fkey(name)').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.pending),
-      sb.from('collaborations').select('series(slug,title,teams(name))').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.active),
+      sb.from('collaborations').select('id,series(slug,title,published,teams(name))').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.active),
       sb.from('team_featured_series').select('series_id,updated_at').eq('team_id', T.team.id).maybeSingle().then(r=>r,()=>({data:null})),
       loadPublicUpcoming(sb)]), 17000);
     if (!live()) return;
@@ -502,12 +502,12 @@ export function createStudio(ctx){
       try { await navigator.clipboard.writeText(link); toast('Enlace público del primer vistazo copiado'); }
       catch { await inputObi('Copia el enlace público:', { title:'Primer vistazo', defaultValue:link }); }
     };
-    const body = `${scheduleOk ? '' : '<p role="status" class="mono">La programación no se pudo verificar; los próximos lanzamientos podrían estar incompletos. Recarga para reintentar.</p>'}${(inv || []).map(c => `<div class="st-card"><span>${esc(c.inviter?.name || 'Un equipo')} te invita a colaborar en <strong>${esc(c.series?.title)}</strong></span><span><button class="btn" data-acc="${c.id}">Aceptar</button> <button class="btn ghost" data-rej="${c.id}">Rechazar</button></span></div>`).join('')}
+    const body = `${scheduleOk ? '' : '<p role="status" class="mono">La programación no se pudo verificar; los próximos lanzamientos podrían estar incompletos. Recarga para reintentar.</p>'}${(inv || []).map(c => `<div class="st-card"><span>${esc(c.inviter?.name || 'Un equipo')} te invita a colaborar en <strong>${esc(c.series?.title || 'una obra aún no publicada')}</strong></span><span><button class="btn" data-acc="${c.id}">Aceptar</button> <button class="btn ghost" data-rej="${c.id}">Rechazar</button></span></div>`).join('')}
       ${pick && list.length ? '<div class="st-card"><span>¿En qué obra va el nuevo capítulo? Toca «＋ Nuevo capítulo» en la obra.</span></div>' : ''}
       ${list.length ? `<div id="studio-prelaunch-metrics">${createPrelaunchMetricsPanel(prelaunchIds, prelaunchMetrics, prelaunchViews)}${renderPrelaunchInterestFunnel(prelaunchIds, prelaunchMetrics, prelaunchViews, list)}</div>${toolbar}
        <p class="mono s2-feature-note">${featuredSeriesId ? '★ Recomendación actual: ' + esc(list.find(w=>w.id===featuredSeriesId)?.title || 'Obra destacada') + (featuredExpiresAt ? ' · hasta '+esc(fmtTz(featuredExpiresAt,{dateStyle:'medium'})) : '') : 'Puedes destacar una obra publicada durante 7 días'} · una por equipo.</p>
        <div class="s2-works" id="s2-work-list" data-view="${state.view}"></div>` : emptyState()}
-      ${(collab || []).length ? `<h2 class="s2-h2">Colaboraciones</h2><div class="s2-box">${collab.map(c => `<p><a href="/serie/${c.series.slug}">${esc(c.series.title)}</a> <span class="mono">de ${esc(c.series.teams?.name)}</span></p>`).join('')}</div>` : ''}`;
+      ${(collab || []).length ? `<h2 class="s2-h2">Colaboraciones</h2><div class="s2-box">${collab.map(c => c.series?.slug ? `<p><a href="/serie/${esc(c.series.slug)}">${esc(c.series.title)}</a> <span class="mono">de ${esc(c.series.teams?.name || 'otro equipo')}${c.series.published === false ? ' · aún no publicada' : ''}</span>${can('edit') ? ` <button type="button" class="lnk danger" data-leave="${c.id}" data-leave-title="${esc(c.series.title)}">Dejar de colaborar</button>` : ''}</p>` : '<p class="mono">Obra en colaboración aún no visible</p>').join('')}</div>` : ''}`;
     if (!live()) return;
     app.innerHTML = shell('Mis obras', body, path); bindPicker(works);
     const refreshWorks = bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,toast,works,newChapter,featuredSeriesId,copyPrelaunch});
@@ -521,6 +521,13 @@ export function createStudio(ctx){
       if (!app.querySelector('.s2-worktools')?.contains(document.activeElement)) refreshWorks?.();
     }).catch(error => console.warn('Métricas de preestrenos', error));
     app.querySelectorAll('[data-acc],[data-rej]').forEach(b => b.onclick = () => busy(b, async () => { const response = b.dataset.acc ? COLLABORATION_STATUS.active : COLLABORATION_STATUS.declined; const { data: updated, error } = await sb.from('collaborations').update({ status: response }).eq('id', b.dataset.acc || b.dataset.rej).eq('status', COLLABORATION_STATUS.pending).select('id').maybeSingle(); if (error) throw error; if (!updated) throw new Error('La invitación ya fue respondida o no tienes permiso para cambiarla'); invalidateTeamBase(); toast(b.dataset.acc ? 'Colaboración aceptada' : 'Invitación rechazada'); works(); }));
+    app.querySelectorAll('[data-leave]').forEach(b => b.onclick = () => busy(b, async () => {
+      if (!await confirmObi('¿Dejar de colaborar en «' + (b.dataset.leaveTitle || 'esta obra') + '»? Tu equipo dejará de aparecer en los créditos y perderá el acceso a sus volúmenes. El equipo dueño podrá volver a invitarte.', { title: 'Dejar de colaborar', acceptLabel: 'Dejar de colaborar', danger: true })) return;
+      const { data: left, error } = await sb.from('collaborations').update({ status: COLLABORATION_STATUS.declined }).eq('id', b.dataset.leave).eq('status', COLLABORATION_STATUS.active).select('id').maybeSingle();
+      if (error) throw error;
+      if (!left) throw new Error('No se pudo salir: la colaboración ya cambió o no tienes permiso');
+      invalidateTeamBase(); toast('Tu equipo dejó de colaborar en la obra'); works();
+    }));
   }
 
 
@@ -607,7 +614,7 @@ export function createStudio(ctx){
           <div class="ed-chips">${(buys || []).map(b => `<span class="wk-buy" style="border-color:${b.verified ? '#a9d18e' : '#3d3628'};color:${b.verified ? '#a9d18e' : '#a89f8a'}">${b.verified ? '✓' : '◷'} ${esc(b.store)}${b.region ? ' · ' + esc(b.region) : ''}</span>`).join('') || '<span class="mono">Aún sin enlaces.</span>'}</div>
           <a class="btn ghost sm" href="?tab=descargas" data-tab="descargas" style="justify-self:start">Gestionar compra y descargas</a></section>
         <section class="wk-box" style="border-top:4px solid #8cc3f2"><h2>Créditos compartidos</h2><small class="mono">Invita a otro grupo traductor. Al aceptar, la obra aparece en el catálogo y en el perfil de ambos equipos.</small>
-          ${(cols || []).map(c => `<div class="wk-cb"><span class="wk-ini" style="background:${esc(c.invited?.color || '#8cc3f2')}">${esc((c.invited?.name || '?').slice(0, 2).toUpperCase())}</span><b>${esc(c.invited?.name || '')}</b><span class="mono">${{ pending: 'Pendiente', active: 'Aceptada', declined: 'Rechazada', revoked: 'Revocada' }[c.status] || c.status}</span>${c.status !== 'revoked' && can('edit') ? `<button class="lnk danger" data-revoke="${c.id}">Revocar</button>` : '<span></span>'}</div>`).join('')}
+          ${(cols || []).map(c => `<div class="wk-cb"><span class="wk-ini" style="background:${esc(c.invited?.color || '#8cc3f2')}">${esc((c.invited?.name || '?').slice(0, 2).toUpperCase())}</span><b>${esc(c.invited?.name || '')}</b><span class="mono">${{ pending: 'Pendiente', active: 'Aceptada', declined: 'Rechazada', revoked: 'Revocada' }[c.status] || c.status}</span>${!can('edit') ? '<span></span>' : (c.status === 'pending' || c.status === 'active') ? `<button class="lnk danger" data-revoke="${c.id}">${c.status === 'active' ? 'Retirar' : 'Revocar'}</button>` : `<button class="lnk" data-reinvite="${esc(c.invited_team)}" data-reinvite-name="${esc(c.invited?.name || '')}">Volver a invitar</button>`}</div>`).join('')}
           ${can('edit') ? '<div class="wk-inv-search"><div class="wk-inv"><input type="search" id="inv" placeholder="Buscar equipo por nombre o @alias" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wk-inv-results" aria-label="Buscar equipo colaborador"><button type="button" class="btn sm blue" id="invite" disabled>Invitar</button></div><div class="wk-inv-results" id="wk-inv-results" role="listbox" aria-label="Equipos encontrados" hidden></div><small class="mono" id="wk-inv-state" role="status">Busca y selecciona un equipo.</small></div>' : ''}</section>
         <section class="wk-box" id="wk-rel"><h2>Obras relacionadas</h2><small class="mono">Precuelas, secuelas, spin-offs u obras del mismo universo. Se muestran en la ficha pública. Puedes enlazar obras de otros equipos.</small><div id="wk-rel-b"><p class="mono">Cargando…</p></div></section>
         <section class="wk-box"><h2>Historial de publicación</h2>${(events || []).map(e => `<p class="mono" style="margin:0">${fmtTz(e.created_at, { dateStyle: 'short', timeStyle: 'short' })} · ${esc(e.summary)}</p>`).join('') || '<p class="mono" style="margin:0">Sin eventos.</p>'}</section>
@@ -1192,7 +1199,8 @@ export function createStudio(ctx){
       const leave = e => { if (dirty && document.body.contains($('#wk-savebtn'))) { e.preventDefault(); e.returnValue = ''; } else removeEventListener('beforeunload', leave); }; addEventListener('beforeunload', leave);
     }
     if (can('edit')) initCollaborationTeamPicker({ sb, input: $('#inv'), list: $('#wk-inv-results'), status: $('#wk-inv-state'), invite: $('#invite'), ownTeamId: T.team.id, seriesId: s.id, collaborations: cols || [], media, toast, busy, onSuccess: again });
-    on('[data-revoke]', async b => { const { error } = await sb.from('collaborations').update({ status: COLLABORATION_STATUS.revoked }).eq('id', b.dataset.revoke); if (error) throw error; again(); });
+    on('[data-revoke]', async b => { if (!await confirmObi(b.textContent.trim() === 'Retirar' ? '¿Retirar la colaboración? El otro equipo dejará de aparecer en los créditos y perderá el acceso a los volúmenes. Recibirá un aviso.' : '¿Cancelar la invitación pendiente? El otro equipo recibirá un aviso.', { title: b.textContent.trim() === 'Retirar' ? 'Retirar colaboración' : 'Revocar invitación', acceptLabel: b.textContent.trim(), danger: true })) return; const { data: revoked, error } = await sb.from('collaborations').update({ status: COLLABORATION_STATUS.revoked }).eq('id', b.dataset.revoke).in('status', [COLLABORATION_STATUS.pending, COLLABORATION_STATUS.active]).select('id').maybeSingle(); if (error) throw error; if (!revoked) throw new Error('No se pudo revocar: la invitación ya cambió o no tienes permiso'); invalidateTeamBase(); toast('Invitación revocada'); again(); });
+    on('[data-reinvite]', async b => { const { data, error } = await sb.rpc('invite_series_collaboration', { p_series_id: s.id, p_invited_team: b.dataset.reinvite }); if (error) throw collaborationInviteError(error); toast('Invitación reenviada a ' + (b.dataset.reinviteName || 'el equipo')); again(); });
   }
 
   async function deleteChapters(ids, extra = []){
@@ -1539,6 +1547,13 @@ export function createStudio(ctx){
   const pick = (works, cur, id = 'fs', all = 'Todas las obras') => `<select id="${id}" aria-label="Obra">${all ? `<option value="">${all}</option>` : ''}${(works || []).map(w => `<option value="${w.id}" ${cur === w.id ? 'selected' : ''}>${esc(w.short || w.title)}</option>`).join('')}</select>`;
   const chLbl = (n, t) => 'Cap. ' + n + (t ? ' — ' + String(t).replace(/^(Cap[íi]tulo|Cap\.)\s*\d+\s*[—–:-]?\s*/, '') : '');
   async function teamWorks(){ const { data } = await sb.from('series').select('id,slug,title,short,theme').eq('team_id', T.team.id).is('archived_at', null).order('title'); return data || []; }
+  // Obras ajenas con colaboración aceptada: solo para consultar datos (estadísticas).
+  async function collabWorks(){
+    const { data, error } = await sb.from('collaborations').select('series(id,slug,title,short,theme,archived_at)').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.active);
+    if (error) { console.warn('Obras en colaboración', error.message); return []; }
+    return (data || []).map(c => c.series).filter(s => s?.id && !s.archived_at)
+      .map(s => ({ ...s, collab: true, short: (s.short || s.title) + ' · colaboración' }));
+  }
 
   async function community(){
     if (!(await ensure())) return;
@@ -1589,7 +1604,8 @@ export function createStudio(ctx){
 
   async function stats(){
     if (!(await ensure())) return;
-    const works = await teamWorks();
+    const [own, shared] = await Promise.all([teamWorks(), collabWorks()]);
+    const works = [...own, ...shared.filter(s => !own.some(w => w.id === s.id))];
     const F = stats.f || (stats.f = { work: '', days: 30, sort: 'order' });
     if (!F.work || !works.some(w => w.id === F.work)) F.work = works[0]?.id || '';
     app.innerHTML = shell('Estadísticas', works.length ? '<p class="mono">Calculando…</p>' : '<p class="tb-empty">Aún no hay obras.</p>', '/estudio/estadisticas'); bindPicker(stats);
