@@ -2354,7 +2354,8 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         teamRows = data || [];
         const byTeam = new Map(teamRows.filter(s => s.teams?.slug).map(s => [s.teams.slug, s.teams]));
         // Equipos que solo colaboran en obras ajenas también tienen vista propia.
-        const { data: credits } = await sb.rpc('series_public_credits', { p_series_ids: teamRows.map(s => s.id).slice(0, 200) }).then(r => r, () => ({ data: [] }));
+        // Con límite de espera: los créditos nunca deben bloquear la vista por equipos.
+        const { data: credits } = await softWait(Promise.resolve(sb.rpc('series_public_credits', { p_series_ids: teamRows.map(s => s.id).slice(0, 200) })).then(r => r, () => ({ data: [] })), { data: [] }, 650) || { data: [] };
         (credits || []).filter(c => !c.is_primary && c.slug && !byTeam.has(c.slug) && (!c.status || /^(active|activo)$/i.test(c.status)))
           .forEach(c => byTeam.set(c.slug, { id: c.team_id, name: c.name, slug: c.slug }));
         teams = [...byTeam.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -2511,7 +2512,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       if (!team) { box.innerHTML = '<p class="mono">Aún no hay equipos con obras publicadas.</p>'; return; }
       const ownIds = teamRows.filter(s => s.teams?.slug === team.slug).map(s => s.id);
       // Incluir obras donde el equipo colabora (crédito compartido aceptado).
-      const sharedRes = team.id ? await sb.rpc('team_public_collaboration_series', { p_team_id: team.id }).then(r => r, () => ({ data: [] })) : { data: [] };
+      const sharedRes = team.id ? (await softWait(Promise.resolve(sb.rpc('team_public_collaboration_series', { p_team_id: team.id })).then(r => r, () => ({ data: [] })), { data: [] }, 650) || { data: [] }) : { data: [] };
       if (my !== tk || !box.isConnected) return;
       const sharedIds = new Set((sharedRes.data || []).map(r => r.series_id).filter(id => id && !ownIds.includes(id)));
       const ids = [...ownIds, ...sharedIds];

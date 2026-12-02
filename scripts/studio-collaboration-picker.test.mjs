@@ -75,6 +75,8 @@ const teamSource = readFileSync(new URL('../src/teampage.js', import.meta.url), 
 assert.match(teamSource, /loadTeamUpdates\(sb, collaborations\)/, 'Novedades del equipo incluyen obras compartidas');
 assert.match(teamSource, /\.in\('series_id', ids\)\.gte\('at'/, 'Próximo lanzamiento considera obras compartidas');
 assert.match(uiSource, /series_public_credits', \{ p_series_ids: teamRows/, 'El selector del ranking incluye equipos solo colaboradores');
+assert.match(uiSource, /softWait\(Promise\.resolve\(sb\.rpc\('series_public_credits'/, 'Los créditos del selector tienen límite de espera');
+assert.match(uiSource, /softWait\(Promise\.resolve\(sb\.rpc\('team_public_collaboration_series'/, 'Las colaboraciones del ranking por equipo tienen límite de espera');
 assert.match(studioSource, /data-reinvite=/, 'La ficha debe ofrecer Volver a invitar');
 assert.match(studioSource, /\.in\('status', \[COLLABORATION_STATUS\.pending, COLLABORATION_STATUS\.active\]\)\.select\('id'\)\.maybeSingle\(\)/, 'Revocar debe confirmar el cambio en la base');
 assert.deepEqual(rankCollaboratorTeams([teams[3], teams[2], teams[2]], 'otro').map(t => t.id), ['t-new', 't-other']);
