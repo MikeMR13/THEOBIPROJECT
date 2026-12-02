@@ -1547,6 +1547,13 @@ export function createStudio(ctx){
   const pick = (works, cur, id = 'fs', all = 'Todas las obras') => `<select id="${id}" aria-label="Obra">${all ? `<option value="">${all}</option>` : ''}${(works || []).map(w => `<option value="${w.id}" ${cur === w.id ? 'selected' : ''}>${esc(w.short || w.title)}</option>`).join('')}</select>`;
   const chLbl = (n, t) => 'Cap. ' + n + (t ? ' — ' + String(t).replace(/^(Cap[íi]tulo|Cap\.)\s*\d+\s*[—–:-]?\s*/, '') : '');
   async function teamWorks(){ const { data } = await sb.from('series').select('id,slug,title,short,theme').eq('team_id', T.team.id).is('archived_at', null).order('title'); return data || []; }
+  // Obras ajenas con colaboración aceptada: solo para consultar datos (estadísticas).
+  async function collabWorks(){
+    const { data, error } = await sb.from('collaborations').select('series(id,slug,title,short,theme,archived_at)').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.active);
+    if (error) { console.warn('Obras en colaboración', error.message); return []; }
+    return (data || []).map(c => c.series).filter(s => s?.id && !s.archived_at)
+      .map(s => ({ ...s, collab: true, short: (s.short || s.title) + ' · colaboración' }));
+  }
 
   async function community(){
     if (!(await ensure())) return;
@@ -1597,7 +1604,8 @@ export function createStudio(ctx){
 
   async function stats(){
     if (!(await ensure())) return;
-    const works = await teamWorks();
+    const [own, shared] = await Promise.all([teamWorks(), collabWorks()]);
+    const works = [...own, ...shared.filter(s => !own.some(w => w.id === s.id))];
     const F = stats.f || (stats.f = { work: '', days: 30, sort: 'order' });
     if (!F.work || !works.some(w => w.id === F.work)) F.work = works[0]?.id || '';
     app.innerHTML = shell('Estadísticas', works.length ? '<p class="mono">Calculando…</p>' : '<p class="tb-empty">Aún no hay obras.</p>', '/estudio/estadisticas'); bindPicker(stats);

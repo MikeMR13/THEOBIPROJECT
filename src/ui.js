@@ -2349,11 +2349,15 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       : null;
     const loadTeams = () => teamPromise ||= sb.from('series')
       .select('id,team_id,teams(id,name,slug,color)').eq('published', true)
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (error) throw error;
         teamRows = data || [];
-        teams = [...new Map(teamRows.filter(s => s.teams?.slug).map(s => [s.teams.slug, s.teams])).values()]
-          .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        const byTeam = new Map(teamRows.filter(s => s.teams?.slug).map(s => [s.teams.slug, s.teams]));
+        // Equipos que solo colaboran en obras ajenas también tienen vista propia.
+        const { data: credits } = await sb.rpc('series_public_credits', { p_series_ids: teamRows.map(s => s.id).slice(0, 200) }).then(r => r, () => ({ data: [] }));
+        (credits || []).filter(c => !c.is_primary && c.slug && !byTeam.has(c.slug) && (!c.status || /^(active|activo)$/i.test(c.status)))
+          .forEach(c => byTeam.set(c.slug, { id: c.team_id, name: c.name, slug: c.slug }));
+        teams = [...byTeam.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
         if (!teams.some(t => t.slug === R.team)) R.team = teams[0]?.slug || '';
         const picker = app.querySelector('#rk-team-sel');
         if (picker) { picker.innerHTML = teams.map(t => `<option value="${esc(t.slug)}">${esc(t.name)}</option>`).join(''); picker.value = R.team; }

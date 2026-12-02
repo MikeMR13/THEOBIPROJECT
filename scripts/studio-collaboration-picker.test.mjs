@@ -66,6 +66,15 @@ assert.match(studioSource, /update\(\{ status: COLLABORATION_STATUS\.declined \}
 assert.match(studioSource, /colaboracion: '#a9d18e'/, 'Color propio para avisos de colaboración');
 const uiSource = readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
 assert.equal((uiSource.match(/team_public_collaboration_series/g) || []).length, 2, 'Ranking del equipo y vista por equipos incluyen colaboraciones');
+const sharedSql = readFileSync(new URL('../supabase/migrations/20261202_collaboration_shared_data.sql', import.meta.url), 'utf8');
+assert.match(sharedSql, /series_stats[\s\S]*?or private\.collab_team\(p_series\)/, 'Estadísticas visibles para el equipo colaborador activo');
+assert.match(sharedSql, /series_feedback[\s\S]*?or private\.collab_team\(p_series\)/, 'Valoraciones visibles para el equipo colaborador activo');
+assert.match(sharedSql, /k\.invited_team = p_team and k\.status = 'active'/, 'Lecturas del Resumen incluyen colaboraciones activas');
+assert.match(studioSource, /const \[own, shared\] = await Promise\.all\(\[teamWorks\(\), collabWorks\(\)\]\)/, 'Estadísticas del Estudio listan obras en colaboración');
+const teamSource = readFileSync(new URL('../src/teampage.js', import.meta.url), 'utf8');
+assert.match(teamSource, /loadTeamUpdates\(sb, collaborations\)/, 'Novedades del equipo incluyen obras compartidas');
+assert.match(teamSource, /\.in\('series_id', ids\)\.gte\('at'/, 'Próximo lanzamiento considera obras compartidas');
+assert.match(uiSource, /series_public_credits', \{ p_series_ids: teamRows/, 'El selector del ranking incluye equipos solo colaboradores');
 assert.match(studioSource, /data-reinvite=/, 'La ficha debe ofrecer Volver a invitar');
 assert.match(studioSource, /\.in\('status', \[COLLABORATION_STATUS\.pending, COLLABORATION_STATUS\.active\]\)\.select\('id'\)\.maybeSingle\(\)/, 'Revocar debe confirmar el cambio en la base');
 assert.deepEqual(rankCollaboratorTeams([teams[3], teams[2], teams[2]], 'otro').map(t => t.id), ['t-new', 't-other']);

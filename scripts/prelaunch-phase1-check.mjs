@@ -46,7 +46,7 @@ assert.match(ui,/const list = all\.filter\(pass\(F\)\)/,'No mezclar preestrenos 
 assert.match(ui,/Date\.now\(\) - SIDXAt < 20000/,'Invalidar índice de búsqueda en memoria');
 assert.match(ui,/import\('\/teampage\.js\?v=20'\)/,'La página real carga la versión nueva');
 assert.match(team,/loadPublicUpcoming\(sb\)/,'El perfil del equipo solo consulta contratos públicos');
-assert.match(team,/announced\.find\(r => r\.team_slug === t\.slug\)/,'Aislar anuncios por equipo');
+assert.match(team,/announced\.find\(r => r\.team_slug === t\.slug \|\| collaborations\.some\(w => w\.slug === r\.slug\)\)/,'Aislar anuncios por equipo: propios o de obras con colaboración aceptada');
 assert.match(team,/nextLaunch = preview/,'Conservar un solo bloque Próximo lanzamiento');
 assert.match(team,/D\.next\.prelaunch \? 'PRÓXIMO ESTRENO · PRIMER VISTAZO'/,'Etiquetar el anuncio');
 assert.match(team,/const SEC = \{ recent: updates, announce: ann, next: nx,/,'Reutilizar el bloque configurable');
