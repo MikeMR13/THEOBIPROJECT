@@ -20,6 +20,9 @@ assert.match(app,/\['offline','Mis descargas'\]/,'La pestaña de Mi biblioteca d
 assert.match(app,/class="lb-download-shortcut" href="\/descargas"/,'Falta la tarjeta destacada en Mi biblioteca');
 assert.match(app,/id="lb-download-count"/,'Falta resumen de descargas guardadas en este dispositivo');
 assert.match(app,/<h1>Mis descargas<\/h1>/,'La ruta de descargas necesita un título constante');
+assert.match(app,/const back = on && user \? '<a class="btn ghost obi-downloads-back" href="\/biblioteca">/,'Mis descargas debe ofrecer volver a Mi biblioteca (con cuenta y con internet)');
+assert.match(app,/app\.innerHTML = `\$\{back\}<div class="ui-cath"><div><h1>Mis descargas<\/h1>/,'El regreso a Mi biblioteca va arriba del título');
+assert.match(app,/\.obi-downloads-back\{[^\n]*min-height:44px/,'El regreso a Mi biblioteca necesita objetivo táctil de 44px');
 assert.match(app,/p === '\/descargas' \|\| \(!navigator.onLine/,'La ruta debe funcionar sin sesión y sin red');
 assert.match(app,/\['avisos','Avisos'\],\['offline','Mis descargas'\]/,'Conservar compatibilidad de ?t=offline');
 assert.match(app,/href="\/descargas">Mis descargas<\/a>/,'El aviso sin internet debe enlazar a las descargas');

@@ -12,7 +12,9 @@ assert(readerSource.includes('class="off-empty"'), 'La vista vacía necesita tex
 const ui = read('src/ui.js');
 const match = ui.match(/const CSS2 = ("(?:\\.|[^"\\])*");/);
 assert(match, 'Falta CSS de cabecera de la aplicación');
-const css = read('src/styles.css') + '\n' + read('src/reader-a11y.css') + '\n' + JSON.parse(match[1]);
+const lb = appSource.match(/const LB_CSS = `([\s\S]*?)`;/);
+assert(lb, 'Faltan los estilos de Mi biblioteca y Mis descargas');
+const css = read('src/styles.css') + '\n' + read('src/reader-a11y.css') + '\n' + JSON.parse(match[1]) + '\n' + lb[1];
 const widths = [320, 390, 745, 1024], themes = ['halloween', 'muertos', 'navidad'];
 
 function inspect(state, theme) {
@@ -29,8 +31,9 @@ function inspect(state, theme) {
     if (rect.left < -2 || rect.right > w + 2 || p.scrollWidth > p.clientWidth + 2) fail('Texto del estado vacío cortado');
     if (style.whiteSpace !== 'normal' || style.overflowWrap !== 'anywhere') fail('El estado vacío no envuelve texto');
   }
-  const buttons = [...document.querySelectorAll('#off .btn, .obi-downloads-page [data-install], .obi-downloads-page #off-retry')];
-  if (buttons.length < (state === 'saved' ? 3 : 1)) fail('Botones insuficientes');
+  const buttons = [...document.querySelectorAll('#off .btn, .obi-downloads-page [data-install], .obi-downloads-page #off-retry, .obi-downloads-back')];
+  if (buttons.length < (state === 'saved' ? 4 : 2)) fail('Botones insuficientes');
+  if (!document.querySelector('.obi-downloads-back[href="/biblioteca"]')) fail('Falta volver a Mi biblioteca');
   for (const b of buttons) {
     const r = b.getBoundingClientRect();
     if (r.height < 43.5) fail('Botón táctil menor de 44px: ' + b.textContent);
@@ -49,7 +52,7 @@ const empty = '<p class="off-empty">Todavía no tienes descargas en este disposi
 const saved = '<div class="off-list"><div class="off-it"><span><b>Una novela con un título muy largo para probar anchuras pequeñas y saltos de línea</b><small>Volumen 4.5 · 18 capítulos · guardado 1 nov</small></span><a class="btn" href="/leer/obra/115">Continuar · cap. 115</a><button class="btn ghost" data-off="demo">Borrar</button></div></div>';
 const fixture = (theme, state) => `<!doctype html><html lang="es-419"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body>
 <header class="top"><a class="ob-brand" href="/"><span class="ob-seal">帯</span><span class="ob-word"><b>El Obi del Lector</b></span></a></header>
-<main id="app" class="obi-downloads-page"><div class="ui-cath"><div><h1>Mis descargas</h1><p>Capítulos y volúmenes guardados en este dispositivo para leer sin internet.</p><p class="mono">0 descargas guardadas en este dispositivo</p></div></div>
+<main id="app" class="obi-downloads-page"><a class="btn ghost obi-downloads-back" href="/biblioteca"><span aria-hidden="true">←</span> Volver a Mi biblioteca</a><div class="ui-cath"><div><h1>Mis descargas</h1><p>Capítulos y volúmenes guardados en este dispositivo para leer sin internet.</p><p class="mono">0 descargas guardadas en este dispositivo</p></div></div>
 <div id="off">${state === 'empty' ? empty : saved}</div>
 <p style="margin-top:18px"><button class="btn ghost" type="button" data-install>Instalar la app para leer sin conexión</button></p>
 <output id="result" data-qa="running">RUNNING</output></main>
