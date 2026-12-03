@@ -114,7 +114,7 @@ for(const [file,term,label] of [
   [defaultsUI,'el.disabled=busy','controles de edición bloqueados durante guardado'],
   [ui,'function heroSlide(feat','carrusel principal'],
   [ui,'const bindCars = root','carruseles secundarios'],
-  [seasons,'isOff() ? null : activeSeason','preferencia de temporada'],
+  [seasons,'offHere() ? null : activeSeason','preferencia de temporada'],
   [teampage,"deco !== 'min'",'solo colores sin adornos'],
   [blocks,"'RUBY','RT','RP'",'furigana EPUB'],
   [blocks,"'B','STRONG','I','EM'",'negritas/cursivas EPUB']

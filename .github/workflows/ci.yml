@@ -63,6 +63,8 @@ jobs:
         run: node --check src/agenda.js && node --check scripts/agenda-mobile-browser-check.mjs && node scripts/agenda-mobile-browser-check.mjs
       - name: Biblioteca y temporadas · estados, fechas y acciones (sin backend)
         run: node scripts/season-library-audit-check.mjs
+      - name: Temporadas · cobertura 4 años, festividades compartidas y acento AA del lector (sin backend)
+        run: node scripts/season-coverage-check.mjs
       - name: Editor Productividad · Entrega 2 (sin backend)
         run: node scripts/editor-productividad-entrega2-check.mjs
       - name: Importación · proteger guard_publish de 42703 (sin backend)

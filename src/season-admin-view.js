@@ -26,6 +26,8 @@ export function describeAdminSeasons({
   const activePeriods=periods.filter(p=>p.start<=today&&p.end>=today&&auto.includes(p.key));
   const active=Object.keys(catalog).find(k=>catalog[k].g!=='est'&&activePeriods.some(p=>p.key===k))
     ||activePeriods.find(p=>catalog[p.key]?.g==='est')?.key||null;
+  // Las demás festividades vigentes ese día se muestran junto a la principal (mismo criterio que coSeasons()).
+  const shared=active&&catalog[active]?.g!=='est'?[...new Set(activePeriods.filter(p=>p.key!==active&&catalog[p.key]?.g!=='est').map(p=>p.key))]:[];
   return Object.entries(catalog).map(([key,s])=>{
     const occurrences=periods.filter(p=>p.key===key);
     const thisYear=occurrences.filter(p=>p.start.slice(0,4)===String(year)||p.end.slice(0,4)===String(year));
@@ -36,15 +38,17 @@ export function describeAdminSeasons({
     const phase=current?'current':past?'finished':next?'upcoming':'unknown';
     const enabled=auto.includes(key);
     const applied=enabled&&current&&active===key;
-    const state=!enabled?'disabled':applied?'applied':current?'current':phase==='finished'?'finished':phase==='upcoming'?'upcoming':'unknown';
+    const isShared=enabled&&!!current&&shared.includes(key);
+    const sharedWith=applied?shared.map(k=>catalog[k].l):isShared?[catalog[active].l]:[];
+    const state=!enabled?'disabled':applied?'applied':isShared?'shared':current?'current':phase==='finished'?'finished':phase==='upcoming'?'upcoming':'unknown';
     const stateLabel={
-      applied:'Aplicada ahora',current:'En periodo',upcoming:'Próxima',
+      applied:'Aplicada ahora',shared:'Compartida ahora',current:'En periodo',upcoming:'Próxima',
       finished:'Finalizada',disabled:'Desactivada',unknown:'Sin fechas'
     }[state];
     const periodLabel=period?formatSeasonPeriod(period):'Sin fechas para este periodo';
     const temporalLabel=phase==='finished'?'Finalizó':phase==='current'?'Vigente hasta':phase==='upcoming'?'Comienza':'Sin intervalo';
     const milestone=period?(phase==='current'||phase==='finished'?period.end:period.start):null;
-    const sort={applied:0,current:1,upcoming:2,finished:3,disabled:4,unknown:5}[state];
-    return {key,label:s.l,enabled,applied,state,stateLabel,phase,period,periodLabel,temporalLabel,milestone,sort};
+    const sort={applied:0,shared:1,current:2,upcoming:3,finished:4,disabled:5,unknown:6}[state];
+    return {key,label:s.l,enabled,applied,shared:isShared,sharedWith,state,stateLabel,phase,period,periodLabel,temporalLabel,milestone,sort};
   });
 }

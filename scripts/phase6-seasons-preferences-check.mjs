@@ -63,7 +63,8 @@ assert.equal(min.pattern,design.pattern,'Solo colores conserva el patrón elegid
 contains(ui,"const publicSeasonOff = (() => { try { return localStorage.getItem('obi-season') === 'off'; }",'lectura del ajuste de temporada del lector');
 contains(ui,"TP.render(D, design, { esc, media, top, sim: publicSeasonOff ? '' : undefined })",'equipo público sin adornos cuando están desactivados');
 contains(ui,"TP.effective(design, D.t.color, publicSeasonOff ? '' : undefined)",'animaciones estacionales del equipo respetan la preferencia');
-contains(seasonSource,"return preview || (isOff() ? null : activeSeason(",'aviso de temporada en Inicio respeta la preferencia');
+contains(seasonSource,"return preview || (offHere() ? null : activeSeason(",'aviso de temporada en Inicio respeta la preferencia');
+contains(seasonSource,"const offHere = () => isOff() && !simDate();",'solo la simulación ?fecha= del Mostrador ignora el apagado personal');
 contains(app,'let seasonApplySeq = 0;','protección frente a cambios rápidos de página');
 contains(app,'if (seq !== seasonApplySeq || route !== location.pathname + location.search) return;','no reusar resultados de otra ruta');
 contains(app,"if (p === '/catalogo') return S.apply('catalog')",'temporada en Catálogo');
