@@ -23,6 +23,12 @@ Cuando falla, el lector muestra «Serie no encontrada». Además, cada capítulo
 
 Capítulo promedio (224 bloques, 58 KB de HTML), CPU x4: generar el HTML tarda 7 ms y maquetar 32 ms. No necesita cambios.
 
+## Estado (3 dic 2026, 12:50)
+- **Supabase (producción): aplicado.** `reader_chapters` v2 (devuelve también `status` y `publish_at`, que usa `main`), índice duplicado fuera, índice `schedule(series_id, at)`. Verificado: mismos capítulos que la RLS como visitante (1,724) y como miembro de equipo (1,778).
+- **`main` (lo que está en producción):** rama `perf/lector-rendimiento-20261203`, pendiente de PR y merge. En `main` los créditos ya no bloqueaban, así que lleva los hallazgos 1, 3, 4 y 5. Pasan 19 pruebas del lector, más `check`, `optimize-check`, `verify`, `phase3-check` y el build. Se ajustaron 3 pruebas que leen el código: `phase6-regression`, `reader-phase2-speed` y `pwa-offline`. `performance-phase5-budget` ya fallaba en `main` antes de este cambio.
+- **Rama de validación:** commits 827456d y 53bffca.
+- Hasta que se haga el merge a `main`, producción sigue usando la consulta lenta. La función nueva ya está lista y no cambia nada por sí sola.
+
 ## Qué se entrega
 - `20261203_lector_rendimiento.sql`: función `reader_chapters(p_slug)` (SECURITY DEFINER). Es copia exacta de `private.chapter_readable`, pero calcula `in_team` y el acceso una vez por obra y `volume_open` una vez por volumen. Incluye además el índice duplicado y el índice de `schedule`.
 - `lector-rendimiento.patch` (`src/reader.js`, `src/reader-a11y.css`): hallazgos 1–5. Si la RPC aún no existe, el lector usa la consulta anterior, así que el orden del despliegue no rompe nada.
