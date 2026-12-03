@@ -11,8 +11,9 @@ export function initSeriesTabs(root, win = window) {
     let raw = '';
     try { raw = decodeURIComponent(String(hash || '').replace(/^#/, '')); } catch { return null; }
     if (panels.has(raw)) return raw;
-    if (/^descarga-vol-[\w.-]+$/.test(raw)) return 'serie-descargas';
-    if (raw === 'serie-portada') return 'serie-info';
+    // Enlaces antiguos: los archivos viven ahora en cada volumen y la sinopsis en la portada.
+    if (raw === 'serie-descargas' || /^descarga-vol-[\w.-]+$/.test(raw)) return 'serie-vols';
+    if (raw === 'serie-portada' || raw === 'serie-sinopsis') return 'serie-info';
     return null;
   };
   const activate = (id, focus = false) => {

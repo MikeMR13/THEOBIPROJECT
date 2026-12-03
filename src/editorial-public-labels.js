@@ -41,8 +41,9 @@ export function editorialSectionSummary(chapters) {
   const {total,numbered,other}=editorialSectionCounts(chapters);
   if(!total)return 'Sin secciones';
   if(!numbered)return total+(total===1?' sección':' secciones');
-  return numbered+(numbered===1?' capítulo numerado':' capítulos numerados')+
-    (other?' · '+other+(other===1?' sección sin número':' secciones sin número'):'');
+  // Vocabulario público: «capítulos» y «extras» (prólogos, epílogos, interludios…).
+  return numbered+(numbered===1?' capítulo':' capítulos')+
+    (other?' · '+other+(other===1?' extra':' extras'):'');
 }
 export function genericSectionCount(count) {
   const n=Number(count)||0;

@@ -1483,3 +1483,70 @@ body.in-studio .ed-loading .ed-load-page{min-height:45vh}
 /* casillas y radios dentro de .imp-box: tamaño fijo junto a su texto (antes se estiraban a todo el ancho) */
 .imp-box .tb-inl>input[type=checkbox],.imp-box .tb-inl>input[type=radio]{width:16px;min-width:16px;height:16px;flex:none}
 p.imp-sepnote{margin:0 0 12px}
+
+/* ==========================================================================
+   Ficha de obra · usabilidad (dic 2026)
+   Sinopsis en portada, acciones con jerarquía, «Mi biblioteca» plegada,
+   3 pestañas fijas con número, archivos dentro de cada volumen y
+   herramientas por capítulo solo cuando el lector las pide.
+   ========================================================================== */
+.ui-visually-hidden{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* Sinopsis: 4 líneas y «Leer sinopsis completa» */
+.ui-series-page .ui-series-syn{max-width:70ch;margin:16px 0 4px}
+.ui-series-page .ui-series-syn .ui-syn{margin:0;font-size:16px;line-height:1.7}
+.ui-series-page .ui-series-syn.is-clamped:not(.is-open) .ui-syn{white-space:normal;display:-webkit-box;-webkit-line-clamp:4;line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.ui-series-page .ui-series-syn.is-after{margin-top:18px;padding-top:14px;border-top:1px solid #3d3628}
+@media(max-width:600px){.ui-series-page .ui-series-syn.is-clamped:not(.is-open) .ui-syn{-webkit-line-clamp:3;line-clamp:3}}
+.ui-series-page .ui-series-syn-more{min-height:44px;padding:4px 0;background:none;border:0;color:var(--gold);font:600 14px 'IBM Plex Sans',sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ui-series-page .ui-series-syn-more:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+/* Aviso de mecenas junto al botón de lectura */
+.ui-series-page .ui-series-hero #lock-sec:not(:empty){margin:16px 0 4px;max-width:760px}
+/* Acciones: Leer/Continuar + Seguir + «Más opciones» */
+.ui-series-page .ui-series-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ui-series-page .ui-series-more{position:relative}
+.ui-series-page .ui-series-more>summary{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;min-height:44px;padding:10px 16px;border:2px solid var(--line);color:var(--paper);font:700 14px 'IBM Plex Sans',sans-serif;list-style:none;cursor:pointer;user-select:none}
+.ui-series-page .ui-series-more>summary::-webkit-details-marker{display:none}
+.ui-series-page .ui-series-more[open]>summary,.ui-series-page .ui-series-more>summary:hover{border-color:var(--gold)}
+.ui-series-page .ui-series-more>summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ui-series-page .ui-series-more-menu{position:absolute;z-index:20;top:calc(100% + 6px);left:0;display:grid;gap:6px;min-width:min(320px,88vw);padding:10px;background:#16140f;border:1px solid #3d3628;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.ui-series-page .ui-series-more-menu>*{display:flex;box-sizing:border-box;width:100%;min-height:44px;align-items:center;justify-content:flex-start;margin:0;padding:10px 12px;text-align:left;color:var(--paper);text-decoration:none;font-size:14px}
+.ui-series-page .ui-series-more-menu>a{border:1px solid #2f2a20}
+.ui-series-page .ui-series-more-menu>a:hover,.ui-series-page .ui-series-more-menu>a:focus-visible{border-color:var(--gold)}
+/* Mi biblioteca plegada */
+.ui-series-page .ui-series-mylib{max-width:720px;margin-top:16px;border:1px solid #3d3628;background:#16140f}
+.ui-series-page .ui-series-mylib>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:8px 14px;list-style:none;cursor:pointer;font-weight:700}
+.ui-series-page .ui-series-mylib>summary::-webkit-details-marker{display:none}
+.ui-series-page .ui-series-mylib>summary small{margin-left:4px;font:12px 'IBM Plex Mono',monospace;font-weight:400;color:var(--gold)}
+.ui-series-page .ui-series-mylib>summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ui-series-page .ui-series-mylib[open]>summary>span:last-child{transform:rotate(180deg)}
+.ui-series-page .ui-series-mylib .cl-box{margin:0;max-width:none;border:0;border-top:1px solid #3d3628}
+.ui-series-page .ui-series-mylib .cl-box>h3{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* Pestañas: columnas según las que existan, fijas al desplazarse */
+.ui-series-page .ui-series-nav{position:sticky;top:var(--top-h,62px);z-index:12;grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--ink)}
+.ui-series-page .ui-series-nav .ui-tab-n{margin-left:7px;font:12px 'IBM Plex Mono',monospace;opacity:.8}
+.ui-series-page .ui-series-nav .ui-tab-n:empty{display:none}
+.ui-series-page .ui-series-panel{scroll-margin-top:calc(var(--top-h,62px) + 76px)}
+/* Volúmenes: ayuda plegable y modo «marcar o guardar» */
+.ui-series-page .ui-series-help{font-size:13px;color:#cfc6b0}
+.ui-series-page .ui-series-help>summary{display:inline-flex;align-items:center;min-height:40px;color:#e8c777;cursor:pointer}
+.ui-series-page .ui-series-help .ui-series-reading-note{margin:2px 0 8px}
+.ui-series-page .ui-series-marking{min-height:46px;padding:8px 14px;background:transparent;color:#e7d3a5;border:1px solid #71582e;cursor:pointer;font:600 13px 'IBM Plex Sans',sans-serif}
+.ui-series-page .ui-series-marking[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#0d0c0a}
+.ui-series-page .ui-series-marking:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ui-series-page #fx-vols:not(.is-marking) .ui-chl .ui-read-chapter,
+.ui-series-page #fx-vols:not(.is-marking) .ui-chl [data-offline-scope]{display:none!important}
+/* Archivos del equipo dentro de cada volumen */
+.ui-series-page .ui-vols .ui-v-files{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:0;padding:12px;background:linear-gradient(130deg,#241b0d,#16120e);border:1px solid #705428;border-left:4px solid var(--gold);scroll-margin-top:calc(var(--top-h,62px) + 76px)}
+.ui-series-page .ui-vols .ui-v-files .ui-dl-title{flex:1 1 100%;color:#f2c875;font-weight:700}
+.ui-series-page .ui-vols .ui-v-files .ui-dlb{display:grid;align-content:center;flex:1 1 150px;min-width:min(100%,150px);min-height:48px;padding:10px 14px;border:1px solid #b38a36;background:#17130e;color:#fff0d0;overflow-wrap:anywhere}
+.ui-series-page .ui-vols .ui-v-files .ui-dlb:hover,.ui-series-page .ui-vols .ui-v-files .ui-dlb:focus-visible{border-color:var(--gold);background:#302510}
+.ui-series-page .ui-vols .ui-v-files .ui-dlb:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:600px){
+ .ui-series-page .ui-series-actions>.ui-series-more{min-width:0}
+ .ui-series-page .ui-series-actions>.ui-series-more>summary{width:100%;justify-content:center}
+ .ui-series-page .ui-series-more-menu{left:auto;right:0}
+ .ui-series-page .ui-series-nav [role="tab"]{font-size:14px}
+ .ui-series-page .ui-series-shelfbar .ui-series-marking{flex:1 1 100%}
+ .ui-series-page .ui-vols .ui-v-files .ui-dlb{flex-basis:100%;min-width:0}
+}
+@media(prefers-reduced-motion:reduce){.ui-series-page .ui-series-mylib>summary>span:last-child{transition:none}}

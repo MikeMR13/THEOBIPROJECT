@@ -1948,14 +1948,14 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     const seq = ++seriesSeq, targetPath = '/serie/' + slug;
     const stillHere = () => seq === seriesSeq && location.pathname === targetPath;
     // Cambiar de vista al instante: no dejar visible la pantalla anterior.
-    app.innerHTML = '<div class="ui-wrap ui-series-page"><p class="mono" role="status">Cargando ficha de la novela…</p></div>';
+    app.innerHTML = '<div class="ui-wrap ui-series-page"><p class="mono" role="status">Cargando la obra…</p></div>';
     // Preestrenos se consultan en paralelo pero no retienen el primer render.
     const preQuery = Promise.resolve(sb.rpc('prelaunch_series', { p_slug: slug }))
       .catch(error => ({ data: null, error }));
     let { data: s, error: seriesError } = await seriesMeta(slug);
     if (!stillHere()) return;
     if (seriesError) {
-      app.innerHTML = '<p class="mono" role="alert">No pudimos cargar esta novela. <a href="' + esc(targetPath) + '">Reintentar →</a></p>';
+      app.innerHTML = '<p class="mono" role="alert">No pudimos cargar esta obra. <a href="' + esc(targetPath) + '">Reintentar →</a></p>';
       return;
     }
     if (!s) {
@@ -1965,7 +1965,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       const PRE = pre?.volumes?.length ? await import('./prelaunch.js?v=4') : null;
       if (!stillHere()) return;
       if (PRE) { await attachPublicCredits(sb, [pre.series]); if (!stillHere()) return; PRE.landing(pre, app, esc, media); PRE.bind(pre, app, sb, getUser, go, toast); return; }
-      app.innerHTML = '<h1>Esta serie no está en el estante</h1><p><a href="/catalogo">Volver al catálogo</a></p>'; return;
+      app.innerHTML = '<h1>Esta obra no está en el estante</h1><p><a href="/catalogo">Volver al catálogo</a></p>'; return;
     }
     // Primer contenido útil: título, portada, género y ficha editorial mientras
     // siguen cargándose capítulos, accesos, volúmenes y descargas en paralelo.
@@ -2038,7 +2038,8 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     const dlOf = v => (dls || []).filter(d => d.volume_id === v.id || (!d.volume_id && d.vol === v.num));
     const patronLink = (() => { const fallback = s.teams?.slug ? '/equipo/' + encodeURIComponent(s.teams.slug) : '/serie/' + encodeURIComponent(s.slug); try { const u = new URL(pt?.url); return u.protocol === 'https:' && /(^|\.)patreon\.com$/i.test(u.hostname) ? u.toString() : fallback; } catch { return fallback; } })();
     let savedReadRows=(readR.data || []).filter(r=>r.chapter_id);
-    const read = new Set(savedReadRows.map(r => r.chapter_id)), p = prog[s.id], following = !!(folR.data || []).length;
+    const read = new Set(savedReadRows.map(r => r.chapter_id)), p = prog[s.id];
+    let following = !!(folR.data || []).length;
     const first = allCh[0], start = selectReadingStart(allCh, s.reading_start_chapter_id), nRead = allCh.filter(c => read.has(c.id)).length;
     const firstNumbered = allCh.find(c => { const item = formatChapterIndex({ title:c.title, sectionType:c.section_type }); return item.label === 'Capítulo' && !!item.number; });
     const progressChapter = allCh.find(c => c.num === p?.chapter_num);
@@ -2046,17 +2047,17 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     const pIdx = p ? allCh.findIndex(c => c.num === p.chapter_num) : -1;
     const nextUnread = allCh.slice(Math.max(0, pIdx)).find(c => !read.has(c.id) && c.num !== p?.chapter_num) || allCh.find(c => !read.has(c.id));
     const isNew = c => c.publish_at && Date.now() - new Date(c.publish_at) < 7 * 864e5 && !read.has(c.id);
-    const hideRead = localStorage.getItem('obi-hide-read') === '1';
+    // «Ocultar leídos» se fusionó con el filtro «Sin leer»: quien lo tenía activo empieza con ese filtro.
+    const hideRead = !!u && localStorage.getItem('obi-hide-read') === '1';
+    if (hideRead) localStorage.removeItem('obi-hide-read');
     const volumeView = localStorage.getItem('obi-serie-vol-view') === 'lista' ? 'lista' : 'galeria';
-    const volumeOrder = localStorage.getItem('obi-serie-vol-order') === 'asc' ? 'asc' : 'desc';
-    // Vista previa exclusivamente de navegación: no duplica permisos ni motor de capítulos.
-    const previewBooks = (vols || []).slice(0, 4).map(v => {
-      const image = v.cover_path ? thumb(v) : s.cover_path ? thumb(s) : '';
-      return '<a class="ui-series-preview-item" href="#serie-vols" aria-label="Explorar volumen ' + esc(v.num) + '">' +
-        (image ? '<span class="ui-series-preview-cover"><img src="' + esc(image) + '" alt="" loading="lazy" decoding="async"></span>' : '<span class="ui-series-preview-cover ui-series-preview-missing" aria-hidden="true">帯</span>') +
-        '<span class="ui-series-preview-label">LIBRO ' + esc(v.num) + '</span>' +
-        '<strong>' + esc(v.title && !/^volumen\s*\d+(?:\.\d+)?$/i.test(v.title) ? v.title : 'Volumen ' + v.num) + '</strong></a>';
-    }).join('');
+    // Sin preferencia guardada: quien aún no empieza la obra la ve desde el volumen 1.
+    const storedOrder = localStorage.getItem('obi-serie-vol-order');
+    const volumeOrder = storedOrder === 'asc' || storedOrder === 'desc' ? storedOrder : p ? 'desc' : 'asc';
+    const synopsisLong = (s.synopsis || '').length > 260;
+    // Quien no conoce la obra lee primero la sinopsis; quien ya va leyendo ve antes «Continuar».
+    const synopsisHTML = s.synopsis ? `<div class="ui-series-syn${synopsisLong ? ' is-clamped' : ''}${p ? ' is-after' : ''}" id="serie-sinopsis"><h2 class="ui-visually-hidden">Sinopsis</h2><p class="ui-syn" id="serie-sinopsis-text">${esc(s.synopsis)}</p>${synopsisLong ? '<button type="button" class="ui-series-syn-more" aria-expanded="false" aria-controls="serie-sinopsis-text">Leer sinopsis completa</button>' : ''}</div>` : '';
+    const chapterTools = allCh.length > 0;
     fxCss();
     app.innerHTML = `<div class="ui-wrap ui-series-page">
       <section class="ui-sh ui-series-hero" id="serie-portada" style="--c:${esc(color(s))};--bg:${s.cover_path ? `url('${esc(thumb(s))}')` : 'none'}">
@@ -2064,22 +2065,22 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         <div><span class="ui-lbl">${esc(s.work_type || 'Novela ligera')}${s.demographic ? ' · ' + esc(s.demographic) : ''}</span>
           <h1 data-title-size="${s.title.length > 120 ? 'xl' : s.title.length > 65 ? 'l' : 'normal'}">${esc(s.title)}</h1>${s.original ? `<p class="orig">${esc(s.original)}</p>` : ''}
           <div class="ui-chips">${pill(s.translation_status)}${(s.genres || []).map(g => `<a class="ui-chip" href="/catalogo?g=${encodeURIComponent(g)}">${esc(g)}</a>`).join('')}${s.adult ? '<span class="ui-pill" style="color:#f59e7a">+18</span>' : ''}</div>
+          ${p ? '' : synopsisHTML}
           <div class="rk-bdgs" id="rk-bdg"></div><div class="rk-rate" id="rk-rate"></div>
-          <div class="acts ui-series-actions" style="display:flex;gap:10px;flex-wrap:wrap">${first ? `<a class="btn" href="/leer/${s.slug}/${p?.chapter_num || start?.num}">${p ? 'Continuar · ' + editorialChapterLabel(progressChapter) + (p.pct > .02 && p.pct < .95 ? ' · ' + Math.round(p.pct * 100) + '%' : '') : (start?.locked ? '🔒︎ Leer desde el inicio · solo mecenas' : 'Leer desde el inicio')}</a>` : ''}<button class="btn ghost" id="follow">${following ? '✓ Siguiendo' : 'Seguir serie'}</button><a class="btn ghost" href="/anotaciones/${esc(s.slug)}">Mis anotaciones</a>${first ? offlineButton({slug:s.slug,scope:'series'}) : ''}</div>
-          <nav class="ui-series-context-links" aria-label="Opciones de lectura y colección">
+          <div id="lock-sec"></div>
+          <div class="acts ui-series-actions">${first ? `<a class="btn" href="/leer/${s.slug}/${p?.chapter_num || start?.num}">${p ? 'Continuar · ' + editorialChapterLabel(progressChapter) + (p.pct > .02 && p.pct < .95 ? ' · ' + Math.round(p.pct * 100) + '%' : '') : (start?.locked ? '🔒︎ Leer desde el inicio · solo mecenas' : 'Leer desde el inicio')}</a>` : ''}<button class="btn ghost" id="follow" type="button" aria-pressed="${following}">${following ? '✓ Siguiendo' : '🔔 Seguir obra'}</button><details class="ui-series-more"><summary>Más opciones <span aria-hidden="true">⌄</span></summary><div class="ui-series-more-menu"><a href="/anotaciones/${esc(s.slug)}">✎ Mis anotaciones de esta obra</a>${first ? offlineButton({slug:s.slug,scope:'series'}) : ''}</div></details></div>
+          ${(p && nextUnread && nextUnread.num !== p.chapter_num) || (!p && firstNumbered && firstNumbered.num !== start?.num) ? `<nav class="ui-series-context-links" aria-label="Atajos de lectura">
             ${p && nextUnread && nextUnread.num !== p.chapter_num ? `<a class="ui-series-context-link" href="/leer/${s.slug}/${nextUnread.num}">Siguiente sin leer · ${editorialChapterLabel(nextUnread)}</a>` : ''}
             ${!p && firstNumbered && firstNumbered.num !== start?.num ? `<a class="ui-series-context-link" href="/leer/${s.slug}/${firstNumbered.num}">Ir al primer capítulo</a>` : ''}
-            <a class="ui-series-context-link" href="#serie-vols">Explorar volúmenes ↓</a>
-          </nav>
-          <div id="mylib-sec"></div>
+          </nav>` : ''}
+          ${p ? synopsisHTML : ''}
+          ${u ? '<details class="ui-series-mylib"><summary><span>📚 Mi biblioteca <small data-mylib-state></small></span><span aria-hidden="true">⌄</span></summary><div id="mylib-sec"></div></details>' : ''}
         </div>
       </section>
       <nav class="ui-series-nav" role="tablist" aria-label="Secciones de la obra">
         <a href="#serie-info" id="serie-tab-info" role="tab" aria-controls="serie-info" aria-selected="true" tabindex="0">Ficha</a>
-        ${s.synopsis ? '<a href="#serie-sinopsis" id="serie-tab-sinopsis" role="tab" aria-controls="serie-sinopsis" aria-selected="false" tabindex="-1">Sinopsis</a>' : ''}
-        <a href="#serie-vols" id="serie-tab-vols" role="tab" aria-controls="serie-vols" aria-selected="false" tabindex="-1">Volúmenes</a>
-        <a href="#serie-descargas" id="serie-tab-descargas" role="tab" aria-controls="serie-descargas" aria-selected="false" tabindex="-1">Archivos</a>
-        <a href="#rv-sec" id="serie-tab-reviews" role="tab" aria-controls="rv-sec" aria-selected="false" tabindex="-1">Reseñas</a>
+        <a href="#serie-vols" id="serie-tab-vols" role="tab" aria-controls="serie-vols" aria-selected="false" tabindex="-1">Volúmenes${(vols || []).length ? `<span class="ui-tab-n">${(vols || []).length}</span>` : ''}</a>
+        <a href="#rv-sec" id="serie-tab-reviews" role="tab" aria-controls="rv-sec" aria-selected="false" tabindex="-1">Reseñas<span class="ui-tab-n" id="rv-tab-n"></span></a>
       </nav>
       <section id="serie-info" class="ui-series-panel ui-series-ficha" role="tabpanel" aria-labelledby="serie-tab-info" tabindex="0">
         <div class="ui-h2"><h2>Ficha editorial</h2></div>
@@ -2091,17 +2092,12 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
             ${s.original_status ? `<div><span class="ui-lbl">Obra original</span><b>${OR[s.original_status]}</b></div>` : ''}
             ${s.sequel_status ? `<div><span class="ui-lbl">Secuela</span><b>${SQ[s.sequel_status]}</b></div>` : ''}
             <div><span class="ui-lbl">Contenido</span><b>${(vols || []).length} vol. · ${esc(editorialSectionSummary(allCh))}</b></div>
-            ${unread != null ? `<div><span class="ui-lbl">Secciones sin leer</span><b${unread ? ' style="color:var(--gold)"' : ''}>${unread || 'Al día'}</b></div>` : ''}
+            ${unread != null ? `<div><span class="ui-lbl">Pendientes de leer</span><b${unread ? ' style="color:var(--gold)"' : ''}>${unread || 'Al día'}</b></div>` : ''}
           </div>
-        <div id="lock-sec"></div><div id="media-sec"></div><div id="rel-sec"></div>
-        <section class="ui-series-preview" aria-labelledby="serie-preview-title">
-          <div class="ui-series-preview-heading"><h2 id="serie-preview-title">Libros disponibles</h2><a href="#serie-vols">Ver colección completa →</a></div>
-          ${previewBooks ? `<div class="ui-series-preview-grid">${previewBooks}</div>` : '<p class="mono">Los volúmenes aparecerán aquí cuando estén publicados.</p>'}
-        </section>
+        <div id="media-sec"></div><div id="rel-sec"></div>
         <div id="lists-sec"></div>
       </section>
-      ${s.synopsis ? `<section id="serie-sinopsis" class="ui-series-panel ui-series-synopsis" role="tabpanel" aria-labelledby="serie-tab-sinopsis" tabindex="0" hidden><div class="ui-h2"><h2>Sinopsis</h2></div><p class="ui-syn">${esc(s.synopsis)}</p></section>` : ''}
-      <section id="serie-vols" class="ui-series-panel ui-series-library" role="tabpanel" aria-labelledby="serie-tab-vols" tabindex="0" hidden><div class="ui-h2"><h2>Volúmenes</h2>${u && allCh.length ? `<span class="fx-prog"><span class="mono">${nRead} de ${allCh.length} secciones leídas</span><span class="fx-bar"><i style="width:${Math.round(nRead / allCh.length * 100)}%"></i></span>${nRead ? `<label class="ui-tog"><input type="checkbox" id="fx-hide" ${hideRead ? 'checked' : ''}> Ocultar leídos</label>` : ''}</span>` : ''}</div><div class="ui-series-tools" role="search" aria-label="Explorar capítulos y secciones"><label for="ui-series-search">Buscar capítulo<input id="ui-series-search" type="search" autocomplete="off" spellcheck="false" placeholder="Título o número del capítulo"></label><label for="ui-series-state">Estado<select id="ui-series-state"><option value="all">Todas las secciones</option>${u ? '<option value="unread">Sin leer</option><option value="read">Leídas</option>' : ''}<option value="new">Novedades</option></select></label><label for="ui-series-order">Orden de volúmenes<select id="ui-series-order"><option value="desc" ${volumeOrder === 'desc' ? 'selected' : ''}>Más recientes primero</option><option value="asc" ${volumeOrder === 'asc' ? 'selected' : ''}>Desde el volumen 1</option></select></label><button type="button" class="ui-series-clear" id="ui-series-clear" disabled>Limpiar filtros</button></div><p class="mono ui-series-results" id="ui-series-result" role="status" aria-live="polite" aria-atomic="true"></p><p class="ui-series-reading-note">Las marcas de lectura indican lo que leíste, no si el equipo terminó de traducir el volumen. Si aparecen capítulos nuevos, el progreso se actualizará.</p><div class="ui-series-shelfbar"><span class="mono">Colección de ${(vols || []).length} ${(vols || []).length === 1 ? 'libro' : 'libros'}</span><div class="ui-series-views" role="group" aria-label="Vista de volúmenes"><button type="button" data-series-view="galeria" aria-pressed="${volumeView === 'galeria'}">▦ Galería</button><button type="button" data-series-view="lista" aria-pressed="${volumeView === 'lista'}">☷ Lista</button></div></div><div class="ui-vols is-${volumeView}${hideRead && nRead ? ' fx-hide' : ''}" id="fx-vols">
+      <section id="serie-vols" class="ui-series-panel ui-series-library" role="tabpanel" aria-labelledby="serie-tab-vols" tabindex="0" hidden><div class="ui-h2"><h2>Volúmenes</h2>${u && allCh.length ? `<span class="fx-prog"><span class="mono">${nRead} de ${allCh.length} leídos</span><span class="fx-bar"><i style="width:${Math.round(nRead / allCh.length * 100)}%"></i></span></span>` : ''}</div><div class="ui-series-tools" role="search" aria-label="Explorar capítulos y secciones"><label for="ui-series-search">Buscar capítulo<input id="ui-series-search" type="search" autocomplete="off" spellcheck="false" placeholder="Título o número del capítulo"></label><label for="ui-series-state">Estado<select id="ui-series-state"><option value="all">Todos</option>${u ? `<option value="unread"${hideRead ? ' selected' : ''}>Sin leer</option><option value="read">Leídos</option>` : ''}<option value="new">Novedades</option></select></label><label for="ui-series-order">Orden de volúmenes<select id="ui-series-order"><option value="desc" ${volumeOrder === 'desc' ? 'selected' : ''}>Más recientes primero</option><option value="asc" ${volumeOrder === 'asc' ? 'selected' : ''}>Desde el volumen 1</option></select></label><button type="button" class="ui-series-clear" id="ui-series-clear" disabled>Limpiar filtros</button></div><p class="mono ui-series-results" id="ui-series-result" role="status" aria-live="polite" aria-atomic="true"></p>${u ? '<details class="ui-series-help"><summary>ⓘ ¿Qué significan las marcas de lectura?</summary><p class="ui-series-reading-note">Las marcas de lectura indican lo que leíste, no si el equipo terminó de traducir el volumen. Si aparecen capítulos nuevos, el progreso se actualizará.</p></details>' : ''}<div class="ui-series-shelfbar">${chapterTools ? '<button type="button" class="ui-series-marking" id="ui-series-marking" aria-pressed="false" aria-controls="fx-vols">' + (u ? '☑ Marcar o guardar capítulos' : '⤓ Guardar capítulos sueltos') + '</button>' : ''}<div class="ui-series-views" role="group" aria-label="Vista de volúmenes"><button type="button" data-series-view="galeria" aria-pressed="${volumeView === 'galeria'}">▦ Galería</button><button type="button" data-series-view="lista" aria-pressed="${volumeView === 'lista'}">☷ Lista</button></div></div>${dlError ? '<p class="ui-dl-empty" role="alert">No pudimos consultar los enlaces de descarga. Intenta recargar la página.</p>' : ''}<div class="ui-vols is-${volumeView}" id="fx-vols">
         ${(vols || []).map(v => {
           const list = allCh.filter(c => c.volume_id === v.id || (!c.volume_id && c.vol === v.num));
           const vLk = list.length > 0 && list.every(c => c.locked);
@@ -2115,28 +2111,18 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
           return `<article class="ui-vol ui-vol-book" data-vol-num="${esc(v.num)}" data-vol-id="${esc(v.id)}"${vLk ? ' data-lock="1"' : ''}>
             <span class="th ui-v-cover ${cover ? 'has-cover' : 'no-cover'}" role="img" aria-label="Portada del volumen ${esc(v.num)}">${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" decoding="async" fetchpriority="low" width="240" height="360">` : ''}<span class="ui-v-spine" aria-hidden="true"></span>${!cover ? `<span class="ui-v-placeholder">帯<small>VOLUMEN ${esc(v.num)}</small></span>` : ''}</span>
             <div class="ui-v-content">
-              <div class="ui-v-heading"><span class="ui-lbl">LIBRO ${esc(v.num)} · ${v.external_only && v.external_url && !list.length ? 'en el sitio del traductor' : esc(editorialSectionSummary(list))}${vLk ? ' · Solo mecenas' : ''}</span><h3>${esc(named ? v.title : 'Volumen ' + v.num)}</h3>
-                ${u ? `<span class="ui-vol-reading-state${allVolumeRead?' is-read':''}" role="status" data-vol-read-state="${esc(v.id)}">${allVolumeRead?'✓ Todo lo disponible leído':availableVolume.length?unreadVolume+' secciones por leer':'Sin capítulos disponibles'}</span>` : ''}
+              <div class="ui-v-heading"><span class="ui-lbl">VOLUMEN ${esc(v.num)} · ${v.external_only && v.external_url && !list.length ? 'en el sitio del traductor' : esc(editorialSectionSummary(list))}${vLk ? ' · Solo mecenas' : ''}</span><h3>${esc(named ? v.title : 'Volumen ' + v.num)}</h3>
+                ${u ? `<span class="ui-vol-reading-state${allVolumeRead?' is-read':''}" role="status" data-vol-read-state="${esc(v.id)}">${allVolumeRead?'✓ Todo lo disponible leído':availableVolume.length?unreadVolume+' por leer':'Sin capítulos disponibles'}</span>` : ''}
                 ${v.synopsis ? `<details class="ui-v-syn-details"><summary><span class="ui-v-syn-open">Leer sinopsis</span><span class="ui-v-syn-close">Ocultar sinopsis</span><span aria-hidden="true">⌄</span></summary><p class="ui-v-syn">${esc(v.synopsis)}</p></details>` : ''}</div>
               ${volumeReading ? `<div class="ui-volume-progress" aria-label="Progreso del volumen ${esc(v.num)}: ${volumeReading.read} de ${volumeReading.total} secciones leídas"><span>${volumeReading.read} de ${volumeReading.total} leídos</span><b>${volumeReading.pct}%</b><div class="ui-volume-progress-track"><i style="width:${volumeReading.pct}%"></i></div></div>` : ''}
               ${v.external_url ? `<div class="ui-dl ui-ext"><span class="ui-lbl">${v.external_only ? 'Este volumen se lee en el sitio del equipo traductor' : 'También disponible en el sitio del traductor'}</span><a class="ui-dlb ext" href="${esc(v.external_url)}" target="_blank" rel="noopener noreferrer">Leer en ${esc(v.external_site || s.teams?.name || 'el sitio del traductor')} ↗<small>${esc((() => { try { return new URL(v.external_url).hostname.replace(/^www\./, ''); } catch { return ''; } })())}</small></a></div>` : ''}
-              ${dlOf(v).length ? `<a class="ui-v-download-jump" href="#serie-descargas" aria-label="Ver los ${dlOf(v).length} enlaces de archivos del volumen ${esc(v.num)}">↓ ${dlOf(v).length} ${dlOf(v).length === 1 ? 'formato disponible' : 'formatos disponibles'} · Ver archivos</a>` : ''}
               ${firstVol ? `<div class="ui-v-actions"><a class="btn ${hereVol ? 'gold' : 'ghost'}" href="/leer/${esc(s.slug)}/${hereVol?.num ?? startVol.num}">${hereVol ? 'Continuar lectura' : vLk ? '🔒 Comenzar volumen · solo mecenas' : 'Comenzar volumen'} →</a>${u&&availableVolume.length ? `<button type="button" class="ui-read-volume" data-read-vol="${esc(v.id)}" data-read-mark="${allVolumeRead?'0':'1'}" aria-label="${allVolumeRead?'Desmarcar lectura del':'Marcar leído el'} volumen ${esc(v.num)}">${allVolumeRead?'↶ Desmarcar volumen':'✓ Marcar volumen leído'}</button>` : ''}${availableVolume.length ? offlineButton({slug:s.slug,scope:'volume',vol:v.num}) : ''}</div>` : ''}
-              ${list.length ? `<details class="ui-v-index"><summary>Índice de capítulos y secciones <span class="mono">${list.length} · desplegar <span aria-hidden="true">⌄</span></span></summary><ul class="ui-chl">${list.map(c => { const shown = formatChapterIndex({title:c.title,sectionType:c.section_type}); return `<li data-chapter-id="${esc(c.id)}" data-chapter-num="${esc(c.num)}" data-chapter-display="${esc(shown.label + (shown.number ? ' ' + shown.number : '') + (shown.heading ? ': ' + shown.heading : ''))}" data-chapter-title="${esc(c.title || '')}" data-chapter-type="${esc(c.section_type || 'Capítulo')}" data-chapter-read="${read.has(c.id)}" data-chapter-new="${!!isNew(c)}" class="${read.has(c.id) ? 'is-read' : ''}"><a href="/leer/${esc(s.slug)}/${c.num}" ${c.locked ? 'title="Solo para mecenas" data-lock="1"' : ''} class="${read.has(c.id) ? 'read' : ''}${p?.chapter_num === c.num ? ' here' : ''}"><span class="n" aria-hidden="true">${shown.number ? esc(shown.number) : '◆'}</span><span class="ui-ch-display"><span class="ui-ch-meta"><small class="ui-ch-type">${esc(shown.label)}</small>${p?.chapter_num === c.num ? '<em class="fx-tag here">Aquí vas</em>' : isNew(c) ? '<em class="fx-tag">Nuevo</em>' : ''}${s.reading_start_chapter_id === c.id ? '<em class="fx-tag">Inicio nuevos lectores</em>' : ''}</span>${shown.heading ? `<span class="ui-ch-name">${esc(shown.heading)}</span>` : ''}</span></a>${u&&(!c.publish_at||new Date(c.publish_at).getTime()<=Date.now()) ? `<button type="button" class="ui-read-chapter" data-read-chapter="${esc(c.id)}" data-read-mark="${read.has(c.id)?'0':'1'}" aria-label="${read.has(c.id)?'Desmarcar':'Marcar leído'} ${esc(shown.label + (shown.number ? ' ' + shown.number : '') + (shown.heading ? ': ' + shown.heading : ''))}">${read.has(c.id)?'↶ Desmarcar':'✓ Leído'}</button>` : ''}${!c.locked && (!c.publish_at || new Date(c.publish_at).getTime()<=Date.now()) ? offlineButton({slug:s.slug,scope:'chapter',num:c.num}) : ''}</li>`; }).join('')}</ul></details>` : ''}
+              ${dlOf(v).length ? `<div class="ui-dl ui-dl-featured ui-v-files" id="descarga-vol-${esc(v.num)}" role="group" aria-label="Archivos del equipo para el volumen ${esc(v.num)}"><span class="ui-lbl ui-dl-title">Archivos del equipo · ${esc([...new Set(dlOf(v).map(d => d.fmt).filter(Boolean))].join(' / ') || 'descarga')}</span>${dlOf(v).map(d => d.locked || vLk ? `<a class="ui-dlb lock" href="${esc(patronLink)}" ${patronLink.startsWith('https://') ? 'target="_blank" rel="noopener noreferrer"' : ''} title="Solo para mecenas del Patreon del equipo">🔒 ${esc(d.fmt)}<small>${esc(d.label || d.provider || '')} · Patreon del equipo</small></a>` : `<button type="button" class="ui-dlb ui-dlb-dl" data-dl="${d.id}" aria-label="Descargar ${esc(d.fmt)} del volumen ${esc(v.num)}">↓ Descargar ${esc(d.fmt)}<small>${esc(d.label || d.provider || '')}${d.patreon_only ? ' · Patreon del equipo' : ''}</small></button>`).join('')}</div>` : ''}
+              ${list.length ? `<details class="ui-v-index"${hereVol || (vols || []).length === 1 ? ' open' : ''}><summary>Índice de capítulos <span class="mono">${list.length} · desplegar <span aria-hidden="true">⌄</span></span></summary><ul class="ui-chl">${list.map(c => { const shown = formatChapterIndex({title:c.title,sectionType:c.section_type}); return `<li data-chapter-id="${esc(c.id)}" data-chapter-num="${esc(c.num)}" data-chapter-display="${esc(shown.label + (shown.number ? ' ' + shown.number : '') + (shown.heading ? ': ' + shown.heading : ''))}" data-chapter-title="${esc(c.title || '')}" data-chapter-type="${esc(c.section_type || 'Capítulo')}" data-chapter-read="${read.has(c.id)}" data-chapter-new="${!!isNew(c)}" class="${read.has(c.id) ? 'is-read' : ''}"><a href="/leer/${esc(s.slug)}/${c.num}" ${c.locked ? 'title="Solo para mecenas" data-lock="1"' : ''} class="${read.has(c.id) ? 'read' : ''}${p?.chapter_num === c.num ? ' here' : ''}"><span class="n" aria-hidden="true">${shown.number ? esc(shown.number) : '◆'}</span><span class="ui-ch-display"><span class="ui-ch-meta"><small class="ui-ch-type">${esc(shown.label)}</small>${p?.chapter_num === c.num ? '<em class="fx-tag here">Aquí vas</em>' : isNew(c) ? '<em class="fx-tag">Nuevo</em>' : ''}${s.reading_start_chapter_id === c.id ? '<em class="fx-tag">Inicio nuevos lectores</em>' : ''}</span>${shown.heading ? `<span class="ui-ch-name">${esc(shown.heading)}</span>` : ''}</span></a>${u&&(!c.publish_at||new Date(c.publish_at).getTime()<=Date.now()) ? `<button type="button" class="ui-read-chapter" data-read-chapter="${esc(c.id)}" data-read-mark="${read.has(c.id)?'0':'1'}" aria-label="${read.has(c.id)?'Desmarcar':'Marcar leído'} ${esc(shown.label + (shown.number ? ' ' + shown.number : '') + (shown.heading ? ': ' + shown.heading : ''))}">${read.has(c.id)?'↶ Desmarcar':'✓ Leído'}</button>` : ''}${!c.locked && (!c.publish_at || new Date(c.publish_at).getTime()<=Date.now()) ? offlineButton({slug:s.slug,scope:'chapter',num:c.num}) : ''}</li>`; }).join('')}</ul></details>` : ''}
               ${buyOf(v).length ? `<div class="ui-dl ui-buy"><span class="ui-lbl">Compra la edición oficial</span>${buyOf(v).map(b => `<button class="ui-dlb buy" data-buy="${b.id}">${esc(b.store)}<small>${esc([b.fmt, b.region].filter(Boolean).join(' · '))}</small></button>`).join('')}</div>` : ''}
             </div></article>`;
         }).join('') || '<p class="mono">Aún no hay volúmenes publicados.</p>'}
       </div>${PRE ? PRE.cards(pre, esc, media) : ''}<p id="ui-series-empty" class="ui-series-empty" role="status" hidden>No encontramos secciones con estos filtros. Prueba otra búsqueda.</p></section>
-      <section id="serie-descargas" class="ui-series-panel ui-series-downloads" role="tabpanel" aria-labelledby="serie-tab-descargas" tabindex="0" hidden>
-        <div class="ui-h2"><h2>Archivos del equipo</h2><span class="mono">${dlError ? 'Enlaces no disponibles' : (vols || []).reduce((n, v) => n + dlOf(v).length, 0) + ' enlaces disponibles'}</span></div>
-        <p class="ui-dl-intro">Descarga archivos mediante los enlaces facilitados por el equipo traductor. Estos archivos no se añaden a las lecturas sin conexión de El Obi; para leer aquí sin internet, usa «Guardar volumen sin conexión» o «Guardar capítulo sin conexión».</p>
-        ${dlError ? '<p class="ui-dl-empty" role="alert">No pudimos consultar los enlaces de descarga. Intenta recargar la página.</p>' : (vols || []).length ? `<div class="ui-dl-library">${(vols || []).map(v => {
-          const list = allCh.filter(c => c.volume_id === v.id || (!c.volume_id && c.vol === v.num));
-          const vLk = list.length > 0 && list.every(c => c.locked);
-          const dl = dlOf(v), name = v.title && v.title !== String(v.num) && v.title.length > 2 ? v.title : 'Volumen ' + v.num;
-          return `<article class="ui-dl-volume" id="descarga-vol-${esc(v.num)}"><div class="ui-dl-volume-head"><div><span class="ui-lbl">Volumen ${esc(v.num)}</span><h3>${esc(name)}</h3></div><span class="ui-dl-count">${dl.length ? dl.length + (dl.length === 1 ? ' formato' : ' formatos') : 'Sin descargas'}</span></div>${dl.length ? `<div class="ui-dl ui-dl-featured" role="group" aria-label="Descargas del volumen ${v.num}"><span class="ui-lbl ui-dl-title">Archivos disponibles · Volumen ${esc(v.num)}</span>${dl.map(d => d.locked || vLk ? `<a class="ui-dlb lock" href="${esc(patronLink)}" ${patronLink.startsWith('https://') ? 'target="_blank" rel="noopener noreferrer"' : ''} title="Solo para mecenas del Patreon del equipo">🔒 ${esc(d.fmt)}<small>${esc(d.label || d.provider || '')} · Patreon del equipo</small></a>` : `<button type="button" class="ui-dlb ui-dlb-dl" data-dl="${d.id}" aria-label="Descargar ${esc(d.fmt)} del volumen ${esc(v.num)}">↓ Descargar ${esc(d.fmt)}<small>${esc(d.label || d.provider || '')}${d.patreon_only ? ' · Patreon del equipo' : ''}</small></button>`).join('')}</div>` : '<p class="ui-dl-unavailable">Aún no hay enlaces de descarga para este volumen.</p>'}</article>`;
-        }).join('')}</div>` : '<p class="ui-dl-empty">No hay volúmenes publicados para descargar.</p>'}
-      </section>
       <section id="rv-sec" class="ui-series-panel" role="tabpanel" aria-labelledby="serie-tab-reviews" tabindex="0" hidden><div class="ui-h2"><h2>Reseñas</h2><span class="mono" id="rv-n"></span></div><div id="rv-box"><p class="mono">Cargando reseñas…</p></div></section></div>`;
     initSeriesOrganization(app);
     initSeriesTabs(app);
@@ -2176,7 +2162,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
           const status=card.querySelector('[data-vol-read-state]');
           if(status){
             const left=ids.filter(c=>!read.has(c.id)).length;
-            status.textContent=marked?'✓ Todo lo disponible leído':ids.length?left+' secciones por leer':'Sin capítulos disponibles';
+            status.textContent=marked?'✓ Todo lo disponible leído':ids.length?left+' por leer':'Sin capítulos disponibles';
             status.classList.toggle('is-read',marked);
           }
           const button=card.querySelector('[data-read-vol]');
@@ -2267,13 +2253,33 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         addEventListener('keydown', key); d.onclick = e => { const v = e.target.closest('[data-lb]')?.dataset.lb; if (v === 'x' || e.target === d) close(); else if (v) { removeEventListener('keydown', key); lb((i + +v + gl.length) % gl.length); } }; d.querySelector('[data-lb="x"]').focus(); };
       box.querySelectorAll('[data-gi]').forEach(bt => bt.onclick = () => lb(+bt.dataset.gi));
       { const tr = box.querySelector('#gl-track'); if (tr) { const sync = () => box.querySelectorAll('[data-gs]').forEach(x => { const end = +x.dataset.gs > 0 ? tr.scrollLeft + tr.clientWidth >= tr.scrollWidth - 4 : tr.scrollLeft <= 4; x.disabled = end; x.style.opacity = end ? .35 : 1; }); box.querySelectorAll('[data-gs]').forEach(x => x.onclick = () => tr.scrollBy({ left: +x.dataset.gs * tr.clientWidth * .9 })); tr.addEventListener('scroll', sync, { passive: true }); addEventListener('resize', sync); sync(); } } }, () => {});
-    $('#fx-hide')?.addEventListener('change', e => { localStorage.setItem('obi-hide-read', e.target.checked ? '1' : '0'); $('#fx-vols').classList.toggle('fx-hide', e.target.checked); });
+    if (dlError) console.warn('series_downloads', dlError.message);
+    // Sinopsis recortada en la portada.
+    app.querySelector('.ui-series-syn-more')?.addEventListener('click', e => {
+      const box = e.currentTarget.closest('.ui-series-syn'), open = box.classList.toggle('is-open');
+      e.currentTarget.setAttribute('aria-expanded', String(open));
+      e.currentTarget.textContent = open ? 'Mostrar menos' : 'Leer sinopsis completa';
+    });
+    // «Más opciones» se cierra al tocar fuera o con Escape.
+    const more = app.querySelector('.ui-series-more');
+    if (more) {
+      const outside = e => { if (!more.isConnected) return removeEventListener('click', outside); if (more.open && !more.contains(e.target)) more.open = false; };
+      addEventListener('click', outside);
+      more.addEventListener('keydown', e => { if (e.key === 'Escape' && more.open) { more.open = false; more.querySelector('summary')?.focus(); } });
+    }
+    // Botones por capítulo («✓ Leído», «Guardar capítulo») solo cuando el lector los pide.
+    app.querySelector('#ui-series-marking')?.addEventListener('click', e => {
+      const on = shelf.classList.toggle('is-marking'), b = e.currentTarget;
+      b.setAttribute('aria-pressed', String(on));
+      b.textContent = on ? '✓ Listo' : (u ? '☑ Marcar o guardar capítulos' : '⤓ Guardar capítulos sueltos');
+    });
     $('#follow').onclick = async e => {
       if (!getUser()) return go('/entrar');
       const b = e.currentTarget; b.disabled = true;
       const r = following ? await sb.from('follows').delete().eq('user_id', getUser().id).eq('series_id', s.id) : await sb.from('follows').upsert({ series_id: s.id, user_id: getUser().id });
       b.disabled = false; if (r.error) return toast(r.error.message);
-      toast(following ? 'Ya no sigues esta serie' : 'Siguiendo · te avisaremos de cada capítulo nuevo'); series(slug);
+      toast(following ? 'Ya no sigues esta obra' : 'Siguiendo · te avisaremos de cada capítulo nuevo');
+      following = !following; b.textContent = following ? '✓ Siguiendo' : '🔔 Seguir obra'; b.setAttribute('aria-pressed', String(following));
     };
   }
   // ---------- Ranking ----------
@@ -2306,6 +2312,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     if (error) { box.innerHTML = '<p class="mono">No se pudieron cargar las reseñas.</p>'; return; }
     const L = data || [], mine = L.find(r => r.mine), others = L.filter(r => !r.mine && !window.__obiBlocks?.has(r.uid)), u = getUser();
     $('#rv-n').textContent = L.length ? L.length + (L.length === 1 ? ' reseña' : ' reseñas') : '';
+    const tabN = $('#rv-tab-n'); if (tabN) tabN.textContent = L.length ? String(L.length) : '';
     const stars = n => n ? `<span class="rv-st" aria-label="${n} de 5 estrellas">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>` : '';
     const item = r => `<article class="rv-it${r.mine ? ' me' : ''}"><header><span class="rv-av">${r.avatar_url ? `<img src="${esc(r.avatar_url)}" alt="">` : esc((r.username || '?')[0].toUpperCase())}</span><span>${r.username && !r.anon ? `<a href="/lector/${encodeURIComponent(r.username)}">${esc(r.username)}</a>` : r.anon ? 'Lector anónimo' : 'Lector'}${r.mine ? ' · <b>tu reseña</b>' + (r.anon ? ' · anónima' : '') : ''}<small>${ago(r.at)}${r.at !== r.created_at ? ' · editada' : ''}</small></span>${stars(r.score)}</header><p>${esc(r.body).replace(/\n/g, '<br>')}</p>${r.mine ? '<div class="rv-acts"><button class="ui-lnk" data-rv="edit">Editar</button><button class="ui-lnk" data-rv="del">Borrar</button></div>' : r.ref ? `<div class="rv-acts"><button class="ui-lnk" data-rep="${esc(r.ref)}" style="color:#a89f8a;font-size:12px">Reportar</button></div>` : ''}</article>`;
     const form = (txt = '') => `<form class="rv-form" id="rv-form"><label for="rv-t" class="ui-lbl">${mine ? 'Edita tu reseña' : 'Escribe una reseña'}</label><textarea id="rv-t" rows="5" maxlength="1500" placeholder="¿Qué te pareció? Evita spoilers importantes.">${esc(txt)}</textarea><div class="rv-fr"><span class="mono" id="rv-c">${txt.length} / 1500 · mínimo 30</span><span style="display:flex;gap:8px">${mine ? '<button type="button" class="btn ghost" data-rv="cancel">Cancelar</button>' : ''}<button class="btn" type="submit">${mine ? 'Guardar cambios' : 'Publicar reseña'}</button></span></div><label class="ui-tog" style="min-height:44px"><input type="checkbox" id="rv-anon" ${mine?.anon ? 'checked' : ''}> Publicar como «Lector anónimo»</label><small class="mono">Tu calificación con estrellas se muestra junto a tu reseña. Si es anónima, no aparece tu nombre ni sale en tu carnet.</small></form>`;

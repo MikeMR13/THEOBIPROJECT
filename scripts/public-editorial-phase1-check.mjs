@@ -22,7 +22,7 @@ assert.equal(editorialChapterGroup([v2[1],v2[2]]),'Caps. 01–02');
 assert.equal(editorialChapterGroup(v2),'4 secciones','No mezclar material preliminar con rango editorial');
 assert.equal(editorialChapterGroup([{...v2[1],volume_id:'v1'},{...v2[2],volume_id:'v2'}]),'2 secciones',
  'No unir capítulos de distintos volúmenes');
-assert.equal(editorialSectionSummary(v2),'2 capítulos numerados · 2 secciones sin número');
+assert.equal(editorialSectionSummary(v2),'2 capítulos · 2 extras');
 assert.equal(editorialSectionSummary([v2[0]]),'1 sección');
 assert.equal(editorialSectionCounts(v2).total,4);
 assert.equal(genericSectionCount(268),'268 secciones');
@@ -44,7 +44,7 @@ for(const marker of [
  'genericSectionCount(s.chapters?.[0]?.count)',
  'Ir al primer capítulo',
  'Leer desde el inicio',
- 'Índice de capítulos y secciones'
+ '<summary>Índice de capítulos <span'
 ])assert(ui.includes(marker),'Integración pública incompleta: '+marker);
 for(const disallowed of [
  'CAP. ${esc(p.chapter_num)}',
