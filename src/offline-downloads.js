@@ -19,11 +19,11 @@ export function offlineSaved(index, slug, scope, vol, num) {
 export function createOfflineDownloads({ sb, url, toast = () => {}, store = localStorage, cacheAPI = globalThis.caches, fetcher = globalThis.fetch }) {
   let working = false;
   const index = () => readOfflineIndex(store);
-  const scopeName = scope => scope === 'chapter' ? 'capítulo' : scope === 'volume' ? 'volumen' : 'novela';
-  const label = scope => 'Guardar ' + scopeName(scope) + ' sin conexión';
-  const savedText = scope => '✓ ' + (scope === 'series' ? 'Novela guardada' : scope === 'volume' ? 'Volumen guardado' : 'Capítulo guardado') + ' sin conexión';
-  const actionLabel = scope => 'Guardar ' + scopeName(scope) + ' para leer sin conexión';
-  const savedLabel = scope => (scope === 'series' ? 'Novela guardada' : scope === 'volume' ? 'Volumen guardado' : 'Capítulo guardado') + ' para leer sin conexión';
+  const scopeName = scope => scope === 'chapter' ? 'capítulo' : scope === 'volume' ? 'volumen' : 'obra';
+  const label = scope => 'Guardar ' + scopeName(scope) + ' en este dispositivo';
+  const savedText = scope => '✓ ' + (scope === 'series' ? 'Obra guardada' : scope === 'volume' ? 'Volumen guardado' : 'Capítulo guardado') + ' en este dispositivo';
+  const actionLabel = scope => 'Guardar ' + scopeName(scope) + ' en este dispositivo para leer sin internet';
+  const savedLabel = scope => (scope === 'series' ? 'Obra guardada' : scope === 'volume' ? 'Volumen guardado' : 'Capítulo guardado') + ' en este dispositivo para leer sin internet';
   const hint = saved => saved ? 'Disponible en este dispositivo. Administra tus lecturas en Mis descargas.' : 'Guardar en este dispositivo para leer sin internet';
   const button = ({ slug, scope = 'series', vol, num }) => {
     if (!/^[a-z0-9_-]+$/i.test(slug || '') || !['series','volume','chapter'].includes(scope)) return '';
@@ -132,7 +132,7 @@ export function createOfflineDownloads({ sb, url, toast = () => {}, store = loca
       store.setItem(INDEX,JSON.stringify(next));
       navigator.storage?.persist?.().catch(()=>{});
       toast(scope === 'chapter' ? 'Capítulo disponible sin conexión' :
-        scope === 'volume' ? 'Volumen disponible sin conexión' : 'Novela lista para leer sin conexión');
+        scope === 'volume' ? 'Volumen disponible sin conexión' : 'Obra lista para leer sin internet');
       document.dispatchEvent(new Event('obi-offline-change'));
       return {saved:true,chapters:selected.length};
     } catch (error) {

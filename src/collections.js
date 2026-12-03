@@ -31,6 +31,8 @@ export async function seriesBox(ctx, s, host){
     sb.from('shelves').select('shelf,note').eq('user_id', u.id).eq('series_id', s.id).maybeSingle(),
     sb.from('collections').select('id,title,kind,is_public,collection_items(series_id)').eq('user_id', u.id).order('created_at')]);
   const cols = cols0 || [], mine = new Set(cols.filter(c => (c.collection_items || []).some(i => i.series_id === s.id)).map(c => c.id)); let st = sh?.shelf || '', note = sh?.note || '';
+  // En la ficha, «Mi biblioteca» va plegada: el resumen muestra el estado elegido.
+  const stateLabel = () => { const out = host.closest('details')?.querySelector('[data-mylib-state]'); if (out) out.textContent = '· ' + (STATES.find(([k]) => k === st)?.[1] || 'sin estado'); };
   const draw = () => { host.innerHTML = `<div class="cl-box"><h3>Mi biblioteca</h3>
     <div class="cl-row"><label class="mono" for="cl-st">Estado</label><select id="cl-st"><option value="">Automático</option>${STATES.map(([k, l]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="mono" id="cl-ok" aria-live="polite"></span></div>
     <textarea id="cl-note" maxlength="500" placeholder="Nota personal (solo tú la ves)" aria-label="Nota personal">${esc(note)}</textarea>
@@ -40,14 +42,14 @@ export async function seriesBox(ctx, s, host){
       if (!st && !n) { const { error } = await sb.from('shelves').delete().eq('user_id', u.id).eq('series_id', s.id); if (error) return toast(error.message); note = ''; return ok('Guardado'); }
       if (!st) { toast('Elige un estado para guardar la nota'); return; }
       const { error } = await sb.from('shelves').upsert({ user_id: u.id, series_id: s.id, shelf: st, note: n || null, updated_at: new Date().toISOString() }); if (error) return toast(error.message); note = n; ok('Guardado'); };
-    host.querySelector('#cl-st').onchange = e => { st = e.target.value; save(); };
+    host.querySelector('#cl-st').onchange = e => { st = e.target.value; stateLabel(); save(); };
     host.querySelector('#cl-note').onblur = e => { if (e.target.value.trim() !== note) save(); };
     host.querySelectorAll('[data-col]').forEach(i => i.onchange = async () => { const id = i.dataset.col;
       const { error } = i.checked ? await sb.from('collection_items').insert({ collection_id: id, series_id: s.id, sort: Date.now() % 1e9 }) : await sb.from('collection_items').delete().eq('collection_id', id).eq('series_id', s.id);
       if (error) { i.checked = !i.checked; return toast(error.message); } i.checked ? mine.add(id) : mine.delete(id); ok(i.checked ? 'Añadida' : 'Quitada'); });
     host.querySelector('#cl-new').onclick = () => newForm(ctx, host.querySelector('.cl-box'), async c => { await sb.from('collection_items').insert({ collection_id: c.id, series_id: s.id, sort: 0 }); cols.push(c); mine.add(c.id); draw(); toast('«' + c.title + '» creada con esta obra'); });
   };
-  draw();
+  draw(); stateLabel();
 }
 
 // Listas públicas en las que aparece la obra.

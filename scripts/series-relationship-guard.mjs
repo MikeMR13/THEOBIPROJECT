@@ -33,5 +33,5 @@ for (const filename of migrations.slice(migrations.indexOf(repair) + 1)) {
 
 const ui = readFileSync('src/ui.js', 'utf8');
 assert.match(ui, /chapters\(count\)/, 'La ficha pública depende del conteo integrado de capítulos');
-assert.match(ui, /No pudimos cargar esta novela/, 'La ficha debe manejar error de consulta');
+assert.match(ui, /No pudimos cargar esta obra/, 'La ficha debe manejar error de consulta');
 console.log('OK: fichas públicas sin FK inversa ambigua, pertenencia protegida, progreso intacto');

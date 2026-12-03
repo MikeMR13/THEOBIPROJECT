@@ -12,7 +12,7 @@ const checks = [
   ['Navegación editorial', 'class="ui-series-nav" role="tablist"'],
   ['Ficha con editorial', 's.publisher ?'],
   ['Portada individual', 'class="th ui-v-cover'],
-  ['Índice plegable', '<details class="ui-v-index">'],
+  ['Índice plegable', '<details class="ui-v-index"'],
   ['Ancla volúmenes', 'id="serie-vols"'],
   ['Comenzar volumen desde portada', 'selectVolumeStart(list)'],
   ['Acción única de volumen', "'Comenzar volumen'"],
@@ -25,8 +25,10 @@ const checks = [
 ];
 for (const [label, token] of checks) assert(src.includes(token), label + ': no se encuentra ' + token);
 const start = src.indexOf("const dlOf = v =>"), render = src.slice(start, src.indexOf("app.querySelectorAll('[data-buy]')", start));
-assert(render.indexOf('ui-dl-featured') > render.indexOf('id="serie-descargas"'), 'Descargas fuera de su nueva sección');
-assert(render.includes('href="#serie-descargas"'), 'No hay acceso a descargas desde libros');
+// Dic 2026: los archivos van dentro de cada volumen, antes de su índice; ya no hay pestaña aparte.
+assert(render.indexOf('ui-v-files') > 0 && render.indexOf('ui-v-files') < render.indexOf('<details class="ui-v-index"'), 'Archivos fuera de su volumen');
+assert(!render.includes('id="serie-descargas"') && !render.includes('href="#serie-descargas"'), 'La pestaña Archivos debía integrarse en Volúmenes');
+assert(render.includes("hereVol || (vols || []).length === 1 ? ' open' : ''"), 'El índice debe abrirse donde va el lector o si solo hay un volumen');
 assert(render.includes('d.locked || vLk'), 'Se perdieron restricciones a descargas');
 assert(render.includes("read.has(c.id)"), 'Se perdió la marca de capítulos leídos');
 assert(!render.includes('ui-v-first-chapter'), 'El volumen no debe ofrecer dos botones de inicio');
