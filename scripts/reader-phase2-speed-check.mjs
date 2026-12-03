@@ -16,7 +16,10 @@ const blocks = [{type:'paragraph',text:'Contenido del capítulo'}];
 // Precargar y abrir simultáneamente una novela solicita una sola ficha (3 consultas).
 {
   const pending = Promise.withResolvers(), calls = [];
-  const sb = {from(table) {
+  const sb = {rpc(name) {
+    calls.push('rpc:' + name);
+    return Promise.resolve({data:[{id:'c1',num:1}],error:null});
+  }, from(table) {
     calls.push(table);
     return {
       select() { return this; },
@@ -33,6 +36,7 @@ const blocks = [{type:'paragraph',text:'Contenido del capítulo'}];
   const a=api.fetchMeta('demo'), b=api.fetchMeta('demo');
   assert.equal(a,b,'Las aperturas simultáneas reutilizan exactamente la misma promesa');
   assert.equal(calls.length,3,'No repetir consultas de series, capítulos y volúmenes');
+  assert.deepEqual(calls,['series','rpc:reader_chapters','volumes'],'La lista de capítulos va por la RPC sin RLS por fila');
   pending.resolve();
   const [ma,mb] = await Promise.all([a,b]);
   assert.equal(ma,mb);

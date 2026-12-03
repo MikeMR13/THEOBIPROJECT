@@ -30,7 +30,7 @@ assert.deepEqual(readReaderPrefs(localStorage,'cuentaB'),{global:{},per_volume:{
 assert.deepEqual(cleanReaderTeamDefaults({theme:'sepia',illus:true,untrusted:'cannot-write'}),{theme:'sepia',illus:true});
 
 // Ejecuta saveProgress original sin DOM real: después de cambiar cuenta no debe guardar el capítulo de otra persona.
-const saveA=reader.indexOf('  async function saveProgress(){');
+const saveA=reader.indexOf('  async function saveProgress(flush){');
 const saveB=reader.indexOf('  // sin conexión:',saveA);
 assert(saveA>=0&&saveB>saveA);
 const saved=[], progressState={
@@ -55,6 +55,9 @@ assert.equal(saved[0].rec.mode,'continuous');
 assert.equal(JSON.parse(data.get('obi-pos-cuentaA__serie4')).block,3);
 activeUser={id:'cuentaB'};progressState.activeOwner='cuentaB';await save();
 assert.equal(saved.at(-1).user,'cuentaB');
+// Mismo párrafo: no se reenvía. Párrafo nuevo antes de 10 s: espera, salvo al salir (flush).
+const before=saved.length; await save(); assert.equal(saved.length,before,'No reenviar el mismo párrafo');
+
 
 // Ejecuta contBtn original: cuando una consulta de A responde después de la de B, no debe sustituir el botón de B.
 const contA=app.indexOf('async function contBtn(force){');

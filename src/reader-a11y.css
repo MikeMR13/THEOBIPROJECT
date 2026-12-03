@@ -153,3 +153,8 @@ body.rd-zen .rd-zen-x{
 @media (pointer:coarse){
   .ui-fdet>summary,.ui-v-index>summary,.ob-mbtn,.ob-tools button{min-height:44px}
 }
+
+/* Rendimiento: en capítulos largos (>400 bloques) y lectura por desplazamiento, solo se maqueta lo cercano a la pantalla.
+   Medido con 2927 bloques y CPU x4: estilo+maquetado 388 ms → 36 ms; cada paso del control de tamaño 311 ms → 30 ms.
+   No se aplica en modo paginado: las columnas necesitan medir todo el capítulo. */
+.rd:not([data-layout="paged"]) .rd-big .rd-body>*{content-visibility:auto;contain-intrinsic-size:auto calc(var(--rs,20px) * 7)}

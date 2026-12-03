@@ -139,7 +139,7 @@ function readerHarness({ missingChapter=false, missingAsset=false, quota=false }
   const shared='https://media.invalid/imagen.png';
   const S={series:{id:'serie1',slug:'obra',title:'Obra'}, chapters:[
     {id:'c1',num:1,vol:1},{id:'c2',num:2,vol:1},{id:'c3',num:3,vol:2}],
-    active:null, vols:[],gloss:[],extras:Promise.resolve()};
+    active:null, vols:[],gloss:[],extras:Promise.resolve(), bodies:new Map(), bodyVersions:new Map()};
   S.active=S.chapters[0];
   const ctx={
     S, caches:storage,window:{caches:storage},Response,localStorage,
@@ -148,7 +148,9 @@ function readerHarness({ missingChapter=false, missingAsset=false, quota=false }
     body:async ch => missingChapter && ch.num===2 ? null : [{type:'image',src:shared},{type:'paragraph',text:'texto'}],
     media:x=>x, volOf:()=>({epub_fonts:[]}),
     fetch:async()=>missingAsset?new Response('missing',{status:404}):new Response('binary',{status:200,headers:{'content-type':'image/png'}}),
-    toast: msg=>notices.push(msg)
+    toast: msg=>notices.push(msg),
+    // descarga por tandas: aquí sin textos del servidor, así que body() decide como antes
+    sb:{from:()=>({select(){return this;},in(){return Promise.resolve({data:[],error:null});}})}, cachePut:()=>{}
   };
   const functions=vm.runInNewContext(`(() => {const OFF_CACHE='obi-offline-v1',OFF_INDEX='obi-offline-index';${offlineFunctions};return {toggleOffline,removeVolume,offIndex};})()`,ctx);
   return {ctx,functions,S,storage,localStorage,buttons,notices,shared,quota};
