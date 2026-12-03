@@ -1,0 +1,68 @@
+/* ── Usabilidad del Estudio · dic 2026: solo presentación (mismas acciones, permisos y rutas) ── */
+/* Barra superior: zona horaria como chip y atajo «/» visible en la búsqueda */
+.s2 .s2-tz{border-radius:999px;padding:0 6px 0 12px}
+.s2 .s2-tz select{max-width:220px;text-overflow:ellipsis;font-size:13px}
+.s2 .s2-srch{position:relative}
+.s2 .s2-srch input{width:min(340px,36vw);padding-right:36px}
+.s2 .s2-kbd{position:absolute;right:9px;top:50%;transform:translateY(-50%);pointer-events:none;padding:1px 7px;border:1px solid #5a5040;color:#cfc6b0;font:600 12px 'IBM Plex Mono',monospace;background:#16140f}
+.s2 .s2-srch input:focus~.s2-kbd,.s2 .s2-srch input:not(:placeholder-shown)~.s2-kbd{display:none}
+@media(max-width:860px){.s2 .s2-srch input{width:150px;padding-right:10px}.s2 .s2-kbd{display:none}}
+/* Resumen · «Para hoy» */
+.s2 .s2-today{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px;padding:12px 14px;background:#1f1c15;border:1px solid var(--gold)}
+.s2 .s2-today h2{flex:1 1 100%;margin:0;font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.s2 .s2-today a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 14px;border:1px solid var(--c);color:var(--c);text-decoration:none;font-weight:600;font-size:14px;max-width:100%;overflow-wrap:anywhere}
+.s2 .s2-today a:hover{background:#2a261d}
+.s2 .s2-today a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.s2 .s2-today-ok{color:#a9d18e;font-weight:600;font-size:14px}
+/* Ficha · barra del volumen en tres zonas */
+.s2 .wk-vbar{align-items:flex-start;gap:14px}
+.s2 .wk-vbar .wk-syn{flex:1 1 100%}
+.s2 .wk-vz{display:grid;gap:8px;align-content:start;min-width:0}
+.s2 .wk-vz>small,.s2 .wk-vz-m>summary{font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:#cfc6b0}
+.s2 .wk-vz-c{flex:0 1 250px}
+.s2 .wk-vz-c .btn{width:100%}
+.s2 .wk-vz-p{flex:1 1 380px;padding:12px 14px;background:#16140f;border:1px solid #2f2a20}
+.s2 .wk-vz-p .wk-sch{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.s2 .wk-vz-p .wk-sch .tb-inl{font-size:13px}
+.s2 .wk-vz-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.s2 .wk-vz-st{font-size:13px;color:#cfc6b0}
+.s2 .wk-info{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:4px;border:1px solid #8cc3f2;border-radius:50%;color:#8cc3f2;font:600 12px/1 'IBM Plex Sans',sans-serif;cursor:help}
+.s2 .wk-vz-m{position:relative;flex:0 0 auto;align-self:flex-start}
+.s2 .wk-vz-m>summary{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid #3d3628;list-style:none;cursor:pointer;color:var(--paper)}
+.s2 .wk-vz-m>summary::-webkit-details-marker{display:none}
+.s2 .wk-vz-m[open]>summary{border-color:var(--gold)}
+.s2 .wk-vz-m>summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.s2 .wk-vz-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:25;display:grid;gap:4px;min-width:220px;padding:8px;background:#16140f;border:1px solid #3d3628;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.s2 .wk-vz-menu>*{display:flex;align-items:center;min-height:40px;width:100%;margin:0;padding:6px 10px;text-align:left;justify-content:flex-start;box-sizing:border-box}
+.s2 .wk-vz-menu>a:not(.btn){color:var(--paper);text-decoration:none;font-size:13px}
+.s2 .wk-vz-menu>.danger{border-top:1px solid #2f2a20;color:#ffad9a}
+@media(max-width:860px){.s2 .wk-vz-c,.s2 .wk-vz-p{flex:1 1 100%}.s2 .wk-vz-menu{left:0;right:auto}}
+/* Ficha · el título del capítulo abre el editor */
+.s2 .wk-tt .wk-tl{color:inherit;text-decoration:underline;text-decoration-color:#5a5040;text-underline-offset:3px}
+.s2 .wk-tt .wk-tl:hover{color:var(--gold);text-decoration-color:var(--gold)}
+.s2 .wk-tt .wk-tl:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* Datos de la obra · índice de secciones */
+.s2 .wk-idx{grid-column:1/-1;position:sticky;top:0;z-index:12;display:flex;flex-wrap:wrap;gap:6px;padding:10px 0;background:var(--ink,#0d0c0a);border-bottom:1px solid #2f2a20}
+.s2 .wk-idx a{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;border:1px solid #3d3628;color:var(--paper);text-decoration:none;font-size:13px;font-weight:600}
+.s2 .wk-idx a:hover,.s2 .wk-idx a:focus-visible{border-color:var(--gold);color:var(--gold);outline:none}
+.s2 .wk-dat .wk-box{scroll-margin-top:64px}
+@media(max-width:700px){.s2 .wk-idx{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.s2 .wk-idx a{flex:none}}
+/* Editar volumen · bloques con título */
+.s2 .wk-ve .wk-blk{grid-column:1/-1;margin:10px 0 0;padding-top:12px;border-top:1px solid #3d3628;font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.s2 .wk-ve .wk-blk.first{margin-top:0;padding-top:0;border-top:0}
+/* Esqueletos de carga */
+.s2 .s2-sk{display:grid;gap:10px;margin:4px 0}
+.s2 .s2-sk>i,.s2 .s2-sk-r>i{display:block;height:14px;background:linear-gradient(90deg,#211e17,#2c281f,#211e17);background-size:200% 100%;animation:s2-sk 1.2s linear infinite}
+.s2 .s2-sk-r{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:6px}
+.s2 .s2-sk-r>i{height:78px}
+.s2 .s2-sk-cols .s2-sk-r>i{height:220px}
+.s2 .s2-sk-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@keyframes s2-sk{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.s2 .s2-sk>i,.s2 .s2-sk-r>i{animation:none}}
+/* Flujo de trabajo · asignación con iniciales */
+.s2 .tb-asg{display:flex;align-items:center;gap:8px;min-width:0}
+.s2 .tb-av{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#3d3628;color:var(--paper);font:600 12px 'IBM Plex Mono',monospace}
+.s2 .tb-av.none{background:transparent;border:1px dashed #5a5040;color:#cfc6b0}
+.s2 .tb-asg select{flex:1;min-width:0}
+/* Con letra de 12 px, el estado y la fecha de cada fila no deben partirse en móvil */
+@media(max-width:700px){.s2 .wk-tr>.mono{white-space:nowrap}}

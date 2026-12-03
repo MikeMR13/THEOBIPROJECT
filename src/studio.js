@@ -1,4 +1,5 @@
 import { createNewWork } from './studio-new-work.js?v=1';
+import { skel, datosIndex, studioTodayHTML, volumeBarHTML } from './studio-usability.js?v=1';
 import { parseVolumeNumber, nextVolumeNumber } from './volume-number.js';
 import { confirmObi, noticeObi, inputObi } from './obi-dialog.js';
 import { STUDIO_TEAM_PERMS } from './studio-team-permissions.js?v=1';
@@ -125,6 +126,13 @@ export function createStudio(ctx){
       document.head.appendChild(link);
       styleTask = Promise.all([styleTask,ready]);
     }
+    if (!document.getElementById('st2-usability-css')) {
+      const link = document.createElement('link');
+      link.id = 'st2-usability-css'; link.rel = 'stylesheet'; link.href = '/studio-usability.css?v=1';
+      const ready = new Promise(resolve => { link.addEventListener('load', resolve, { once:true }); link.addEventListener('error', resolve, { once:true }); });
+      document.head.appendChild(link);
+      styleTask = Promise.all([styleTask,ready]);
+    }
     return styleTask;
   };
   const shell = (title, body, tab) => { css(); document.title = String(title).replace(/<[^>]*>/g, '') + ' · Estudio · El Obi del Lector'; document.body.classList.add('in-studio'); const t = tab === '/estudio/obra' ? '/estudio/obras' : tab; const me = getMe?.();
@@ -132,7 +140,7 @@ export function createStudio(ctx){
       <div class="s2-mobile-head"><a class="s2-brand" href="/estudio"><span class="s2-seal" aria-hidden="true">帯</span><span><b>Estudio Editorial</b><small>EL OBI DEL LECTOR</small></span></a><button type="button" id="s2-mobile-toggle" class="s2-mobile-toggle" aria-expanded="false" aria-controls="s2-nav"><span aria-hidden="true">☰</span> Secciones</button></div>
       <div class="s2-team"><small>EQUIPO</small>${teamPicker()}<span>Tú: ${T.team?.role === 'owner' ? 'Propietario' : esc(T.roleName || ROLE_L[T.team?.role] || 'Miembro')}${T.works != null ? ' · ' + T.works + (T.works === 1 ? ' obra' : ' obras') : ''}</span>${me?.platform_role === 'bibliotecario' ? '<span class="s2-bib">También eres <b>Bibliotecario</b>. Aquí actúas como miembro de tu equipo. <a href="/bibliotecario">Ir al Mostrador →</a></span>' : ''}</div>
       <nav class="s2-nav" id="s2-nav" aria-label="Secciones del Studio">${studioNav(t)}</nav>
-      <div class="s2-quick"><small>ACCIONES RÁPIDAS</small>${can('create') ? '<button class="s2-q main" data-quick="new">＋ Nuevo capítulo</button>' : ''}${can('import') ? '<a class="s2-q" href="/estudio/importar">⇪ Importar EPUB / DOCX / PDF</a>' : ''}<a class="s2-q" href="/estudio/obras">◷ Programar lanzamiento</a></div>
+      <div class="s2-quick"><small>ACCIONES RÁPIDAS</small>${can('create') ? '<button class="s2-q main" data-quick="new">＋ Nuevo capítulo</button>' : ''}${can('import') ? '<a class="s2-q" href="/estudio/importar">⇪ Importar EPUB / DOCX / PDF</a>' : ''}<a class="s2-q" href="/estudio/obras">◷ Programar desde una obra →</a></div>
       <a class="s2-back" href="/">← Volver al sitio</a></aside>
       <section class="st-main s2-main"><header class="s2-head"><div class="s2-ht"><small>ESTUDIO · ${esc((T.team?.name || '').toUpperCase())} · ${CRUMB[tab] || esc(title.toUpperCase())}</small><h1>${title}</h1></div>${topTools()}</header>${body}</section></div>`; };
   const closeStudioNav = (focus = false) => {
@@ -158,12 +166,12 @@ export function createStudio(ctx){
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.s2-side.nav-open')) closeStudioNav(true); });
   if (typeof window !== 'undefined') window.addEventListener('popstate', () => closeStudioNav());
   const topTools = () => { queueMicrotask(bellCount);  const u = getUser(), k = tzPick();
-    const opts = [['device', 'Mi dispositivo · ' + tzLabel(devTz())], ...(T.tz ? [['team', 'Equipo · ' + tzLabel(T.tz)]] : []), ...TZS.filter(([z]) => z !== devTz() && z !== T.tz).map(([z, l]) => [z, l])];
+    const opts = [['device', tzLabel(devTz()) + ' · mi dispositivo'], ...(T.tz ? [['team', tzLabel(T.tz) + ' · equipo']] : []), ...TZS.filter(([z]) => z !== devTz() && z !== T.tz).map(([z, l]) => [z, l])];
     if (!opts.some(o => o[0] === k)) opts.push([k, tzLabel(k)]);
     return `<div class="s2-tools">
       <label class="s2-tz" title="Zona con la que se muestran y programan las fechas"><span aria-hidden="true">◷</span><select id="st-tz" aria-label="Zona horaria">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <div class="s2-bellw"><button type="button" class="s2-bell" id="st-bell" aria-label="Avisos" aria-controls="st-bell-list" aria-expanded="false"><span aria-hidden="true">鈴</span><em id="st-bell-n" hidden></em></button><div class="s2-pop" id="st-bell-list" hidden></div></div>
-      <div class="s2-srch"><input id="st-q" type="search" placeholder="Buscar en el Estudio…" autocomplete="off" aria-label="Buscar en el Estudio" aria-controls="st-q-res" aria-expanded="false"><div class="s2-pop" id="st-q-res" hidden></div></div>
+      <div class="s2-srch"><input id="st-q" type="search" placeholder="Buscar obras, capítulos o términos" autocomplete="off" aria-label="Buscar en el Estudio (atajo: tecla /)" aria-keyshortcuts="/" aria-controls="st-q-res" aria-expanded="false"><kbd class="s2-kbd" aria-hidden="true">/</kbd><div class="s2-pop" id="st-q-res" hidden></div></div>
     </div>`; };
   const mountMe = () => { const slot = document.getElementById('st-me'), src = document.querySelector('#session .ob-user'); if (!slot || !src || slot.dataset.ok) return; slot.dataset.ok = '1';
     const d = src.cloneNode(true); d.open = false; const out = d.querySelector('#out'); if (out) { out.removeAttribute('id'); out.onclick = () => document.getElementById('out')?.click(); }
@@ -375,7 +383,7 @@ export function createStudio(ctx){
     const teamId = T.team.id, uid = getUser()?.id;
     const live = () => studioLive(path, teamId, uid);
     if (!live()) return;
-    app.innerHTML = shell('Resumen', '<p class="mono">Cargando el resumen…</p>', path); bindPicker(home);
+    app.innerHTML = shell('Resumen', skel('Cargando el resumen…', 'kpi'), path); bindPicker(home);
     const viewsRequest = Promise.resolve(sb.rpc('team_views', { p_team: teamId, p_days: 14 }));
     const { works, chs, sched, reps, reportsOk, scheduleOk } = await studioBounded(teamData({ reports: true }), 17000);
     if (!live()) return;
@@ -391,7 +399,8 @@ export function createStudio(ctx){
     if (!live()) return;
     const STG = { traduciendo: ['Traduciendo', 25, '#f2c230'], correccion: ['En corrección', 60, '#8cc3f2'], listo: ['Listo', 90, '#a9d18e'] };
     const dsum = 0, dmax = 1, dl = x => x ? fmtTz(x.day + 'T12:00:00', { day: 'numeric', month: 'short' }) : '';
-    const body = `<div class="s2-kpis">
+    const todayHTML = studioTodayHTML({ reps, reportsOk, drafts, uid, up, scheduleOk, until, esc });
+    const body = `${todayHTML}<div class="s2-kpis">
         ${kpi('Capítulos publicados', pub.length.toLocaleString('es-MX'), week ? `+${week} esta semana` : 'Ninguno esta semana', '#a9d18e', '/estudio/obras')}
         ${kpi('Programados', scheduleOk ? up.length : '—', scheduleOk ? (up[0] ? 'Próximo ' + until(up[0].at) : 'Nada en agenda') : 'Programación no verificada', '#f2c230', '/estudio/obras')}
         ${kpi('Borradores', drafts.length, drafts[0] ? 'Último ' + ago(drafts[0].updated_at) : 'Sin borradores', '#8cc3f2', '/estudio/flujo')}
@@ -544,12 +553,12 @@ export function createStudio(ctx){
     if (!liveWork()) return;
     invalidateTeamBase();
     work.relatedEditor?.destroy(); work.relatedEditor = null;
-    app.innerHTML = shell('Ficha editorial', '<p class="mono" role="status">Cargando ficha y capítulos…</p>', '/estudio/obra'); bindPicker(() => work(slug));
+    app.innerHTML = shell('Ficha editorial', skel('Cargando ficha y capítulos…'), '/estudio/obra'); bindPicker(() => work(slug));
     const { data: s, error: seriesError } = await studioBounded(sb.from('series').select('*').eq('slug', slug).maybeSingle(), 12000);
     if (!liveWork()) return;
     if (seriesError) throw new Error('No se pudo recuperar la ficha: ' + errMsg(seriesError));
     if (!s) return go('/estudio');
-    app.innerHTML = shell(esc(s.title), '<p class="mono" role="status">Cargando volúmenes y capítulos…</p>', '/estudio/obra');
+    app.innerHTML = shell(esc(s.title), skel('Cargando volúmenes y capítulos…'), '/estudio/obra');
     bindPicker(() => work(slug));
     const tab = ({ datos: 'datos', seo: 'seo', accesos: 'accesos', avisos: 'avisos', media: 'media', descargas: 'descargas' })[new URLSearchParams(location.search).get('tab')] || 'caps';
     const { readPages } = await import('/paging.js?v=1');
@@ -583,19 +592,11 @@ export function createStudio(ctx){
         <span class="wk-vc" style="${v.cover_path ? `background-image:url('${esc(media(v.cover_path))}')` : ''};border-top-color:${c0}"></span>
         <span class="wk-vt"><small>VOLUMEN ${v.num}</small><b>${esc(v.title && v.title !== String(v.num) && !/^volumen\s*\d+(?:\.\d+)?$/i.test(v.title.trim()) ? v.title : 'Volumen ' + v.num)}</b><span><i style="color:${vs[1]}">●</i> ${esc(meta)}</span></span>
         <span class="wk-va" aria-hidden="true">${isOpen ? '▾' : '▸'}</span></button>
-        ${isOpen ? `<div class="wk-vbar"><span class="wk-syn">${v.synopsis ? esc(v.synopsis) : 'Sin sinopsis del volumen.'}</span><a class="mono" href="?tab=descargas" data-tab="descargas" style="color:${nd ? '#a9d18e' : '#a89f8a'}">${nd ? nd + (nd === 1 ? ' descarga' : ' descargas') : 'Sin descargas'}</a>
-          ${can('edit') ? `<button class="btn ghost sm" data-vedit="${v.id}">Editar volumen</button>` : ''}
-          ${can('create') ? `<button class="btn ghost sm gold" data-addch="${v.id}" data-n="${v.num}">＋ Capítulo en este volumen</button>` : ''}
-          ${can('schedule') && v.status !== 'published' ? `<span class="wk-sch"><input type="datetime-local" data-at="${v.id}" value="${v.status === 'scheduled' && v.published_at ? esc(toLocal(v.published_at)) : ''}" aria-label="Fecha de publicación del volumen ${v.num}"><label class="tb-inl" style="font-size:12px"><input type="checkbox" data-ann="${v.id}" ${v.announce_prelaunch ? 'checked' : ''}> Anunciar próximo estreno en calendario y abrir ficha pública (sin liberar capítulos)</label>${tzHint()}<button class="btn sm" data-sch="${v.id}">◷ Programar volumen</button></span>` : ''}
-          ${(can('publish') || can('schedule')) && v.status === 'scheduled' ? `<button class="btn ghost sm" data-unsch="${v.id}">Cancelar programación</button>` : ''}
-          ${can('publish') && v.status !== 'published' ? `<button class="btn sm green" data-pub="${v.id}">⇪ Publicar volumen</button>` : ''}
-          ${can('publish') && v.status === 'published' ? `<button class="btn ghost sm" data-hide="${v.id}">Ocultar</button>` : ''}${can('diffusion_publish') && v.status === 'published' ? `<a href="/estudio/difusion?k=v&s=${s.id}&id=${v.id}">Anunciar</a>` : ''}
-          ${can('publish') && v.status === 'hidden' ? `<button class="btn ghost sm" data-show="${v.id}">Mostrar</button>` : ''}
-          ${can('delete') ? `<button class="lnk danger" data-delvol="${v.id}">Borrar volumen</button>` : ''}</div>
+        ${isOpen ? `${volumeBarHTML({ v, s, nd, can, esc, toLocal, tzHint })}
           <div class="wk-ve" id="ve-${v.id}" hidden></div>
           <div class="wk-tw"><div class="wk-t"><div class="wk-th"><span>${canSel && LL.length ? `<input type="checkbox" data-allv="${v.id}" aria-label="Seleccionar los capítulos del volumen ${v.num}" ${LL.every(c => SEL.has(c.id)) ? 'checked' : ''}>` : ''}</span><span>N.º</span><span>TÍTULO</span><span>ESTADO</span><span>FECHA</span><span>ACCIONES</span></div>
-          ${LL.map(c => { const cs = VST[c.status] || VST.draft, sk = stg(c); return `<div class="wk-tr${SEL.has(c.id) ? ' sel' : ''}" data-row="${c.id}" data-vol="${v.id}" ${canDrag ? 'draggable="true"' : ''}><span class="wk-sel">${canDrag ? '<span class="wk-grip" title="Arrastra para reordenar o llévalo a otro volumen" aria-hidden="true">⠿</span>' : ''}${canSel ? `<input type="checkbox" data-pick="${c.id}" ${SEL.has(c.id) ? 'checked' : ''} aria-label="Seleccionar ${esc(c.title)}">` : ''}</span><span class="mono">${c.num}</span><span class="wk-tt" title="${esc(c.title)}">${c.section_type && c.section_type !== 'Capítulo' ? `<em>${esc(c.section_type)}</em> ` : ''}${esc(c.title)}${can("edit") ? `<label class="wk-start-opt" style="display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11px;color:var(--mute);cursor:pointer"><input type="checkbox" data-start-reading="${esc(c.id)}" ${s.reading_start_chapter_id === c.id ? "checked" : ""} aria-label="Iniciar lecturas nuevas en ${esc(c.title)}" style="accent-color:var(--gold);width:15px;height:15px"> Iniciar lectura aquí</label>` : s.reading_start_chapter_id === c.id ? `<small class="mono">Inicio de lectura nueva</small>` : ""}${sk ? `<span class="wk-stg" style="--c:${STG[sk][2]}">${STG[sk][0]}</span>` : ''}</span><span class="mono" style="color:${cs[1]}">● ${cs[0]}</span><span class="mono">${c.status === 'draft' ? 'edit. ' + fmtD(c.updated_at) : fmtD(c.publish_at)}</span>
-            <span class="wk-ra">${can('edit') ? `<a class="btn ghost xs" href="/estudio/editar/${c.id}">Editar</a>` : ''}<details class='wk-row-more'><summary aria-label='Más acciones del capítulo ${esc(c.title)}'>··· Más</summary><div class='wk-row-more-content'>${can('publish') && c.status === 'draft' && v.status === 'published' ? `<button class="btn ghost xs gold" data-cpub="${c.id}">Publicar</button>` : ''}${can('diffusion_publish') && c.status === 'published' ? `<a href="/estudio/difusion?k=c&s=${s.id}&id=${c.id}">Anunciar</a>` : ''}${canDrag && LL.indexOf(c)>0 ? `<button type='button' class='btn ghost xs' data-shift='${c.id}' data-dir='up' aria-label='Subir ${esc(c.title)}'>↑ Subir</button>` : ''}${canDrag && LL.indexOf(c)<LL.length-1 ? `<button type='button' class='btn ghost xs' data-shift='${c.id}' data-dir='down' aria-label='Bajar ${esc(c.title)}'>↓ Bajar</button>` : ''}${can('delete') ? `<button class="lnk danger" data-delch="${c.id}" aria-label="Enviar ${esc(c.title)} a la papelera">Borrar</button>` : ''}</div></details></span></div>`; }).join('') || (L.length ? '<p class="tb-empty">Ningún capítulo de este volumen coincide con el filtro.</p>' : '<p class="tb-empty">Este volumen aún no tiene capítulos.</p>')}</div></div>` : ''}</section>`; };
+          ${LL.map(c => { const cs = VST[c.status] || VST.draft, sk = stg(c); return `<div class="wk-tr${SEL.has(c.id) ? ' sel' : ''}" data-row="${c.id}" data-vol="${v.id}" ${canDrag ? 'draggable="true"' : ''}><span class="wk-sel">${canDrag ? '<span class="wk-grip" title="Arrastra para reordenar o llévalo a otro volumen" aria-hidden="true">⠿</span>' : ''}${canSel ? `<input type="checkbox" data-pick="${c.id}" ${SEL.has(c.id) ? 'checked' : ''} aria-label="Seleccionar ${esc(c.title)}">` : ''}</span><span class="mono">${c.num}</span><span class="wk-tt" title="${esc(c.title)}">${c.section_type && c.section_type !== 'Capítulo' ? `<em>${esc(c.section_type)}</em> ` : ''}${can('edit') ? `<a class="wk-tl" href="/estudio/editar/${c.id}" title="Abrir «${esc(c.title)}» en el editor">${esc(c.title)}</a>` : esc(c.title)}${can("edit") ? `<label class="wk-start-opt" style="display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;color:var(--mute);cursor:pointer"><input type="checkbox" data-start-reading="${esc(c.id)}" ${s.reading_start_chapter_id === c.id ? "checked" : ""} aria-label="Iniciar lecturas nuevas en ${esc(c.title)}" style="accent-color:var(--gold);width:15px;height:15px"> Iniciar lectura aquí</label>` : s.reading_start_chapter_id === c.id ? `<small class="mono">Inicio de lectura nueva</small>` : ""}${sk ? `<span class="wk-stg" style="--c:${STG[sk][2]}">${STG[sk][0]}</span>` : ''}</span><span class="mono" style="color:${cs[1]}">● ${cs[0]}</span><span class="mono">${c.status === 'draft' ? 'edit. ' + fmtD(c.updated_at) : fmtD(c.publish_at)}</span>
+            <span class="wk-ra"><details class='wk-row-more'><summary aria-label='Más acciones del capítulo ${esc(c.title)}'>··· Más</summary><div class='wk-row-more-content'>${can('edit') ? `<a class="btn ghost xs" href="/estudio/editar/${c.id}">Abrir en el editor</a>` : ''}${can('publish') && c.status === 'draft' && v.status === 'published' ? `<button class="btn ghost xs gold" data-cpub="${c.id}">Publicar</button>` : ''}${can('diffusion_publish') && c.status === 'published' ? `<a href="/estudio/difusion?k=c&s=${s.id}&id=${c.id}">Anunciar</a>` : ''}${canDrag && LL.indexOf(c)>0 ? `<button type='button' class='btn ghost xs' data-shift='${c.id}' data-dir='up' aria-label='Subir ${esc(c.title)}'>↑ Subir</button>` : ''}${canDrag && LL.indexOf(c)<LL.length-1 ? `<button type='button' class='btn ghost xs' data-shift='${c.id}' data-dir='down' aria-label='Bajar ${esc(c.title)}'>↓ Bajar</button>` : ''}${can('delete') ? `<button class="lnk danger" data-delch="${c.id}" aria-label="Enviar ${esc(c.title)} a la papelera">Borrar</button>` : ''}</div></details></span></div>`; }).join('') || (L.length ? '<p class="tb-empty">Ningún capítulo de este volumen coincide con el filtro.</p>' : '<p class="tb-empty">Este volumen aún no tiene capítulos.</p>')}</div></div>` : ''}</section>`; };
     const D = { title: s.title || '', short: s.short || '', original: s.original || '', title_romaji: s.title_romaji || '', publisher: s.publisher || '', author: s.author || '', illustrator: s.illustrator || '', work_type: s.work_type || 'Novela ligera', demographic: s.demographic || '', translation_status: s.translation_status || 'active', original_status: s.original_status || '', synopsis: s.synopsis || '', adult: !!s.adult, genres: [...(s.genres || [])], tags: [...(s.tags || [])] };
     const sel = (k, opts) => `<select data-d="${k}">${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(D[k]) === v ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
     const inp = (k, l, a = '') => `<label>${l}<input data-d="${k}" value="${esc(D[k])}" ${a}></label>`;
@@ -669,7 +670,7 @@ export function createStudio(ctx){
         }
       };
     });
-    if (tab === 'datos') { bindSeriesPublication({ app, sb, series: s, can, fromLocal, fmtTz, busy, toast, refresh: again });
+    if (tab === 'datos') { bindSeriesPublication({ app, sb, series: s, can, fromLocal, fmtTz, busy, toast, refresh: again }); datosIndex(app);
       mountSeriesCoverEditor({ sb, series:s, teamId:T.team.id, root:$('#wk-series-cover'), canEdit:can('edit'), media, esc, busy, toast, confirmObi }); }
     if (tab === 'seo') bindSeriesSeo({ app, sb, series: s, volumes: V, canEdit: can('edit'), media, busy, toast, refresh: again });
     app.querySelectorAll('[data-tab]').forEach(a => a.onclick = e => { e.preventDefault(); history.replaceState({}, '', a.dataset.tab === 'caps' ? location.pathname : location.pathname + '?tab=' + a.dataset.tab); again(); });
@@ -813,23 +814,23 @@ export function createStudio(ctx){
     if (can('delete')) { const oldV = TV.filter(v => !left(v.deleted_at)), oldC = TCx.filter(c => !left(c.deleted_at)); if (oldV.length || oldC.length) (async () => { try { await purgeVols(oldV); if (oldC.length) await deleteChapters(oldC.map(c => c.id)); } catch (e) { console.warn('papelera', e); } })(); }
     app.querySelectorAll('[data-vedit]').forEach(b => b.onclick = () => { const v = V.find(x => x.id === b.dataset.vedit), box = $('#ve-' + v.id); if (!box.hidden) { box.hidden = true; return; }
       box.hidden = false; box.innerHTML = `<div class="imp-fg" style="margin:0">
-        <label>Número de volumen<input name="vnum" type="number" min="1" max="999" step="0.1" inputmode="decimal" value="${v.num}" aria-describedby="wk-vnum-help-${v.id}"><small id="wk-vnum-help-${v.id}">Acepta decimales, por ejemplo 4.5</small></label><label>Título del volumen<input name="title" maxlength="200" value="${esc(v.title && v.title !== String(v.num) ? v.title : '')}" placeholder="Volumen ${v.num}"></label><label>Subtítulo<input name="subtitle" maxlength="200" value="${esc(v.subtitle || '')}"></label>
+        <h3 class="wk-blk wide first">Datos del volumen</h3><label>Número de volumen<input name="vnum" type="number" min="1" max="999" step="0.1" inputmode="decimal" value="${v.num}" aria-describedby="wk-vnum-help-${v.id}"><small id="wk-vnum-help-${v.id}">Acepta decimales, por ejemplo 4.5</small></label><label>Título del volumen<input name="title" maxlength="200" value="${esc(v.title && v.title !== String(v.num) ? v.title : '')}" placeholder="Volumen ${v.num}"></label><label>Subtítulo<input name="subtitle" maxlength="200" value="${esc(v.subtitle || '')}"></label>
         <label>Salida en Japón<input name="jp_release" type="date" value="${esc(v.jp_release || '')}"></label><label>Capítulos previstos<input name="planned_chapters" type="number" min="0" max="999" value="${v.planned_chapters ?? ''}"></label>
         <label class="wide">Sinopsis<textarea name="synopsis" rows="3" maxlength="3000">${esc(v.synopsis || '')}</textarea></label>
         <label class="tb-inl wide"><input type="checkbox" name="synopsis_spoiler" ${v.synopsis_spoiler ? 'checked' : ''}> La sinopsis contiene spoilers del volumen anterior</label>
         <label class="tb-inl wide"><input type="checkbox" name="is_final" ${v.is_final ? 'checked' : ''}> Es el último volumen (al publicarlo, la traducción queda como completa)</label>
-        <div class="wide wk-vacc" style="display:grid;gap:6px;padding:10px 0;border-top:1px solid #2f2a20;border-bottom:1px solid #2f2a20"><b style="font-size:13px">Quién puede leerlo</b>
+        <h3 class="wk-blk wide">Quién puede leerlo</h3><div class="wide wk-vacc" style="display:grid;gap:6px">
           <label class="tb-inl"><input type="radio" name="access" value="public" ${(v.access || 'public') === 'public' ? 'checked' : ''}> Público general</label>
           <label class="tb-inl"><input type="radio" name="access" value="donors" ${v.access === 'donors' ? 'checked' : ''}> Solo mecenas, de cualquier nivel</label>
           <label class="tb-inl"><input type="radio" name="access" value="tier" ${v.access === 'tier' ? 'checked' : ''}> Desde el nivel <select name="access_tier" style="width:auto"><option value="">Cargando niveles…</option></select></label>
           <span class="wk-vau" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center" ${(v.access || 'public') === 'public' ? 'hidden' : ''}>
             <label class="tb-inl"><input type="checkbox" name="unlock_auto" ${v.access_until ? 'checked' : ''}> Programar liberación pública (opcional)</label>
             <span class="wk-vdate" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" ${v.access_until ? '' : 'hidden'}><label class="tb-inl">Abrir a todo público el <input type="datetime-local" name="access_until" value="${v.access_until ? toLocal(v.access_until) : ''}" style="width:auto"></label>${tzHint()}</span>
-            <span class="mono" style="font-size:11px">Sin programación: el volumen y TODOS sus capítulos seguirán restringidos hasta que el equipo los libere manualmente. Cada capítulo conserva además su propia programación de publicación.</span>
+            <span class="mono" style="font-size:12px">Sin programación: el volumen y TODOS sus capítulos seguirán restringidos hasta que el equipo los libere manualmente. Cada capítulo conserva además su propia programación de publicación.</span>
           </span>
-          <span class="mono" style="font-size:11px">El equipo siempre lo ve. Los lectores sin acceso lo ven bloqueado con el enlace para apoyar. Puedes cambiarlo cuando quieras, también después de publicado.</span></div>
-        <div class="wide wk-vcov"><span class="wk-vcp" id="vcp-${v.id}" style="${v.cover_path ? `background-image:url('${esc(media(v.cover_thumb_path || v.cover_path))}')` : ''}">${v.cover_path ? '' : 'Sin portada'}</span>
-          <span style="display:grid;gap:6px"><b style="font-size:13px">Portada del volumen</b><span class="mono" style="font-size:11px">JPG, PNG o WebP · máx. 8 MB · se recomienda vertical 2:3 (por ejemplo 1200 × 1800 px).</span>
+          <span class="mono" style="font-size:12px">El equipo siempre lo ve. Los lectores sin acceso lo ven bloqueado con el enlace para apoyar. Puedes cambiarlo cuando quieras, también después de publicado.</span></div>
+        <h3 class="wk-blk wide">Portada</h3><div class="wide wk-vcov"><span class="wk-vcp" id="vcp-${v.id}" style="${v.cover_path ? `background-image:url('${esc(media(v.cover_thumb_path || v.cover_path))}')` : ''}">${v.cover_path ? '' : 'Sin portada'}</span>
+          <span style="display:grid;gap:6px"><b style="font-size:13px">Portada del volumen</b><span class="mono" style="font-size:12px">JPG, PNG o WebP · máx. 8 MB · se recomienda vertical 2:3 (por ejemplo 1200 × 1800 px).</span>
           <span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <label class="btn ghost sm" style="cursor:pointer">${v.cover_path ? 'Subir otra portada' : 'Subir portada'}<input type="file" name="cover" accept="image/jpeg,image/png,image/webp" hidden></label>
             <button type="button" class="btn ghost sm" data-vgallery aria-expanded="false" aria-controls="vgallery-${v.id}">▦ Elegir de Multimedia</button>
@@ -838,7 +839,7 @@ export function createStudio(ctx){
           </span></span>
           <div class="wide wk-vgallery" id="vgallery-${v.id}" hidden aria-label="Portadas de la galería multimedia de esta obra"></div>
         </div>
-        <div class="wide wk-vext"><label class="tb-inl"><input type="checkbox" name="ext_on" ${v.external_url ? 'checked' : ''}> Volumen disponible en el sitio del traductor</label>
+        <h3 class="wk-blk wide">Sitio del traductor</h3><div class="wide wk-vext"><label class="tb-inl"><input type="checkbox" name="ext_on" ${v.external_url ? 'checked' : ''}> Volumen disponible en el sitio del traductor</label>
           <div class="wk-vexf" ${v.external_url ? '' : 'hidden'}>
             <label>Enlace del volumen<input name="external_url" type="url" inputmode="url" maxlength="500" placeholder="https://tu-sitio.com/obra/volumen-${v.num}" value="${esc(v.external_url || '')}"></label>
             <label>Nombre del sitio<input name="external_site" maxlength="60" placeholder="${esc(T.team.name)}" value="${esc(v.external_site || '')}"></label>
@@ -951,7 +952,7 @@ export function createStudio(ctx){
       let utDirty = false; const UT = Object.assign({ on: false, text: '', color: wcolor(s), style: 'solid', until: '', season: false }, s.theme?.update_tag || {});
       const UT_PRE = ['Nuevo volumen', 'Nuevo nivel', 'Capítulo extra', 'Volumen completo', 'Final', 'De regreso'], UT_COL = ['#f2c230', '#d9922b', '#f59e7a', '#c9a8f2', '#8cc3f2', '#a9d18e', wcolor(s)];
       const drawUT = () => { const box = $('#wk-utag-b'); if (!box) return; const ed = can('edit') ? '' : 'disabled';
-        const pv = utagOn({ ...UT, on: true }) ? utagHTML(UT) : '<span class="mono" style="font-size:11px;margin-left:8px">(escribe un texto)</span>';
+        const pv = utagOn({ ...UT, on: true }) ? utagHTML(UT) : '<span class="mono" style="font-size:12px;margin-left:8px">(escribe un texto)</span>';
         box.innerHTML = `<div style="display:grid;gap:10px;margin-top:8px">
           <label class="tb-inl"><input type="checkbox" id="ut-on" ${UT.on ? 'checked' : ''} ${ed}> Mostrar el aviso</label>
           <label>Texto<input id="ut-t" maxlength="24" value="${esc(UT.text)}" placeholder="Nuevo volumen" ${ed}></label>
@@ -962,9 +963,9 @@ export function createStudio(ctx){
           <label>Mostrar hasta<input type="date" id="ut-u" value="${esc(UT.until || '')}" style="width:auto" ${ed}><small class="mono">Obligatorio: selecciona una fecha futura para ocultarlo automáticamente.</small></label>
           ${can('edit') ? '<span style="display:flex;gap:8px;align-items:center"><button type="button" class="btn sm" id="ut-save">Guardar aviso</button><span class="mono" id="ut-st"></span></span>' : ''}</div>`;
         const pvb = $('#wk-utag-pv'); if (pvb) { const ttl = esc(s.title), cov = s.cover_path ? `background:url('${esc(media(s.cover_path))}') center/cover` : 'background:#2f2a20';
-          pvb.innerHTML = `<div style="display:grid;gap:14px"><div><span class="mono" style="font-size:11px">INICIO · ÚLTIMAS ACTUALIZACIONES</span>
+          pvb.innerHTML = `<div style="display:grid;gap:14px"><div><span class="mono" style="font-size:12px">INICIO · ÚLTIMAS ACTUALIZACIONES</span>
             <div style="margin-top:6px;padding:10px 12px;background:#0d0c0a;border:1px solid #2f2a20;display:flex;align-items:center;gap:10px"><i style="width:4px;align-self:stretch;background:${esc(wcolor(s))}"></i><span style="flex:1;min-width:0"><b>${ttl}</b>${pv}<br><span class="mono" style="font-size:12px">Cap. 12 — Ejemplo</span></span><span class="mono" style="font-size:12px">hace 2 h</span></div></div>
-            <div><span class="mono" style="font-size:11px">LANZAMIENTOS</span>
+            <div><span class="mono" style="font-size:12px">LANZAMIENTOS</span>
             <div style="margin-top:6px;padding:12px;background:#0d0c0a;border:1px solid #2f2a20;display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:start"><span style="width:56px;height:80px;${cov}"></span><span><b style="font-size:16px">${ttl}</b>${pv}<br><span class="mono" style="font-size:12px">Novela ligera · ${esc(T.team?.name || '')}</span></span></div></div>
             ${UT.on ? '' : '<p class="mono" style="font-size:12px;margin:0">El aviso está apagado: actívalo con «Mostrar el aviso» y guarda.</p>'}</div>`; }
         const dirtyUT = () => { utDirty = true; const e = $('#ut-st'); if (e) e.textContent = 'Cambios sin guardar'; }; if (utDirty) { const e = $('#ut-st'); if (e) e.textContent = 'Cambios sin guardar'; }
@@ -1170,7 +1171,7 @@ export function createStudio(ctx){
       });
       work.relatedEditor = relEditor;
         sb.from('series').select('id,title,relations,teams(name)').filter('relations', 'cs', JSON.stringify([{ id: s.id }])).then(({ data }) => { const l = (data || []).filter(x => x.id !== s.id && !RL.some(r => r.id === x.id)); if (!l.length) return; const INV = { precuela: 'Secuela', secuela: 'Precuela', adaptacion: 'Obra original' }, KL = Object.fromEntries(KINDS);
-          $('#wk-rel-b')?.insertAdjacentHTML('afterend', `<div style="display:grid;gap:6px;margin-top:12px"><span class="mono" style="font-size:11px">Enlazada desde otras obras · se muestran solas en la ficha pública</span>${l.map(x => { const k = (x.relations || []).find(r => r?.id === s.id)?.kind; return `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px;border:1px dashed #2f2a20"><span><b>${esc(x.title)}</b><br><small class="mono">${esc(x.teams?.name || '')}</small></span><span class="mono" style="font-size:12px">${esc(INV[k] || KL[k] || 'Relacionada')}</span></div>`; }).join('')}</div>`); });
+          $('#wk-rel-b')?.insertAdjacentHTML('afterend', `<div style="display:grid;gap:6px;margin-top:12px"><span class="mono" style="font-size:12px">Enlazada desde otras obras · se muestran solas en la ficha pública</span>${l.map(x => { const k = (x.relations || []).find(r => r?.id === s.id)?.kind; return `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px;border:1px dashed #2f2a20"><span><b>${esc(x.title)}</b><br><small class="mono">${esc(x.teams?.name || '')}</small></span><span class="mono" style="font-size:12px">${esc(INV[k] || KL[k] || 'Relacionada')}</span></div>`; }).join('')}</div>`); });
 
       app.querySelectorAll('[data-d]').forEach(i => i[i.type === 'checkbox' || i.tagName === 'SELECT' ? 'onchange' : 'oninput'] = () => { D[i.dataset.d] = i.type === 'checkbox' ? i.checked : i.value; if (i.dataset.d === 'synopsis') $('#syncount').textContent = i.value.length + ' / 1500'; if (i.dataset.d === 'demographic') $('#wk-dem-desc').textContent = (WORK_DEMOGRAPHICS.find(x => x[0] === i.value) || WORK_DEMOGRAPHICS[0])[2]; mark(); });
       $('#wk-gen-search').oninput = e => { const q = e.target.value.toLocaleLowerCase('es'); $('#wk-gen').querySelectorAll('[data-gen]').forEach(b => b.hidden = !!q && !b.dataset.gen.toLocaleLowerCase('es').includes(q) && !b.classList.contains('on')); };
@@ -1345,7 +1346,7 @@ export function createStudio(ctx){
     const teamId = T.team.id, uid = getUser()?.id;
     const live = () => studioLive(path, teamId, uid);
     if (!live()) return;
-    app.innerHTML = shell('Flujo de trabajo', '<p class="mono">Cargando el tablero…</p>', path); bindPicker(board);
+    app.innerHTML = shell('Flujo de trabajo', skel('Cargando el tablero…', 'cols'), path); bindPicker(board);
     const { data: works, error: workError } = await studioBounded(sb.from('series')
       .select('id,slug,title,short,theme').eq('team_id', teamId).is('archived_at', null).order('title'), 11000);
     if (!live()) return;
@@ -1386,7 +1387,7 @@ export function createStudio(ctx){
         <span class="mono">${esc((w?.short || w?.title || '').toUpperCase())} · VOL. ${c.vol}</span><b>${esc(label(c))}</b>
         ${latestReview[c.id]?`<span class="mono ed-board-review">◎ ${latestReview[c.id].base_version!==c.version?'Revisión caducada':latestReview[c.id].status==='approved'?'Versión aprobada':latestReview[c.id].status==='pending'?'En revisión':'Correcciones solicitadas'}</span>`:''}
         ${k === 'programado' ? `<span class="tb-at">◷ ${fmtAt(c.publish_at)}</span>` : `<span class="mono">${c.stage_at ? 'En esta etapa ' + ago(c.stage_at) : 'Editado ' + ago(c.updated_at)}</span>`}
-        ${mv ? `<select data-asg="${c.id}" aria-label="Asignar"><option value="">Sin asignar</option>${mem.map(m => `<option value="${m.user_id}" ${m.user_id === c.assigned_to ? 'selected' : ''}>${esc(m.profiles?.username || '—')}${m.user_id === me ? ' (tú)' : ''}</option>`).join('')}</select>` : `<span class="mono">${esc(mem.find(m => m.user_id === c.assigned_to)?.profiles?.username || 'Sin asignar')}</span>`}
+        ${mv ? `<span class="tb-asg"><span class="tb-av${c.assigned_to ? '' : ' none'}" data-av="${c.id}" aria-hidden="true">${c.assigned_to ? esc(ini(mem.find(m => m.user_id === c.assigned_to)?.profiles?.username || '?')) : '+'}</span><select data-asg="${c.id}" aria-label="Asignar"><option value="">Sin asignar</option>${mem.map(m => `<option value="${m.user_id}" ${m.user_id === c.assigned_to ? 'selected' : ''}>${esc(m.profiles?.username || '—')}${m.user_id === me ? ' (tú)' : ''}</option>`).join('')}</select></span>` : `<span class="mono">${esc(mem.find(m => m.user_id === c.assigned_to)?.profiles?.username || 'Sin asignar')}</span>`}
         <span class="tb-ac">${back ? `<button class="tb-b" data-mv="${c.id}" data-dir="-1" aria-label="Mover a ${COLS[i - 1][1]}">←</button>` : '<span></span>'}<a class="tb-b" href="/estudio/editar/${c.id}">Abrir</a>${fwd ? `<button class="tb-b f" data-mv="${c.id}" data-dir="1" aria-label="Mover a ${COLS[i + 1][1]}">→</button>` : '<span></span>'}</span>
         <div data-schedfor="${c.id}"></div></article>`;
     };
@@ -1411,7 +1412,7 @@ export function createStudio(ctx){
       await rpc('chapter_move', { p_id: c.id, p_stage: k, p_assignee: null, p_set_assignee: false }); board();
     };
     app.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => busy(b, () => { const c = cOf(b.dataset.mv), i = COLS.findIndex(x => x[0] === colOf(c)); return moveTo(c, COLS[i + +b.dataset.dir][0]); }));
-    app.querySelectorAll('[data-asg]').forEach(s => s.onchange = () => busy(null, async () => { await rpc('chapter_move', { p_id: s.dataset.asg, p_stage: null, p_assignee: s.value || null, p_set_assignee: true }); toast(s.value ? 'Asignado a ' + s.selectedOptions[0].text.replace(' (tú)', '') : 'Sin asignar'); }));
+    app.querySelectorAll('[data-asg]').forEach(s => s.onchange = () => busy(null, async () => { const av = app.querySelector(`[data-av="${s.dataset.asg}"]`); if (av) { av.textContent = s.value ? ini(s.selectedOptions[0].text.replace(' (tú)', '')) : '+'; av.classList.toggle('none', !s.value); } await rpc('chapter_move', { p_id: s.dataset.asg, p_stage: null, p_assignee: s.value || null, p_set_assignee: true }); toast(s.value ? 'Asignado a ' + s.selectedOptions[0].text.replace(' (tú)', '') : 'Sin asignar'); }));
     let drag = null;
     app.querySelectorAll('[data-card]').forEach(el => { el.ondragstart = e => { drag = el.dataset.card; e.dataTransfer.effectAllowed = 'move'; el.classList.add('drag'); }; el.ondragend = () => el.classList.remove('drag'); });
     app.querySelectorAll('[data-col]').forEach(col => { col.ondragover = e => { if (drag) { e.preventDefault(); col.classList.add('over'); } }; col.ondragleave = () => col.classList.remove('over'); col.ondrop = e => { e.preventDefault(); col.classList.remove('over'); const c = cOf(drag); drag = null; if (c) busy(null, () => moveTo(c, col.dataset.col)); }; });
@@ -1423,7 +1424,7 @@ export function createStudio(ctx){
     if (!(await ensure())) return;
     if (!can('log')) { app.innerHTML = shell('Bitácora', '<p>Tu rol no permite ver la bitácora. Pídeselo a quien gestiona el equipo.</p>', '/estudio/bitacora'); return bindPicker(log); }
     const F = log.f || (log.f = { kind: '', who: '', n: 100 });
-    app.innerHTML = shell('Bitácora del equipo', '<p class="mono">Cargando…</p>', '/estudio/bitacora'); bindPicker(log);
+    app.innerHTML = shell('Bitácora del equipo', skel('Cargando la bitácora…'), '/estudio/bitacora'); bindPicker(log);
     let q = sb.from('team_log').select('id,actor,kind,summary,detail,chapter_id,created_at').eq('team_id', T.team.id).order('created_at', { ascending: false }).limit(F.n + 1);
     if (F.kind) q = q.eq('kind', F.kind); if (F.who) q = q.eq('actor', F.who);
     const [{ data, error }, { mem }] = await Promise.all([q, teamMembers()]);
@@ -1464,7 +1465,7 @@ export function createStudio(ctx){
     const TAB = '/estudio/perfil';
     if (!can('profile')) { app.innerHTML = shell('Página del equipo', `<p class="tb-empty">Tu rol puede ver la página del equipo, pero no editarla. Pide el permiso «Editar la página del equipo» a quien administra el equipo.</p><p><a class="btn ghost" href="/equipo/${esc(T.team.slug)}" target="_blank" rel="noopener">Ver la página publicada ↗</a></p>`, TAB); bindPicker(profile); return; }
     const [TP, AN] = await Promise.all([import('./teampage.js?v=20'), import('./anim.js?v=8')]); TP.ensureFonts(TP.ALL_FONTS);
-    app.innerHTML = shell('Página del equipo', '<p class="mono">Cargando…</p>', TAB); bindPicker(profile);
+    app.innerHTML = shell('Página del equipo', skel('Cargando la página del equipo…'), TAB); bindPicker(profile);
     const [D, drR, { data: ct }, { data: an }] = await Promise.all([TP.loadTeamData(sb, T.team.slug), sb.from('team_design_drafts').select('design,profile,token,updated_at').eq('team_id', T.team.id).maybeSingle(), sb.from('team_custom_themes').select('id,name,design,updated_at').eq('team_id', T.team.id).order('name'), sb.from('teams').select('anniversary,anniversary_msg').eq('id', T.team.id).maybeSingle()]);
     // Sin la migración 20261202 no existe la columna «profile»: la identidad se guarda directo al publicar.
     let dr = drR.data, legacy = false;
@@ -1938,7 +1939,7 @@ ${ajustesHTML()}
   async function community(){
     if (!(await ensure())) return;
     const F = community.f || (community.f = { tab: 'erratas', st: 'open', work: '', unans: true, n: 50 });
-    app.innerHTML = shell('Comunidad', '<p class="mono">Cargando…</p>', '/estudio/comunidad'); bindPicker(community);
+    app.innerHTML = shell('Comunidad', skel('Cargando Comunidad…'), '/estudio/comunidad'); bindPicker(community);
     const works = await teamWorks(), W = Object.fromEntries(works.map(w => [w.id, w])), mod = can('review'), me = getUser()?.id;
     let body = '';
     if (F.tab === 'erratas') {
@@ -1988,7 +1989,7 @@ ${ajustesHTML()}
     const works = [...own, ...shared.filter(s => !own.some(w => w.id === s.id))];
     const F = stats.f || (stats.f = { work: '', days: 30, sort: 'order' });
     if (!F.work || !works.some(w => w.id === F.work)) F.work = works[0]?.id || '';
-    app.innerHTML = shell('Estadísticas', works.length ? '<p class="mono">Calculando…</p>' : '<p class="tb-empty">Aún no hay obras.</p>', '/estudio/estadisticas'); bindPicker(stats);
+    app.innerHTML = shell('Estadísticas', works.length ? skel('Calculando estadísticas…', 'kpi') : '<p class="tb-empty">Aún no hay obras.</p>', '/estudio/estadisticas'); bindPicker(stats);
     if (!works.length) return;
     const d = await rpc('series_stats', { p_series: F.work, p_days: F.days });
     const fbP = sb.rpc('series_feedback', { p_series: F.work });
@@ -2043,7 +2044,7 @@ ${ajustesHTML()}
   const validHttps = value => { try { const u = new URL(value); return u.protocol === 'https:' && !!u.hostname && !u.username && !u.password; } catch { return false; } };
   async function renderDownloads(seriesId, target){
     if (!target) return;
-    target.innerHTML = '<p class="mono">Cargando enlaces…</p>';
+    target.innerHTML = skel('Cargando enlaces…');
     const [volumeResult, linkResult, buyResult, patreonResult] = await Promise.all([
       sb.from('volumes').select('id,num,title,status').eq('series_id', seriesId).is('deleted_at', null).order('num'),
       sb.from('download_links').select('*').eq('series_id', seriesId).order('sort').order('id'),
@@ -2100,7 +2101,7 @@ ${ajustesHTML()}
     const F = downloads.f || (downloads.f = { work: '' });
     if (!F.work || !works.some(w => w.id === F.work)) F.work = works[0]?.id || '';
     const body = works.length
-      ? `<div class="lg"><div class="cm-f">${pick(works, F.work, 'fs', '')}</div><div id="st-dl-panel"><p class="mono">Cargando enlaces…</p></div></div>`
+      ? `<div class="lg"><div class="cm-f">${pick(works, F.work, 'fs', '')}</div><div id="st-dl-panel">${skel('Cargando enlaces…')}</div></div>`
       : '<p class="tb-empty">Aún no hay obras.</p>';
     app.innerHTML = shell('Descargas y compra', body, '/estudio/descargas');
     bindPicker(downloads);
@@ -2145,7 +2146,7 @@ ${ajustesHTML()}
   async function diffusion(){
     if (!(await ensure())) return;
     const selected = T.team;
-    app.innerHTML = shell('Difusión', '<div id="df-root"><p class="mono">Cargando Difusión…</p></div>', '/estudio/difusion');
+    app.innerHTML = shell('Difusión', `<div id="df-root">${skel('Cargando Difusión…')}</div>`, '/estudio/difusion');
     bindPicker(diffusion);
     const { renderStudioDiffusion } = await import('./studio-diffusion.js?v=6');
     const root = app.querySelector('#df-root');

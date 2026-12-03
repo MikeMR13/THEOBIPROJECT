@@ -22,7 +22,7 @@
 .s2 .ed-gloss-card>p{font-size:13px;line-height:1.55;margin:3px 0 9px;white-space:pre-wrap;overflow-wrap:anywhere}
 .s2 .ed-gloss-card>button{justify-self:start;min-height:44px}
 .s2 .ed-shortcut-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px;font-size:13px;align-items:center}
-.s2 .ed-shortcut-grid kbd{display:inline-block;padding:6px 8px;max-width:100%;overflow-wrap:anywhere;background:#221f18;border:1px solid #57462c;font-family:'IBM Plex Mono',monospace;font-size:11px}
+.s2 .ed-shortcut-grid kbd{display:inline-block;padding:6px 8px;max-width:100%;overflow-wrap:anywhere;background:#221f18;border:1px solid #57462c;font-family:'IBM Plex Mono',monospace;font-size:12px}
 .s2 .ed.zen #p-outline,.s2 .ed.zen #p-glossary,.s2 .ed.zen #p-shortcuts{display:none!important}
 @media(max-width:640px){.s2 .nw-sticky-actions{gap:8px}.s2 .nw-sticky-actions>*{flex:1 1 100%}.s2 .ed-shortcut-grid{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.s2 .ed-outline-list button{scroll-behavior:auto}}
