@@ -34,7 +34,9 @@ export function createReader(ctx){
   function fetchMeta(slug){
     return Promise.all([
       sb.from('series').select('id,slug,title,team_id,teams(name,slug,status,avatar_path,settings,reader_defaults)').eq('slug', slug).maybeSingle(),
-      sb.from('chapters').select(CH_COLS + ',series!inner(slug)').eq('series.slug', slug).is('deleted_at', null).order('num'),
+      // RPC con la visibilidad calculada una vez por obra/volumen (antes: RLS fila por fila sobre TODOS los capítulos, ~2 s).
+      // Si la migración aún no está aplicada, se usa la consulta anterior.
+      sb.rpc('reader_chapters', { p_slug: slug }).then(r => r.error ? sb.from('chapters').select(CH_COLS + ',series!inner(slug)').eq('series.slug', slug).is('deleted_at', null).order('num') : r),
       sb.from('volumes').select('id,num,title,epub_fonts,series!inner(slug)').eq('series.slug', slug).is('deleted_at', null).order('num')
     ]).then(async ([a, b, c]) => { const e = a.error || b.error || c.error; if (e) throw e; if (!a.data) return null;
       await attachPublicCredits(sb, [a.data]);
@@ -66,7 +68,9 @@ export function createReader(ctx){
     if (!m?.series) return false;
     setSeries(m); const s = m.series;
     // Eliminar créditos anteriores antes de refrescar: la colaboración puede estar revocada.
-    if (hit) { s.publicCredits = null; await attachPublicCredits(sb, [s]); }
+    // Créditos: no frenan la apertura. Se quitan los de la copia (pudieron revocarse) y se pintan al llegar.
+    if (hit) { s.publicCredits = null; S.creditsP = attachPublicCredits(sb, [s]).then(() => { if (S.series !== s) return;
+      const html = teamHTML(); document.querySelectorAll('.rd-ch').forEach(a => { const old = a.querySelector(':scope > .obi-credits'); if (old) old.outerHTML = html; else if (html) a.insertAdjacentHTML('afterbegin', html); }); }).catch(() => {}); }
     // calendario y glosario no bloquean la apertura: llegan después y se aplican solos
     S.extras = Promise.all([
       sb.from('schedule').select('at').eq('series_id', s.id).gte('at', new Date().toISOString()).order('at').limit(1).then(r => r.data?.[0]?.at || null, () => null),
@@ -146,10 +150,12 @@ export function createReader(ctx){
   function teamHTML(){
     return creditsHTML(S.series, { esc, media, mode: 'reader' });
   }
+  const BIG = 400;
   function chapterHTML(ch, blocks, p){
     const vol = volOf(ch); ensureFonts(vol);
     const label = (SEC_LABEL[ch.section_type] || 'Cap.') + (ch.section_type === 'Capítulo' || !ch.section_type ? ' ' + ch.num : '');
-    return `<article class="rd-ch" lang="es" data-ch="${ch.id}" style="${vol ? fontVars(vol, p) : ''}">
+    // capítulos largos: el navegador solo maqueta lo que está cerca de la pantalla (ver .rd-big en reader-a11y.css)
+    return `<article class="rd-ch${(blocks || []).length > BIG ? ' rd-big' : ''}" lang="es" data-ch="${ch.id}" style="${vol ? fontVars(vol, p) : ''}">
       ${teamHTML()}
       <header class="rd-head"><span class="mono">Volumen ${ch.vol} · ${esc(label)}</span><h2${(() => { const f = (blocks || []).find(b => (b.type || b.t) === 'heading')?.html?.match(/data-epub-family="(\d+)"/)?.[1]; return f ? ` style="font-family:var(--f${f})"` : ''; })()}>${esc(ch.title)}</h2></header>
       ${warningsHTML(ch.content_warnings, p.cw)}
@@ -396,15 +402,21 @@ export function createReader(ctx){
     const min = Math.ceil(art._w * (1 - pct) / 230);
     if (left) left.textContent = pct > .98 ? 'Fin del capítulo' : min <= 1 ? 'Menos de 1 min' : `≈ ${min} min restantes`;
   }
-  async function saveProgress(){
+  // Al servidor solo si cambió el párrafo y como máximo cada 10 s mientras se lee; al salir (flush) siempre.
+  let lastPush = { k: '', t: 0 };
+  async function saveProgress(flush){
     const ch = S.active; if (!ch || !S.series || !$(`[data-ch="${ch.id}"]`)) return; // ya no está en pantalla: no pisar el progreso con «párrafo 0»
     clearTimeout(S.saveT);
     const { block: blk, pct } = currentBlock(), p = effective(ch.volume_id), at = new Date().toISOString(), user = getUser();
     const rec = { chapter_id: ch.id, num: ch.num, block: blk, pct, at, mode: p.continuous === 'off' ? 'chapter' : 'continuous', pending: !!user };
     try { localStorage.setItem(posKey(S.series.id), JSON.stringify(rec)); } catch {}
     if (!user) return;
-    pushPos(user, S.series.id, rec);
     if (pct > 0.95 && !S.readMarked.has(ch.id)) { S.readMarked.add(ch.id); pushRead(user, ch.id); }
+    const k = ch.id + ':' + blk, now = Date.now();
+    if (k === lastPush.k) return;
+    if (flush !== true && now - lastPush.t < 10000) { S.saveT = setTimeout(saveProgress, 10000 - (now - lastPush.t)); return; }
+    lastPush = { k, t: now };
+    pushPos(user, S.series.id, rec);
   }
   // sin conexión: el progreso queda marcado como pendiente y se sube al volver internet (syncPending)
   function pushPos(user, sid, rec){
@@ -436,9 +448,9 @@ export function createReader(ctx){
     return srv || loc;
   }
   // guardar ya al salir: cerrar pestaña, cambiar de app o tocar un enlace del lector
-  addEventListener('pagehide', () => saveProgress());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveProgress(); });
-  document.addEventListener('click', e => { if (e.target.closest?.('.rd a[href]')) saveProgress(); }, true);
+  addEventListener('pagehide', () => saveProgress(true));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveProgress(true); });
+  document.addEventListener('click', e => { if (e.target.closest?.('.rd a[href]')) saveProgress(true); }, true);
   function resumeBar(ch, pos){
     const el = $('#rd-resume'); if (!el || !pos || pos.chapter_id === ch.id) return;
     const at = S.chapters.find(c => c.id === pos.chapter_id) || S.chapters.find(c => c.num === (pos.num ?? pos.chapter_num)); if (!at || at === ch) return;
@@ -448,7 +460,9 @@ export function createReader(ctx){
   }
   // se llama en el mismo cuadro en que se pinta el capítulo: sin salto visible
   function restorePosition(ch, pos){
-    if (pos?.chapter_id === ch.id && pos.block > 0) { const el = $(`[data-ch="${ch.id}"] [data-b="${pos.block}"]`); if (el) { scrollTo(0, el.getBoundingClientRect().top + scrollY - 90); toast('Seguimos donde lo dejaste'); } }
+    if (pos?.chapter_id === ch.id && pos.block > 0) { const el = $(`[data-ch="${ch.id}"] [data-b="${pos.block}"]`); if (el) { scrollTo(0, el.getBoundingClientRect().top + scrollY - 90); toast('Seguimos donde lo dejaste');
+      // en capítulos largos los párrafos aún no maquetados usan altura estimada: se corrige al pintarse
+      if (el.closest('.rd-big')) { let n = 0; const fix = () => { if (!el.isConnected) return; const d = el.getBoundingClientRect().top - 90; if (Math.abs(d) > 4) scrollBy(0, d); if (++n < 4) requestAnimationFrame(fix); }; requestAnimationFrame(fix); } } }
     else scrollTo(0, 0);
   }
   function logHistory(ch){
@@ -543,6 +557,13 @@ export function createReader(ctx){
     if (!('caches' in window)) return toast('Tu navegador no permite guardar sin conexión');
     const list = S.chapters.filter(c => c.vol === ch.vol), c = await caches.open(OFF_CACHE), assets = new Set();
     btn.disabled = true; let n = 0;
+    // textos que faltan, en tandas de 15 (antes: una petición por capítulo, una tras otra)
+    const miss = list.filter(x => !S.bodies.has(x.id));
+    for (let i = 0; i < miss.length && navigator.onLine; i += 15) {
+      btn.textContent = `Descargando ${Math.min(i + 15, miss.length)}/${list.length}…`;
+      const { data } = await sb.from('chapters').select('id,body').in('id', miss.slice(i, i + 15).map(x => x.id)).then(r => r, () => ({ data: null }));
+      (data || []).forEach(r => { const x = miss.find(c => c.id === r.id); if (x && r.body) { S.bodies.set(x.id, r.body); cachePut(x, r.body); } });
+    }
     for (const x of list) {
       btn.textContent = `Descargando ${++n}/${list.length}…`;
       const b = await body(x); if (!b) continue;

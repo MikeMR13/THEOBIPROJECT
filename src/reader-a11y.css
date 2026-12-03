@@ -54,3 +54,7 @@
   .ob-cc .cv,.ui-card .ui-book,.rd-bar,.rd-prog i{transition:none!important}
   .ob-skip{transition:none!important}
 }
+
+/* Rendimiento: en capítulos largos (>400 bloques) solo se maqueta lo cercano a la pantalla.
+   Medido con 2927 bloques y CPU x4: estilo+maquetado 388 ms → 36 ms; cada paso del control de tamaño 311 ms → 30 ms. */
+.rd-big .rd-body>*{content-visibility:auto;contain-intrinsic-size:auto calc(var(--rs,20px) * 7)}
