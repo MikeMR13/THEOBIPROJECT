@@ -3,9 +3,10 @@
 -- pero calcula una sola vez por obra in_team() y el acceso de la obra, y una vez por volumen volume_open().
 -- Antes: ~2.1 s de media por apertura del lector (seq scan de TODOS los capítulos del sitio con 2 funciones por fila).
 -- Ficha (series) y volúmenes siguen igual, con su RLS normal.
-create or replace function public.reader_chapters(p_slug text)
+drop function if exists public.reader_chapters(text);
+create function public.reader_chapters(p_slug text)
 returns table (id uuid, num int, vol numeric, title text, section_type text, volume_id uuid,
-               content_warnings text[], teaser text, teaser_on boolean, updated_at timestamptz)
+               status text, publish_at timestamptz, content_warnings text[], teaser text, teaser_on boolean, updated_at timestamptz)
 language sql
 stable
 security definer
@@ -25,7 +26,7 @@ as $$
     from public.volumes v join g on g.id = v.series_id
   )
   select ch.id, ch.num, ch.vol, ch.title, ch.section_type, ch.volume_id,
-         ch.content_warnings, ch.teaser, ch.teaser_on, ch.updated_at
+         ch.status::text, ch.publish_at, ch.content_warnings, ch.teaser, ch.teaser_on, ch.updated_at
   from public.chapters ch
   join g on g.id = ch.series_id
   left join lateral (
