@@ -7,7 +7,18 @@ export function creditTeams(series) {
     show_reader_logo: t.settings?.show_reader_logo !== false }] : [];
 }
 
-export async function attachPublicCredits(sb, works = []) {
+// Pide los créditos en cuanto se conocen los ids (antes de tener las obras completas),
+// para que viajen en paralelo con el resto de consultas. attachPublicCredits los usa después.
+export function prefetchPublicCredits(sb, ids = []) {
+  const list = [...new Set(ids.filter(Boolean))];
+  const calls = [];
+  for (let i = 0; i < list.length; i += 150) calls.push(Promise.resolve(sb.rpc('series_public_credits', { p_series_ids: list.slice(i, i + 150) })));
+  const responses = Promise.all(calls);
+  responses.catch(() => {}); // el error se trata en attachPublicCredits
+  return { ids: new Set(list), responses };
+}
+
+export async function attachPublicCredits(sb, works = [], { prefetched } = {}) {
   const rows = Array.isArray(works) ? works : [works];
   const targets = rows.filter(w => w?.id);
   if (!targets.length) return rows;
@@ -15,8 +26,11 @@ export async function attachPublicCredits(sb, works = []) {
   const grouped = new Map();
   // Agrupar para no disparar una consulta por cada tarjeta del carrusel.
   try {
-    for (let i = 0; i < ids.length; i += 150) {
-      const { data, error } = await sb.rpc('series_public_credits', { p_series_ids: ids.slice(i, i + 150) });
+    const reuse = prefetched?.ids && ids.every(id => prefetched.ids.has(id));
+    const responses = reuse ? await prefetched.responses : [];
+    if (!reuse) for (let i = 0; i < ids.length; i += 150)
+      responses.push(await sb.rpc('series_public_credits', { p_series_ids: ids.slice(i, i + 150) }));
+    for (const { data, error } of responses) {
       if (error) throw error;
       for (const c of data || []) {
         if (!c?.series_id || !c.team_id) continue;

@@ -80,6 +80,9 @@ try {
   await downloader.download({slug:'obra-demo',scope:'series'});
   assert.equal(offlineSaved(readOfflineIndex(store),'obra-demo','series'),true);
   assert.match(downloader.button({slug:'obra-demo',scope:'series'}),/✓ Obra guardada en este dispositivo/);
+  // Un índice ya leído (Mi biblioteca lo lee una vez por repintado) da el mismo resultado.
+  assert.match(downloader.button({slug:'obra-demo',scope:'series',saved:readOfflineIndex(store)}),/✓ Obra guardada en este dispositivo/);
+  assert.match(downloader.button({slug:'obra-demo',scope:'series',saved:{}}),/>Guardar obra en este dispositivo<\/button>/);
   assert(cacheMap.has('/offline/obra-demo/3'));
   assert(!cacheMap.has('/offline/obra-demo/4'),'No descargar borradores');
   assert(!cacheMap.has('/offline/obra-demo/5'),'No descargar futuros');
@@ -92,7 +95,7 @@ try {
   assert.equal(again.already,true,'No descargar dos veces una novela completa');
   assert.equal(store.getItem('obi-offline-index'),oldIndex);
   const app=readFileSync('src/app.js','utf8'),ui=readFileSync('src/ui.js','utf8'),reader=readFileSync('src/reader.js','utf8'),html=readFileSync('src/index.html','utf8');
-  assert.match(app,/offlineDownloads\.button\(\{slug:w\.s\.slug,scope:'series'\}\)/);
+  assert.match(app,/offlineDownloads\.button\(\{slug:w\.s\.slug,scope:'series'(,saved:offlineIndex)?\}\)/);
   assert.match(app,/offlineDownloads\.button\(\{slug:w\.s\.slug,scope:'chapter'/);
   assert.match(ui,/offlineButton\(\{slug:s\.slug,scope:'series'\}\)/);
   assert.match(ui,/offlineButton\(\{slug:s\.slug,scope:'volume'/);

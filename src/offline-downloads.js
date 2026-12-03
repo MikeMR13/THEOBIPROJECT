@@ -25,9 +25,10 @@ export function createOfflineDownloads({ sb, url, toast = () => {}, store = loca
   const actionLabel = scope => 'Guardar ' + scopeName(scope) + ' en este dispositivo para leer sin internet';
   const savedLabel = scope => (scope === 'series' ? 'Obra guardada' : scope === 'volume' ? 'Volumen guardado' : 'Capítulo guardado') + ' en este dispositivo para leer sin internet';
   const hint = saved => saved ? 'Disponible en este dispositivo. Administra tus lecturas en Mis descargas.' : 'Guardar en este dispositivo para leer sin internet';
-  const button = ({ slug, scope = 'series', vol, num }) => {
+  // `saved` permite reutilizar un índice ya leído al pintar muchas tarjetas a la vez.
+  const button = ({ slug, scope = 'series', vol, num, saved: savedIndex }) => {
     if (!/^[a-z0-9_-]+$/i.test(slug || '') || !['series','volume','chapter'].includes(scope)) return '';
-    const saved = offlineSaved(index(), slug, scope, vol, num);
+    const saved = offlineSaved(savedIndex || index(), slug, scope, vol, num);
     const attrs = ' data-offline-scope="' + esc(scope) + '" data-offline-slug="' + esc(slug) + '"' +
       (vol != null ? ' data-offline-vol="' + esc(vol) + '"' : '') +
       (num != null ? ' data-offline-num="' + esc(num) + '"' : '');
