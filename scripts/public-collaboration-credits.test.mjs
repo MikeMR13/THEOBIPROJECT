@@ -1,7 +1,7 @@
 // Pruebas aisladas de créditos públicos (sin conectar a Supabase ni modificar datos).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { attachPublicCredits, creditTeams, creditsHTML } from '../src/public-collaboration-credits.js';
+import { attachPublicCredits, prefetchPublicCredits, creditTeams, creditsHTML } from '../src/public-collaboration-credits.js';
 
 const esc = x => String(x ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const media = path => 'https://cdn.example/obi-media/' + path;
@@ -23,6 +23,24 @@ assert.deepEqual(calls[0].args.p_series_ids,['s-1','s-2']);
 assert.equal(creditTeams(series[0]).length,2);
 assert.equal(creditTeams(series[1]).length,1);
 assert.equal(series[0].teams.reader_defaults.size,20,'Mantener ajustes del traductor principal');
+
+// Créditos pedidos antes de tener las obras: se reutilizan sin otra consulta.
+{
+  const pre=[], sbPre={rpc(name,args){pre.push(args);return Promise.resolve({data:creditResult,error:null});}};
+  const early=prefetchPublicCredits(sbPre,['s-1','s-2','s-oculta']);
+  assert.equal(pre.length,1,'El adelanto hace una sola consulta');
+  const works=[{id:'s-1',team_id:'t-owner',teams:{name:'Principal'}},{id:'s-2',team_id:'t-two',teams:{name:'Otra editorial'}}];
+  await attachPublicCredits(sbPre,works,{prefetched:early});
+  assert.equal(pre.length,1,'attachPublicCredits reutiliza el adelanto');
+  assert.equal(creditTeams(works[0]).length,2,'Colaboradores del adelanto');
+  const extra=[{id:'s-nueva',team_id:'t',teams:{name:'Nueva'}}];
+  await attachPublicCredits(sbPre,extra,{prefetched:early});
+  assert.equal(pre.length,2,'Obras fuera del adelanto se consultan aparte');
+  const failing=prefetchPublicCredits({rpc:()=>Promise.resolve({data:null,error:new Error('sin red')})},['s-1']);
+  const fw=[{id:'s-1',team_id:'t-owner',teams:{name:'Principal',slug:'principal'}}];
+  await attachPublicCredits(null,fw,{prefetched:failing});
+  assert.deepEqual(creditTeams(fw[0]).map(t=>t.name),['Principal'],'Si el adelanto falla, solo el traductor principal');
+}
 
 const page = creditsHTML(series[0],{esc,media,mode:'detail'});
 assert.match(page,/principal\.png/);
@@ -87,8 +105,10 @@ assert.match(ui,/softWait\(creditsRequest, null, 550\)/,
   'La búsqueda conserva logos aceptados sin esperar indefinidamente');
 assert.match(ui,/creditsHTML\(x, \{ esc, media, mode: 'carousel' \}\)/, 'Búsqueda muestra logos sin enlaces anidados');
 const appSource=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
-assert.match(appSource,/libraryCreditTask = Promise\.resolve\(attachPublicCredits\(sb, ser \|\| \[\]\)\)/,
+assert.match(appSource,/libraryCreditTask = Promise\.resolve\(attachPublicCredits\(sb, ser \|\| \[\], \{ prefetched: creditPrefetch \}\)\)/,
   'La biblioteca consulta solo créditos públicos aceptados');
+assert.match(appSource,/const creditPrefetch = ids\.length \? prefetchPublicCredits\(sb, ids\) : null;[\s\S]*?loadLibraryChapters\(ids, batches\)/,
+  'La biblioteca pide los créditos en paralelo con obras y capítulos');
 assert.match(appSource,/void libraryCreditTask\?\.then\(\(\) => \{[\s\S]*?current\.outerHTML = html/,
   'La biblioteca debe completar logos tardíos sin perder los filtros');
 assert.match(appSource,/creditsHTML\(w\.s, \{ esc, media: MED, mode: 'carousel' \}\)/, 'La biblioteca muestra logos sin enlaces anidados');

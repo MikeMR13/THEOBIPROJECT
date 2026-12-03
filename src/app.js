@@ -9,7 +9,7 @@ import { createOfflineDownloads, readOfflineIndex } from './offline-downloads.js
 import { readingGroups, planReadingChanges, undoReadingChanges, applyReadingChanges, persistReadingChanges } from './library-read-actions.js';
 // La UI pública y el lector solo se importan cuando su ruta los necesita.
 import { createClient } from '/supabase.js?v=1';
-import { attachPublicCredits, creditsHTML, installCreditImageFallback } from '/public-collaboration-credits.js?v=1';
+import { attachPublicCredits, prefetchPublicCredits, creditsHTML, installCreditImageFallback } from '/public-collaboration-credits.js?v=1';
 import { reportHomeRead } from '/home-metrics.js?v=1';
 import { sameReaderAccount, readingProgressPrefix, readerProgressKeys } from '/reader-pref-cache.js?v=1';
 const { url, key } = window.OBI_CONFIG;
@@ -496,6 +496,35 @@ const LB_CSS = `
 
 `;
 const lbCss = () => { if (document.getElementById('lb-css')) return; const s = document.createElement('style'); s.id = 'lb-css'; s.textContent = LB_CSS; document.head.appendChild(s); };
+// Mi biblioteca usa RPC de una sola llamada (migración 20261203_biblioteca_rendimiento).
+// Si aún no existen en la base de datos, se usan las consultas anteriores con la RLS.
+let libraryRpcReady = null; // null = sin probar, false = no existe en este despliegue
+const missingRpc = e => !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function/i.test(e.message || ''));
+const libraryRpc = async (name, args) => {
+  if (libraryRpcReady === false) return null;
+  const { data, error } = await sb.rpc(name, args);
+  if (!error && Array.isArray(data)) { libraryRpcReady = true; return data; }
+  if (missingRpc(error)) { libraryRpcReady = false; return null; }
+  throw error || new Error('Respuesta incompleta de Supabase');
+};
+// Lecturas propias con la obra de cada capítulo, en el formato de prepareLibrary.
+async function loadLibraryReadRows(uid) {
+  const rows = await libraryRpc('library_read_chapters');
+  if (rows) return { data: rows.map(r => ({ chapter_id: r.chapter_id, read_at: r.read_at, chapters: { series_id: r.series_id, deleted_at: null } })), error: null };
+  return readPages((from,to) => sb.from('read_chapters')
+    .select('chapter_id,read_at,chapters!inner(series_id,deleted_at)')
+    .eq('user_id',uid).is('chapters.deleted_at',null).order('chapter_id').range(from,to));
+}
+// Capítulos publicados de las obras de la biblioteca (1 llamada con la RPC).
+async function loadLibraryChapters(ids, batches) {
+  const rows = await libraryRpc('library_chapters', { p_series_ids: ids });
+  if (rows) return rows.map(c => ({ ...c, deleted_at: null }));
+  const pages = await Promise.all(batches.map(group=>readPages((from,to)=>sb.from('chapters')
+    .select('id,num,title,section_type,vol,volume_id,series_id,publish_at,status,deleted_at')
+    .eq('status','published').is('deleted_at',null).in('series_id',group)
+    .order('id').range(from,to))));
+  return pages.flatMap(x=>x.data);
+}
 let librarySeq = 0;
 async function library(){
   if (!user) return go(new URLSearchParams(location.search).get('t') === 'offline' ? '/descargas' : '/entrar');
@@ -515,17 +544,17 @@ async function library(){
   let prog = [], fol = [], readRows = [], ser = [], chs = [], MS = new Map();
   let libraryCreditTask = null;
   try {
-    await bounded(meReady); // preferencias y secciones ocultas pertenecen a la cuenta verificada
-    if (!live()) return;
+    // Las consultas solo necesitan uid: salen junto con la verificación de la cuenta.
+    // meReady se espera antes de pintar (preferencias y secciones ocultas son de la cuenta verificada).
+    const accountReady = bounded(meReady);
     // readPages recorre las páginas en orden estable y rechaza las respuestas incompletas.
-    const [pr, fo, rc, sh] = await bounded(Promise.all([
+    const [, pr, fo, rc, sh] = await bounded(Promise.all([
+      accountReady,
       readPages((from,to) => sb.from('reading_progress')
         .select('series_id,chapter_num,pct,updated_at').eq('user_id',uid).order('series_id').range(from,to)),
       readPages((from,to) => sb.from('follows')
         .select('series_id,channels').eq('user_id',uid).order('series_id').range(from,to)),
-      readPages((from,to) => sb.from('read_chapters')
-        .select('chapter_id,read_at,chapters!inner(series_id,deleted_at)')
-        .eq('user_id',uid).is('chapters.deleted_at',null).order('chapter_id').range(from,to)),
+      loadLibraryReadRows(uid),
       // Estado manual por obra (En pausa, Abandonada…). Sin la migración 20261126 se ignora y todo sigue automático.
       readPages((from,to) => sb.from('shelves').select('series_id,shelf,note').eq('user_id',uid).order('series_id').range(from,to)).catch(() => ({ data: [] }))
     ]));
@@ -533,24 +562,23 @@ async function library(){
     prog=pr.data;fol=fo.data;readRows=rc.data;MS=new Map((sh?.data||[]).map(r=>[r.series_id,r]));
     const ids = [...new Set([...prog.map(r=>r.series_id),...fol.map(r=>r.series_id),...MS.keys(),
       ...readRows.map(r=>r.chapters?.series_id)].filter(Boolean))];
+    // Los créditos salen ya con los ids, en paralelo con obras y capítulos.
+    const creditPrefetch = ids.length ? prefetchPublicCredits(sb, ids) : null;
     // Lotes pequeños evitan URL excesivamente largas en los filtros .in().
     const batches=[];for(let i=0;i<ids.length;i+=80)batches.push(ids.slice(i,i+80));
     if (batches.length) {
-      const [seriesBatches,chapterBatches] = await bounded(Promise.all([
+      const [seriesBatches,chapterRows] = await bounded(Promise.all([
         Promise.all(batches.map(group=>readPages((from,to)=>sb.from('series')
           .select('id,team_id,slug,title,short,cover_path,cover_thumb_path,translation_status,theme,teams(name,slug,color,avatar_path)')
           .in('id',group).eq('published',true).order('id').range(from,to)))),
-        Promise.all(batches.map(group=>readPages((from,to)=>sb.from('chapters')
-          .select('id,num,title,section_type,vol,volume_id,series_id,publish_at,status,deleted_at')
-          .eq('status','published').is('deleted_at',null).in('series_id',group)
-          .order('id').range(from,to))))
+        loadLibraryChapters(ids, batches)
       ]));
-      ser=seriesBatches.flatMap(x=>x.data);chs=chapterBatches.flatMap(x=>x.data);
+      ser=seriesBatches.flatMap(x=>x.data);chs=chapterRows;
     }
     if (!live()) return;
     // Los créditos no deben hacer desaparecer obras cuando falle una consulta complementaria.
     // Créditos autorizados se añaden cuando responden, sin retener las estanterías.
-    libraryCreditTask = Promise.resolve(attachPublicCredits(sb, ser || []))
+    libraryCreditTask = Promise.resolve(attachPublicCredits(sb, ser || [], { prefetched: creditPrefetch }))
       .catch(e => console.warn('Créditos de biblioteca', e));
     await Promise.race([libraryCreditTask, new Promise(resolve => setTimeout(resolve, 650))]);
   } catch(e) {
@@ -585,7 +613,7 @@ async function library(){
     const books = (L[k] || []).slice(0,3);
     if (!books.length) return '<p class="lb-collection-empty">Esta estantería todavía está vacía.</p>';
     return books.map(w => {
-      const path = w.s.cover_path || w.s.cover_thumb_path;
+      const path = w.s.cover_thumb_path || w.s.cover_path;
       const picture = path ? '<img src="' + esc(MED(path)) + '" alt="" loading="lazy" decoding="async">'
         : '<span class="lb-collection-fallback">' + esc(w.s.short || w.s.title) + '</span>';
       return '<a class="lb-collection-book" href="/serie/' + encodeURIComponent(w.s.slug) +
@@ -606,7 +634,7 @@ async function library(){
   const latestHref = latest
     ? (latestChapter ? '/leer/' + encodeURIComponent(latest.s.slug) + '/' + latestChapter.num
       : '/serie/' + encodeURIComponent(latest.s.slug)) : '';
-  const latestCoverPath = latest?.s?.cover_path || latest?.s?.cover_thumb_path;
+  const latestCoverPath = latest?.s?.cover_thumb_path || latest?.s?.cover_path;
   const latestCover = latestCoverPath
     ? '<img src="' + esc(MED(latestCoverPath)) + '" alt="" loading="lazy" decoding="async">'
     : '<span class="lb-spotlight-fallback" aria-hidden="true">帯</span>';
@@ -653,10 +681,11 @@ async function library(){
   });
   const COVER = w => {
     const c=w.s.theme?.color || w.s.teams?.color || '#76592e';
-    const path=w.s.cover_path || w.s.cover_thumb_path;
+    const path=w.s.cover_thumb_path || w.s.cover_path;
     return path ? `<img src="${esc(MED(path))}" alt="" loading="lazy" decoding="async">`
       : `<span class="lb-cover-fallback" style="--c:${esc(c)}">${esc(w.s.short || w.s.title)}</span>`;
   };
+  let offlineIndex = null; // índice de descargas leído una vez por repintado
   const card = (w,k) => {
     const chapter=k==='pendientes' ? w.nextU : w.resume;
     const href=chapter ? '/leer/'+encodeURIComponent(w.s.slug)+'/'+chapter.num : '/serie/'+encodeURIComponent(w.s.slug);
@@ -678,8 +707,8 @@ async function library(){
         </div>
         <a class="lb-card-cta" href="${esc(href)}">${done?'Ver la obra':pending?'Leer siguiente capítulo':'Continuar leyendo'}</a>
         <div class="lb-offline-actions" role="group" aria-label="Lecturas sin conexión de ${esc(w.s.title)}">
-          ${offlineDownloads.button({slug:w.s.slug,scope:'series'})}
-          ${chapter ? offlineDownloads.button({slug:w.s.slug,scope:'chapter',num:chapter.num}) : ''}
+          ${offlineDownloads.button({slug:w.s.slug,scope:'series',saved:offlineIndex})}
+          ${chapter ? offlineDownloads.button({slug:w.s.slug,scope:'chapter',num:chapter.num,saved:offlineIndex}) : ''}
         </div>
         ${w.tot ? `<button type="button" class="lb-read-toggle${caughtUp?' is-read':''}" data-read-work="${esc(w.s.id)}" data-read-mark="${caughtUp?'0':'1'}" aria-label="${caughtUp?'Desmarcar capítulos leídos':'Marcar capítulos disponibles como leídos'}: ${esc(w.s.title)}">${caughtUp?'↶ Desmarcar lectura':'✓ Marcar disponibles leídos'}</button>` : ''}
         <span class="lb-card-sub">${done && !w.translationCompleted ? 'Has leído todo lo disponible; si se publica algo nuevo, volverá a pendientes.' : 'Puedes marcar lo publicado sin cambiar dónde pausaste.'}</span>
@@ -779,9 +808,7 @@ async function library(){
       undoState=null;
       // Una operación por lotes puede fallar a la mitad: usar el estado real del servidor.
       try {
-        const {data}=await readPages((from,to)=>sb.from('read_chapters')
-          .select('chapter_id,read_at,chapters!inner(series_id,deleted_at)')
-          .eq('user_id',uid).is('chapters.deleted_at',null).order('chapter_id').range(from,to));
+        const {data}=await loadLibraryReadRows(uid);
         if(live()){readRows=data;refreshReadViews();}
       }catch(e){if(live())void library();}
       if(live()){renderUndo();toast('No se pudo completar el cambio. Comprueba tu biblioteca e inténtalo de nuevo.');}
@@ -832,6 +859,7 @@ async function library(){
       sort.value=defaultOrder;
       const repaint=()=>{
         const filtered=selectLibraryItems(L[tab],{query:input.value,order:sort.value,tab});
+        offlineIndex=readOfflineIndex();
         box.querySelector('#lb-match-count').textContent=`${filtered.length} de ${L[tab].length} obras`;
         results.innerHTML=filtered.length ? `<div class="lb-grid">${filtered.map(w=>card(w,tab)).join('')}</div>`
           : `<div class="lb-empty"><span>${L[tab].length?'No hay resultados con esta búsqueda.':EMPTY[tab]}</span>${L[tab].length?'<button type="button" class="btn ghost" id="lb-reset">Limpiar búsqueda</button>':'<a class="btn ghost" href="/catalogo">Explorar el catálogo</a>'}</div>`;
@@ -852,7 +880,10 @@ async function library(){
           finally{b.disabled=false;}
         });
       };
-      input.oninput=repaint;sort.onchange=repaint;repaint();
+      // Esperar a que se deje de teclear; el contador y las tarjetas se pintan una sola vez.
+      let typing=0;
+      input.oninput=e=>{clearTimeout(typing);if(!e.isTrusted)return repaint();typing=setTimeout(()=>{if(live()&&input.isConnected)repaint();},120);};
+      sort.onchange=repaint;repaint();
     } else if(tab==='estanterias'||tab==='listas'){
       try { await (await cl()).libraryTab(CTX(), tab==='listas'?'list':'shelf', box); }
       catch(e){ box.innerHTML='<div class="lb-empty">Las estanterías y listas aún no están disponibles.</div>'; }
@@ -882,7 +913,9 @@ async function library(){
       box.querySelectorAll('[data-unf]').forEach(b=>b.onclick=async()=>{
         if(!await confirmObi('¿Dejar de seguir esta obra?'))return;
         b.disabled=true;
-        try{const {error}=await sb.from('follows').delete().eq('user_id',uid).eq('series_id',b.dataset.unf);if(error)throw error;toast('Ya no sigues esta obra');if(live())library();}
+        try{const {error}=await sb.from('follows').delete().eq('user_id',uid).eq('series_id',b.dataset.unf);if(error)throw error;toast('Ya no sigues esta obra');
+          // Sin volver a descargar la biblioteca: quitar la obra seguida y recalcular las estanterías.
+          if(live()){fol=fol.filter(x=>x.series_id!==b.dataset.unf);refreshReadViews();}}
         catch(e){b.disabled=false;toast('No se pudo dejar de seguir la obra.');}
       });
     } else if(tab==='offline') {
