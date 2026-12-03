@@ -499,7 +499,7 @@ export function createReader(ctx){
     if (!b) { app.innerHTML = '<h1>Sin conexión</h1><p>Este capítulo no está descargado. <a href="/descargas">Ver mis descargas</a></p>'; return; }
     const p = effective(ch.volume_id);
     S.mounted = [ch]; S.active = ch; S.activeOwner = openingUser; S.annots = []; S.lastY = null; trackView(ch);
-    const more = `<button class="btn ghost" data-act="coms">Comentarios</button><button class="btn ghost" data-act="notes">Anotaciones</button><button class="btn ghost" data-act="find" title="Buscar en el capítulo · Ctrl+F">Buscar</button><button class="btn ghost" data-act="offline">${isVolOffline(ch) ? 'Quitar volumen del dispositivo' : 'Guardar volumen sin conexión'}</button>`;
+    const more = `<button class="btn ghost" data-act="coms">Comentarios</button><button class="btn ghost" data-act="notes">Anotaciones</button><button class="btn ghost" data-act="find" title="Buscar en el capítulo · Ctrl+F">Buscar</button><button class="btn ghost" data-act="offline">${isVolOffline(ch) ? 'Quitar volumen del dispositivo' : 'Guardar volumen en este dispositivo'}</button>`;
     app.innerHTML = `<div class="rd" data-layout="${p.layout === 'paged' ? 'paged' : 'scroll'}" data-theme="${p.theme}" data-width="${p.width}" data-lh="${p.lh}" data-align="${p.align}" data-para="${p.para}" data-font="${p.font}" data-controls="${p.controls === 'fijo' ? 'fijo' : 'deslizable'}" style="--rs:${p.size}px">
       <nav class="rd-bar">
         <span class="rd-where"><a href="/serie/${esc(slug)}" class="rd-back" title="${esc(S.series.title)}">‹ ${esc(S.series.title)}</a><button type="button" class="rd-left mono" data-act="left" title="Toca para cambiar entre tiempo restante, avance del capítulo y del volumen"></button></span>
@@ -1092,12 +1092,12 @@ export function createReader(ctx){
     const btns = [...document.querySelectorAll('[data-act="offline"]')];
     const btn = { set textContent(t){ btns.forEach(b => b.textContent = t); }, set disabled(v){ btns.forEach(b => b.disabled = v); } };
     if (idx[key]) {
-      try { await removeVolume(key); btn.textContent = 'Guardar volumen sin conexión'; toast('Volumen ' + ch.vol + ' eliminado del dispositivo'); }
+      try { await removeVolume(key); btn.textContent = 'Guardar volumen en este dispositivo'; toast('Volumen ' + ch.vol + ' eliminado del dispositivo'); }
       catch (e) { toast('No se pudo borrar el volumen: ' + (e?.message || 'error de almacenamiento')); }
       return;
     }
-    if (!navigator.onLine) return toast('Conéctate a internet para guardar el volumen y leerlo después sin conexión');
-    if (!('caches' in window)) return toast('Tu navegador no permite guardar sin conexión');
+    if (!navigator.onLine) return toast('Conéctate a internet para guardar el volumen en este dispositivo y leerlo después sin internet');
+    if (!('caches' in window)) return toast('Tu navegador no permite guardar lecturas en este dispositivo');
     btn.disabled = true;
     const list = S.chapters.filter(c => c.vol === ch.vol);
     const assets = new Set(), inserted = new Set(), insertedChapters = new Set();
@@ -1137,7 +1137,7 @@ export function createReader(ctx){
       localStorage.setItem(OFF_INDEX, JSON.stringify(idx));
       complete = true;
       btn.textContent = 'Quitar volumen del dispositivo';
-      toast(`Volumen ${ch.vol} listo para leer sin conexión`);
+      toast(`Volumen ${ch.vol} listo para leer sin internet`);
       if (typeof Event !== 'undefined') document.dispatchEvent?.(new Event('obi-offline-change'));
       navigator.storage?.persist?.().catch(() => {});
     } catch (e) {
@@ -1149,10 +1149,10 @@ export function createReader(ctx){
           try { if (previousMeta) await c.put(metaKey, previousMeta); else await c.delete(metaKey); } catch {}
         }
       }
-      toast('No se pudo guardar sin conexión. Intenta de nuevo: ' + (e?.message || 'sin espacio o sin conexión'));
+      toast('No se pudo guardar en este dispositivo. Intenta de nuevo: ' + (e?.message || 'sin espacio o sin conexión'));
     } finally {
       btn.disabled = false;
-      if (!complete) btn.textContent = 'Guardar volumen sin conexión';
+      if (!complete) btn.textContent = 'Guardar volumen en este dispositivo';
     }
   }
   async function removeVolume(key){
@@ -1172,7 +1172,7 @@ export function createReader(ctx){
   }
   function offlineList(){
     const items = Object.entries(offIndex()).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
-    if (!items.length) return '<p class="off-empty">Todavía no tienes descargas en este dispositivo. Puedes guardar novelas, volúmenes o capítulos desde Obras y Mi biblioteca, o un volumen desde el lector.</p>' + ((navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) && /iphone|ipad|ipod|macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 0 ? '<p class="off-empty off-empty-note">En iPhone y iPad la app instalada guarda sus descargas aparte de Safari: lo que guardaste desde Safari no aparece aquí. Guárdalo de nuevo desde la app para leer sin conexión.</p>' : '');
+    if (!items.length) return '<p class="off-empty">Todavía no tienes descargas en este dispositivo. Puedes guardar obras, volúmenes o capítulos desde Obras y Mi biblioteca, o un volumen desde el lector.</p>' + ((navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) && /iphone|ipad|ipod|macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 0 ? '<p class="off-empty off-empty-note">En iPhone y iPad la app instalada guarda sus descargas aparte de Safari: lo que guardaste desde Safari no aparece aquí. Guárdalo de nuevo desde la app para leer sin conexión.</p>' : '');
     return `<div class="off-list">${items.map(([k, it]) => { let pos = null; try { pos = JSON.parse(localStorage.getItem(posKey(k.split(':')[0]))); } catch {}
       const here = pos && it.nums.includes(pos.num) ? pos.num : null, n = it.nums.length;
       return `<div class="off-it"><span><b>${esc(it.title)}</b><small>${it.kind === 'chapter' ? 'Capítulo ' + it.nums[0] + ' · Volumen ' + it.vol : 'Volumen ' + it.vol + ' · ' + n + (n === 1 ? ' capítulo' : ' capítulos')} · guardado ${new Date(it.at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</small></span><a class="btn" href="/leer/${esc(it.slug)}/${here || it.nums[0]}">${here ? 'Continuar · cap. ' + here : 'Empezar a leer'}</a><button class="btn ghost" data-off="${esc(k)}">Borrar</button></div>`; }).join('')}</div><p class="mono" id="off-space"></p>`;

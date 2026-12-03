@@ -99,7 +99,8 @@ try {
   assert.match(ui,/offlineButton\(\{slug:s\.slug,scope:'chapter'/);
   assert.match(reader,/otherChapterKeys/,'Borrar un volumen no puede borrar otro capítulo compartido');
   assert.match(reader,/it\.kind === 'chapter'/,'La lista sin conexión distingue capítulos');
-  assert.match(reader,/Guardar volumen sin conexión/,'El lector debe nombrar el alcance del guardado local');
+  assert.match(reader,/Guardar volumen en este dispositivo/,'El lector debe nombrar el alcance del guardado local');
+  assert.doesNotMatch(reader,/Guardar volumen sin conexión/,'El lector y la ficha deben usar el mismo nombre para guardar en el dispositivo');
   assert.match(reader,/Quitar volumen del dispositivo/,'La acción de eliminar debe distinguirse del guardado');
   // Dic 2026: dos nombres que no se confunden: «Archivos del equipo» (EPUB/PDF externos) y «Guardar … en este dispositivo».
   assert.match(ui,/Archivos del equipo · /,'Los archivos externos deben nombrarse como del equipo, no como guardado local');
