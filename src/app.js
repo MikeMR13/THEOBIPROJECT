@@ -259,7 +259,9 @@ function render(){
 async function offlinePage(){
   const on = navigator.onLine; lbCss();
   app.classList.add('obi-downloads-page');
-  app.innerHTML = `<div class="ui-cath"><div><h1>Mis descargas</h1><p>${on ? 'Capítulos y volúmenes guardados en este dispositivo para leer sin internet.' : 'Puedes seguir leyendo lo que guardaste sin conexión. El resto de la biblioteca vuelve cuando tengas internet.'}</p><p class="mono" style="font-size:12px;color:var(--mute)">${savedDownloadSummary()}</p></div><span class="kj" aria-hidden="true">${on ? '保存' : '圏外'}</span></div><div id="off"><p class="mono" role="status">Preparando lecturas guardadas…</p></div>${on ? `<p style="margin-top:18px"><button class="btn ghost" type="button" data-install ${canInstall() ? '' : 'hidden'}>Instalar la app para leer sin conexión</button></p>` : '<p style="margin-top:18px"><button class="btn ghost" id="off-retry">Reintentar conexión</button></p>'}`;
+  // Volver a Mi biblioteca solo con cuenta y con internet (sin red, la biblioteca no puede cargarse).
+  const back = on && user ? '<a class="btn ghost obi-downloads-back" href="/biblioteca"><span aria-hidden="true">←</span> Volver a Mi biblioteca</a>' : '';
+  app.innerHTML = `${back}<div class="ui-cath"><div><h1>Mis descargas</h1><p>${on ? 'Capítulos y volúmenes guardados en este dispositivo para leer sin internet.' : 'Puedes seguir leyendo lo que guardaste sin conexión. El resto de la biblioteca vuelve cuando tengas internet.'}</p><p class="mono" style="font-size:12px;color:var(--mute)">${savedDownloadSummary()}</p></div><span class="kj" aria-hidden="true">${on ? '保存' : '圏外'}</span></div><div id="off"><p class="mono" role="status">Preparando lecturas guardadas…</p></div>${on ? `<p style="margin-top:18px"><button class="btn ghost" type="button" data-install ${canInstall() ? '' : 'hidden'}>Instalar la app para leer sin conexión</button></p>` : '<p style="margin-top:18px"><button class="btn ghost" id="off-retry">Reintentar conexión</button></p>'}`;
   const slot = app.querySelector('#off'), path = location.pathname;
   $('#off-retry')?.addEventListener('click', () => navigator.onLine ? render() : toast('Todavía sin conexión'));
   const reader = await rd(); // El Service Worker conserva el lector para modo avión.
@@ -389,6 +391,9 @@ const LB_CSS = `
 .st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:14px 0}.st-k{padding:16px;border:1px solid #2f2a20;background:#16140f;display:grid;gap:4px}.st-k b{font-family:'Shippori Mincho B1',serif;font-size:32px;font-weight:500;color:var(--gold);line-height:1}.st-k span{font-size:13px;color:#a89f8a}
 .st-gen{display:grid;gap:8px;max-width:520px}.st-gen div{display:grid;grid-template-columns:140px minmax(0,1fr) 40px;gap:10px;align-items:center;font-size:14px}.st-gen i{height:8px;background:var(--gold)}.st-gen small{font-family:'IBM Plex Mono',monospace;color:#a89f8a;text-align:right}
 
+/* Mis descargas: regreso visible a Mi biblioteca. */
+.obi-downloads-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0 0 16px;padding:9px 14px;text-decoration:none}
+.obi-downloads-back:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 /* Mi biblioteca: el mismo lenguaje editorial de Inicio y Ranking, con portadas completas. */
 .lb-tabs{position:relative;flex-wrap:nowrap;align-items:stretch;scrollbar-width:thin;scrollbar-color:#67512e transparent;scroll-padding-inline:12px;margin-bottom:8px}
 .lb-tabs a{white-space:nowrap;gap:7px;min-height:48px}.lb-tabs a:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
