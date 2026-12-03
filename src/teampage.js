@@ -224,7 +224,7 @@ function patternURL(p, c){
 export const palette = d => d.bg === 'propio' ? { ...d.custom, mu: mix(d.custom.fg, d.custom.bg, .38), ln: mix(d.custom.fg, d.custom.bg, .82) } : BGS[d.bg];
 export const textContrast = d => { const B = palette(d); return contrast(B.fg, B.bg); };
 // Se ajusta solo el color visual, sin modificar los datos del tema guardado.
-const legibleText = (color, bg) => {
+export const legibleText = (color, bg) => {
   if (contrast(color, bg) >= 4.5) return color;
   const target = contrast('#0d0c0a', bg) > contrast('#ffffff', bg) ? '#0d0c0a' : '#ffffff';
   let low = 0, high = 1;

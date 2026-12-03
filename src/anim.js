@@ -20,7 +20,7 @@ export const SEASONS = {
   obon: { l: 'Obon', g: 'jp', w: ['08-13', '08-16'], bg: 'oscuro', ac: '#f2a33a', p: 'faroles', pat: 'nami', m: 'farol', c2: '#c8321f' },
   tsukimi: { l: 'Tsukimi', g: 'jp', d: Y({ 2026: '09-25', 2027: '09-15', 2028: '10-03', 2029: '09-22' }, 2, 1), bg: 'oscuro', ac: '#e9d9a6', p: 'polvo', pat: 'nami', m: 'luna', c2: '#c9b98a' },
   shichigosan: { l: 'Shichi-Go-San', g: 'jp', w: ['11-13', '11-15'], bg: 'claro', ac: '#c8102e', p: 'confeti', pat: 'yagasuri', m: 'abanico', c2: '#f2c230' },
-  seollal: { l: 'Seollal', g: 'kr', d: Y({ 2026: '02-17', 2027: '02-07', 2028: '01-26', 2029: '02-13' }), bg: 'claro', ac: '#2f6fb5', p: 'chispas', pat: 'shima', m: 'flor', c2: '#d6283a' },
+  seollal: { l: 'Seollal', g: 'kr', d: Y({ 2026: '02-17', 2027: '02-07', 2028: '01-27', 2029: '02-13' }), bg: 'claro', ac: '#2f6fb5', p: 'chispas', pat: 'shima', m: 'flor', c2: '#d6283a' },
   chuseok: { l: 'Chuseok', g: 'kr', d: Y({ 2026: '09-25', 2027: '09-15', 2028: '10-03', 2029: '09-22' }), bg: 'oscuro', ac: '#e9b44c', p: 'luciernagas', pat: 'nami', m: 'luna', c2: '#c4612b' },
   dano: { l: 'Dano', g: 'kr', d: Y({ 2026: '06-19', 2027: '06-09', 2028: '05-28', 2029: '06-16' }, 1, 0), bg: 'claro', ac: '#3f8f5a', p: 'hojas', pat: 'tatewaku', m: 'hoja', c2: '#f2c230' },
   buda: { l: 'Día de Buda', g: 'kr', d: Y({ 2026: '05-24', 2027: '05-13', 2028: '05-02', 2029: '05-20' }, 3, 0), bg: 'oscuro', ac: '#f29fb5', p: 'faroles', pat: 'shippo', m: 'loto', c2: '#f2c230' },
@@ -30,6 +30,14 @@ export const SEASONS = {
   otono: { l: 'Otoño', g: 'est', bg: 'sepia', ac: '#c4612b', p: 'hojas', pat: 'washi', m: 'hoja', c2: '#8a3a1a' },
   invierno: { l: 'Invierno', g: 'est', bg: 'oscuro', ac: '#a9c7e8', p: 'nieve', pat: 'same', m: 'copo', c2: '#ffffff' }
 };
+// Pascua se calcula (Computus gregoriano): no depende de Calendarific ni caduca en 2029.
+export function easter(y){
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+{ const y0 = new Date().getFullYear(); for (let y = Math.min(2026, y0 - 1); y <= y0 + 10; y++) SEASONS.pascua.d.years[y] ??= easter(y); }
 export const SGROUPS = { occ: 'Occidentales y latinas', jp: 'Japonesas', kr: 'Coreanas', est: 'Estaciones del año' };
 const md = d => String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function inWindow(s, date){
@@ -50,6 +58,12 @@ export function activeSeason(S, date = new Date()){
   for (const [k, s] of Object.entries(SEASONS)) if (s.g !== 'est' && S.auto?.includes(k) && inWindow(s, date)) return k;
   const e = seasonOf(date, S.hemi);
   return S.auto?.includes(e) ? e : null;
+}
+// Festividades automáticas que coinciden con la que gana ese día. No se ocultan: se muestran juntas
+// (p. ej. «Tsukimi · Chuseok», misma luna). Con tema manual no hay festividades compartidas.
+export function coSeasons(S, key, date = new Date()){
+  if (!S || S.manual || !SEASONS[key] || SEASONS[key].g === 'est') return [];
+  return Object.entries(SEASONS).filter(([k, s]) => k !== key && s.g !== 'est' && S.auto?.includes(k) && inWindow(s, date)).map(([k]) => k);
 }
 
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
