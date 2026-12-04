@@ -4,6 +4,8 @@ import {shareMenuPosition} from './share-placement.js?v=1';
 // Menú unificado para enlaces públicos; no altera el sistema de citas ni los carnets.
 const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const BASE_TITLE = 'El Obi del Lector';
+// Volúmenes editoriales: 1–999 con hasta un decimal (4.5), igual que volumes.num numeric(5,1).
+const validVol = n => Number.isFinite(n) && n >= 1 && n < 1000 && Math.abs(n * 10 - Math.round(n * 10)) < 1e-9;
 let wired = false;
 let floatingOwner = null, floatingPanel = null;
 let shareToastTimer = null;
@@ -155,7 +157,7 @@ function insertMenu() {
     document.querySelectorAll('.ui-series-page .ui-vol-book[data-vol-num]').forEach(book => {
       if (book.dataset.lock === '1') return;
       const vol = Number(book.dataset.volNum);
-      if (!Number.isInteger(vol) || vol < 1 || vol > 999) return;
+      if (!validVol(vol)) return;
       const title = (book.querySelector('h3')?.textContent || 'Volumen ' + vol).trim();
       const wrapper = document.createElement('div');
       wrapper.innerHTML = menu(currentURL() + '?vol=' + vol, title);
@@ -164,9 +166,9 @@ function insertMenu() {
       if (book.querySelector('.ui-v-heading')) { bindFloatingMenu(volumeShare); book.querySelector('.ui-v-heading').append(volumeShare); }
     });
     const chosen = Number(new URLSearchParams(location.search).get('vol'));
-    if (Number.isInteger(chosen) && chosen > 0 && chosen < 1000) {
+    if (validVol(chosen)) {
       document.getElementById('serie-tab-vols')?.click();
-      document.querySelector('.ui-vol-book[data-vol-num="' + chosen + '"]')?.scrollIntoView({ block: 'start' });
+      [...document.querySelectorAll('.ui-vol-book[data-vol-num]')].find(b => Number(b.dataset.volNum) === chosen)?.scrollIntoView({ block: 'start' });
     }
   }
 }

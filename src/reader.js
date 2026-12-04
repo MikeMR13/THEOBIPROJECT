@@ -996,9 +996,11 @@ export function createReader(ctx){
     return pn;
   }
   function tocHTML(){
-    const byVol = {}; S.chapters.forEach(c => (byVol[c.vol] ||= []).push(c));
+    // Map + orden numérico: en un objeto {} las claves enteras («1», «2») se enumeran antes que las decimales («4.5»),
+    // lo que mandaba los volúmenes 4.5, 9.5… al final del índice.
+    const byVol = new Map(); S.chapters.forEach(c => { const k = Number(c.vol); if (!byVol.has(k)) byVol.set(k, []); byVol.get(k).push(c); });
     const done = c => S.readSet?.has(c.id) || S.readMarked.has(c.id);
-    return Object.entries(byVol).map(([v, cs]) => `<h4>Volumen ${v}${volTitle(+v)}</h4>${cs.map(c => `<a href="/leer/${S.series.slug}/${c.num}" class="${c === S.active ? 'on' : ''}${done(c) ? ' rd-done' : ''}"${c === S.active ? ' aria-current="page"' : ''}><i class="rd-ok" aria-hidden="true">${done(c) ? '✓' : ''}</i><span>${esc(c.title)}</span>${c === S.active ? '<small class="rd-here">estás aquí</small>' : S.pos?.chapter_id === c.id ? '<small class="rd-here">te quedaste aquí</small>' : ''}</a>`).join('')}`).join('');
+    return [...byVol.entries()].sort((a, b) => a[0] - b[0]).map(([v, cs]) => `<h4>Volumen ${v}${volTitle(v)}</h4>${cs.map(c => `<a href="/leer/${S.series.slug}/${c.num}" class="${c === S.active ? 'on' : ''}${done(c) ? ' rd-done' : ''}"${c === S.active ? ' aria-current="page"' : ''}><i class="rd-ok" aria-hidden="true">${done(c) ? '✓' : ''}</i><span>${esc(c.title)}</span>${c === S.active ? '<small class="rd-here">estás aquí</small>' : S.pos?.chapter_id === c.id ? '<small class="rd-here">te quedaste aquí</small>' : ''}</a>`).join('')}`).join('');
   }
   function toc(){
     const pn = toggle({ kind: 'toc', body: tocHTML() }); if (!pn) return;
@@ -1008,7 +1010,7 @@ export function createReader(ctx){
     sb.from('read_chapters').select('chapter_id,chapters!inner(series_id)').eq('user_id', u.id).eq('chapters.series_id', S.series.id)
       .then(({ data, error }) => error ? sb.from('read_chapters').select('chapter_id').eq('user_id', u.id).in('chapter_id', S.chapters.slice(0, 250).map(c => c.id)).then(r => repaint(r.data)) : repaint(data));
   }
-  const volTitle = n => { const v = S.vols.find(x => x.num === n); return v?.title && v.title !== String(n) ? ' · ' + esc(v.title) : ''; };
+  const volTitle = n => { const v = S.vols.find(x => Number(x.num) === Number(n)); return v?.title && v.title !== String(n) ? ' · ' + esc(v.title) : ''; };
   function prefsPanel(){
     const ch = S.active, vid = ch.volume_id, p = effective(vid), scoped = !!S.remote.per_volume[vid];
     const opt = (k, list) => `<div class="rd-opt"><span class="mono">${list.label}</span><div>${list.o.map(([v, l]) => `<button data-k="${k}" data-v="${v}" class="${String(p[k]) === String(v) ? 'on' : ''}" aria-pressed="${String(p[k]) === String(v)}">${l}</button>`).join('')}</div></div>`;
