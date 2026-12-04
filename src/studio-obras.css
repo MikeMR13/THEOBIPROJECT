@@ -46,7 +46,7 @@
  .s2 .s2-work h2{font-size:17px;-webkit-line-clamp:3}
  .s2 .s2-work p,.s2 .s2-work .gn{display:none}
  .s2 .s2-work dl{grid-template-columns:repeat(2,minmax(0,1fr));padding:6px 0;gap:6px}
- .s2 .s2-work dt{font-size:9px}
+ .s2 .s2-work dt{font-size:12px}
  .s2 .s2-work dd{font-size:12px}
  .s2 .s2-work-primary{flex-wrap:wrap}
  .s2 .s2-work-primary .btn{flex:1 1 auto;white-space:normal;font-size:12px;padding:8px}
@@ -65,11 +65,11 @@
  .s2 .wk-tr .wk-row-more-content{max-width:100%;flex-wrap:wrap}
  .s2 .s2-quick a[href="/estudio/importar"]{font-size:0}
  .s2 .s2-quick a[href="/estudio/importar"]::after{content:"⇪ Importar";font-size:13px}
- .s2 .s2-team>span.s2-bib{font-size:11px}
+ .s2 .s2-team>span.s2-bib{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){.s2 .s2-work,.s2 .wk-row-more summary{transition:none}}
 
-.s2 .s2-work-alert{font:600 11px/1.4 'IBM Plex Mono',monospace;color:#efd68c;border-left:3px solid #d7a92c;padding-left:8px;overflow-wrap:anywhere}
+.s2 .s2-work-alert{font:600 12px/1.4 'IBM Plex Mono',monospace;color:#efd68c;border-left:3px solid #d7a92c;padding-left:8px;overflow-wrap:anywhere}
 .s2 .s2-works[data-view=table] .s2-work-alert{grid-column:1}
 .s2 .wk-publication-change{display:grid;gap:12px}
 .s2 .wk-publication-change>summary{list-style:none;padding:11px 14px;border:1px solid #5b4c32;background:#201b13;color:var(--paper);cursor:pointer;font-weight:600}
@@ -104,8 +104,8 @@
 .s2 .srp-result:last-child{border-bottom:0}
 .s2 .srp-result:hover,.s2 .srp-result:focus-visible{background:#302819;outline:2px solid var(--gold);outline-offset:-2px}
 .s2 .srp-title{display:block;font-size:13px;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.s2 .srp-result small{display:block;color:#c6b99e;font:11px/1.4 'IBM Plex Mono',monospace;overflow-wrap:anywhere}
-.s2 .srp-status{margin:7px 0 0;font-size:11px;line-height:1.5;color:#c6b99e}
+.s2 .srp-result small{display:block;color:#c6b99e;font:12px/1.4 'IBM Plex Mono',monospace;overflow-wrap:anywhere}
+.s2 .srp-status{margin:7px 0 0;font-size:12px;line-height:1.5;color:#c6b99e}
 .s2 .srp-empty{margin:0;padding:13px;line-height:1.5}
 .s2 .srp-error{padding:10px;border-left:3px solid #f59e7a;color:#f59e7a}
 @media(max-width:700px){.s2 .wf-rel-controls{grid-template-columns:minmax(0,1fr)}.s2 .wk-rel-add{gap:10px}.s2 .srp-results{max-height:240px}}
@@ -113,16 +113,16 @@
 .s2 .srp-selected-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid #453923;background:#1d1811;min-width:0}
 .s2 .srp-selected-info{display:grid;gap:4px;min-width:0}
 .s2 .srp-selected-info b{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
-.s2 .srp-selected-info small{font-size:11px;color:#bdb39f;overflow-wrap:anywhere}
+.s2 .srp-selected-info small{font-size:12px;color:#bdb39f;overflow-wrap:anywhere}
 .s2 .srp-selected-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .s2 .srp-selected-actions select{max-width:190px;min-width:0;min-height:40px}
 .s2 .wf-rel-item>span{display:grid;gap:4px;overflow-wrap:anywhere}
 .s2 .wf-rel-item>span b{font-weight:600}
-.s2 .wf-rel-item>span small{font-size:11px;color:#bdb39f}
+.s2 .wf-rel-item>span small{font-size:12px;color:#bdb39f}
 @media(max-width:640px){.s2 .srp-selected-row{grid-template-columns:minmax(0,1fr)}.s2 .srp-selected-actions select{max-width:100%;flex:1 1 130px}}
 
 .s2 .srp-save{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:8px}
-.s2 .srp-save small{font-size:11px;line-height:1.45;color:#c6b99e}
+.s2 .srp-save small{font-size:12px;line-height:1.45;color:#c6b99e}
 @media(max-width:640px){.s2 .srp-save .btn{flex:1 1 100%}}
 
 
@@ -131,7 +131,7 @@
 .s2 .srp-save-message:empty{display:none}
 .s2 .srp-save-message[data-error="true"]{border-left-color:#f59e7a;background:#342019;color:#ffddc8}
 
-.s2 .srp-select-action{justify-self:start;margin-top:2px;color:#f2c230;font:600 11px/1.4 'IBM Plex Mono',monospace}
+.s2 .srp-select-action{justify-self:start;margin-top:2px;color:#f2c230;font:600 12px/1.4 'IBM Plex Mono',monospace}
 
 /* Fase 2: comunicar estados de preestreno sin confundirlos con obras publicadas. */
 .s2 .s2-prelaunch-badge{display:inline-flex;align-items:center;min-height:25px;padding:3px 8px;border:1px solid #79a4c7;background:rgba(70,125,178,.13);color:#a9dbff;font:700 11px/1.3 'IBM Plex Mono',monospace;white-space:normal}
@@ -143,12 +143,12 @@
 .s2 .s2-pre-metrics{margin:0 0 18px;padding:16px;border:1px solid #5a4c31;background:#17140f;min-width:0}
 .s2 .s2-pre-metrics-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .s2 .s2-pre-metrics-head h2{margin:0;font-size:17px;color:#f3ecd9}
-.s2 .s2-pre-metrics-head>span{font-size:11px;color:#a9dbff}
+.s2 .s2-pre-metrics-head>span{font-size:12px;color:#a9dbff}
 .s2 .s2-pre-metrics-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
 .s2 .s2-pre-metrics-grid>div{min-width:0;padding:12px;border:1px solid #453b2a;background:#211b13}
-.s2 .s2-pre-metrics dt{font-size:11px;color:#c2b9aa}
+.s2 .s2-pre-metrics dt{font-size:12px;color:#c2b9aa}
 .s2 .s2-pre-metrics dd{font-size:25px;font-weight:700;font-variant-numeric:tabular-nums;color:#f2c230;margin:4px 0 0;overflow-wrap:anywhere}
-.s2 .s2-pre-metrics p{font-size:11px;line-height:1.5;color:#c8bda9;margin:0}
+.s2 .s2-pre-metrics p{font-size:12px;line-height:1.5;color:#c8bda9;margin:0}
 @media(max-width:520px){.s2 .s2-pre-metrics{padding:12px}.s2 .s2-pre-metrics-grid{grid-template-columns:1fr;gap:7px}.s2 .s2-pre-metrics-grid>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px}.s2 .s2-pre-metrics dd{font-size:20px;margin:0}}
 
 @media(min-width:521px) and (max-width:900px){.s2 .s2-pre-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -158,7 +158,7 @@
 .s2 .s2-pre-funnel{min-width:0;margin:0 0 22px;padding:18px;background:#131b21;border:1px solid #395164}
 .s2 .s2-pre-funnel-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:16px}
 .s2 .s2-pre-funnel-head h2{margin:0;color:#e6f3fb;font-size:clamp(17px,2vw,21px);line-height:1.3}
-.s2 .s2-pre-funnel-head .mono{font-size:11px;color:#a9cee9}
+.s2 .s2-pre-funnel-head .mono{font-size:12px;color:#a9cee9}
 .s2 .s2-pre-funnel-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}
 .s2 .s2-pre-funnel-stage{min-width:0;padding:12px;background:#17242d;border:1px solid #354b59}
 .s2 .s2-pre-funnel-stage-label{display:flex;justify-content:space-between;align-items:start;gap:8px;flex-wrap:wrap;color:#e2ecf1;font-size:12px;line-height:1.45}
@@ -167,7 +167,7 @@
 .s2 .s2-pre-funnel-track>span{display:block;height:100%;background:#8ebddc;max-width:100%}
 .s2 .s2-pre-funnel-stage-followers .s2-pre-funnel-track>span{background:#e1be72}
 .s2 .s2-pre-funnel-stage-reminders .s2-pre-funnel-track>span{background:#a4c9a7}
-.s2 .s2-pre-funnel-stage-sub{display:block;font-size:11px;color:#c2cfdb;line-height:1.4}
+.s2 .s2-pre-funnel-stage-sub{display:block;font-size:12px;color:#c2cfdb;line-height:1.4}
 .s2 .s2-pre-funnel-guide{margin:12px 0 18px;padding:10px 12px;border-left:3px solid #e1be72;background:#1b2530;font-size:12px;line-height:1.6;color:#f1e6d6}
 .s2 .s2-pre-funnel h3{font-size:15px;color:#e2ecf1;margin:18px 0 10px}
 .s2 .s2-pre-funnel-table-wrap{max-width:100%;overflow-x:auto;border:1px solid #395164;scrollbar-width:thin}
@@ -179,5 +179,5 @@
 .s2 .s2-pre-funnel-table tbody a{color:#c2dbef;text-decoration:underline;text-underline-offset:3px}
 .s2 .s2-pre-funnel-table tbody tr:nth-child(even){background:#192731}
 .s2 .s2-pre-funnel-table tbody td{font-variant-numeric:tabular-nums;color:#e7e2d7}
-.s2 .s2-pre-funnel-note{font-size:11px;color:#c9d4dc;line-height:1.6;margin:12px 0 0}
+.s2 .s2-pre-funnel-note{font-size:12px;color:#c9d4dc;line-height:1.6;margin:12px 0 0}
 @media(max-width:720px){.s2 .s2-pre-funnel{padding:12px}.s2 .s2-pre-funnel-stages{grid-template-columns:1fr}.s2 .s2-pre-funnel-stage{padding:10px}.s2 .s2-pre-funnel-head{margin-bottom:12px}}

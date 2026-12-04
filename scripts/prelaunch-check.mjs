@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const studio = read('src/studio.js');
+const studio = read('src/studio.js') + '\n' + read('src/studio-usability.js'); // la barra del volumen vive en studio-usability.js
 const agenda = read('src/agenda.js');
 const ui = read('src/ui.js');
 const preview = read('src/prelaunch.js');

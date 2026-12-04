@@ -50,6 +50,8 @@ const whitelist = new Map([
  ['/studio.css','src/studio.css'],
  ['/studio-productivity.css','src/studio-productivity.css'],
  ['/studio-obras.css','src/studio-obras.css'],
+ ['/studio-usability.css','src/studio-usability.css'],
+ ['/studio-usability.js','src/studio-usability.js'],
  ['/reader-a11y.css','src/reader-a11y.css'],
  ['/studio-editor.js','src/studio-editor.js'],
  ['/editorial-advanced-editor.js','src/editorial-advanced-editor.js'],

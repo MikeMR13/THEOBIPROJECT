@@ -285,6 +285,8 @@ jobs:
         run: node scripts/patreon-responsive-browser-check.mjs
       - name: Estudio Fase 3 — navegación y módulos complementarios
         run: npm run studio-visual-phase3-check
+      - name: Estudio — usabilidad (barra del volumen, letra 12 px, Para hoy, esqueletos)
+        run: npm run studio-usability-check
       - name: Validar compilación Preview aislada
         run: VERCEL_ENV=preview OBI_SUPABASE_URL=https://obi-qa-backend.invalid OBI_SUPABASE_PUBLISHABLE_KEY=sb_publishable_qa_mock_not_connected npm run build && npm run preview-isolation-check
       - name: Fase 7 comprobar artefactos de candidato y backend aislado
