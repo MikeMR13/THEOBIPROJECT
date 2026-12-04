@@ -18,7 +18,7 @@ export default async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store');
   if(!paramsAllowed.has(kind) || (kind!=='home' && !validSlug(slug)) ||
     (kind==='leer' && !/^[1-9]\d{0,7}$/.test(chapter)) ||
-    (kind==='serie' && vol && !/^[1-9]\d{0,2}$/.test(vol)) ||
+    (kind==='serie' && vol && !/^[1-9]\d{0,2}(?:\.\d)?$/.test(vol)) ||
     q.has('vista') || q.has('preview') || q.has('token'))return fail(res,404);
   // El contenido se valida exactamente como las páginas SSR: publicación, acceso,
   // fecha de apertura, equipo privado, prohibición de compartir +18 y noindex.

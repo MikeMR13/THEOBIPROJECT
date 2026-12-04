@@ -144,7 +144,7 @@ export async function publicData(kind, slug, chapter, volume, origin) {
       cardKicker: 'Novela ligera' + (nv ? ' · ' + nv + (nv === 1 ? ' volumen' : ' volúmenes') : '')};
     if (kind === 'serie') {
       if (!volume) return base;
-      if (!/^\d{1,3}$/.test(volume) || Number(volume) < 1) return null;
+      if (!/^[1-9]\d{0,2}(?:\.\d)?$/.test(volume) || Number(volume) < 1) return null;
       const v = await query('volumes', {
         series_id: 'eq.' + s.id, num: 'eq.' + String(Number(volume)),
         status: 'eq.published', access: 'eq.public', deleted_at: 'is.null',
@@ -153,7 +153,7 @@ export async function publicData(kind, slug, chapter, volume, origin) {
       if (!v || !publishable(v) || !validPublishedTime(v.published_at)) return null;
       const name = s.title + ' · Volumen ' + v.num;
       return { type: 'Book', noindex: base.noindex, credits: base.credits, cardTitle: s.title,
-        cardKicker: 'Volumen ' + v.num, cardSub: v.title && !/^(vol(umen)?\.?\s*)?\d+$/i.test(String(v.title).trim()) ? plain(v.title) : '', author: s.author || '', genres: s.genres || [], title: name + ' — ' + SITE,
+        cardKicker: 'Volumen ' + v.num, cardSub: v.title && !/^(vol(umen)?\.?\s*)?\d+(?:[.,]\d)?$/i.test(String(v.title).trim()) ? plain(v.title) : '', author: s.author || '', genres: s.genres || [], title: name + ' — ' + SITE,
         description: limit(v.synopsis || ('Descubre el volumen ' + v.num + ' de ' + s.title + '.'), 170),
         image: media(v.cover_path || s.cover_path || s.cover_thumb_path, backend, origin),
         heading: name };
@@ -304,7 +304,7 @@ export default async function handler(req, res) {
   else if (kind === 'equipo') path = '/equipo/' + encodeURIComponent(slug);
   else if (kind === 'lector') path = '/lector/' + encodeURIComponent(slug);
   else return res.status(404).end();
-  const volumeKey = kind === 'serie' && /^\d{1,3}$/.test(volume) && Number(volume) > 0 ? String(Number(volume)) : '';
+  const volumeKey = kind === 'serie' && /^[1-9]\d{0,2}(?:\.\d)?$/.test(volume) && Number(volume) > 0 ? String(Number(volume)) : '';
   const canonical = origin + path + (volumeKey ? '?vol=' + volumeKey : '');
   let item = null, unavailable = false;
   try { item = await publicData(kind, slug, chapter, volume, origin); }
