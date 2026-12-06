@@ -1,6 +1,6 @@
-// Importaciones estáticas: el navegador descarga app, ui y reader a la vez (más modulepreload en index.html).
+// Importaciones estáticas: el navegador descarga app y ui a la vez (más modulepreload en index.html).
+// El lector (reader.js + blocks.js) se pide solo al abrir un capítulo, descargas o historial: el inicio no lo necesita.
 import { createClient } from '/supabase.js?v=1';
-import { createReader } from '/reader.js?v=18';
 import { createUI } from '/ui.js?v=45';
 import { attachPublicCredits, creditsHTML, installCreditImageFallback } from '/public-collaboration-credits.js?v=1';
 const { url, key } = window.OBI_CONFIG;
@@ -18,7 +18,7 @@ const PCTX = () => ({ ...CTX(), statsHTML, uploadAvatar, delBanner, setProfile: 
 let ST; const st = async () => ST ||= (await import('/studio.js?v=39')).createStudio(CTX());
 let AG; const ag = async () => AG ||= await import('/agenda.js?v=1');
 let AD; const ad = async () => AD ||= (await import('/admin.js?v=10')).createAdmin(CTX());
-let R; const rd = () => R ||= createReader(CTX());
+let R; const rd = () => R ||= import('/reader.js?v=18').then(m => m.createReader(CTX())).catch(e => { R = null; throw e; });
 let U; const ui = () => U ||= createUI(CTX());
 
 // Preferencias de pantalla (Accesibilidad) y lectores silenciados/bloqueados: se aplican al instante desde el almacenamiento local.
@@ -119,7 +119,7 @@ async function contBtn(force){
   }
   const b = CB.v, e = $('#ob-cont'); if (!e) return; if (!b) { e.hidden = true; return; }
   e.href = `/leer/${b.slug}/${b.num}`; e.title = `Continuar «${b.title}» · cap. ${b.num}`; e.setAttribute('aria-label', e.title);
-  if (navigator.onLine && !navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => rd().warm(b.slug, b.num)); // «Continuar» ya listo antes del clic
+  if (navigator.onLine && !navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => rd().then(r => r.warm(b.slug, b.num)).catch(() => {})); // «Continuar» ya listo antes del clic
   e.querySelector('b').textContent = b.title; e.querySelector('small').textContent = 'Continuar · cap. ' + b.num + (b.pct > 0.02 && b.pct < 0.98 ? ' · ' + Math.round(b.pct * 100) + ' %' : ''); e.hidden = false;
 }
 async function bell(){
@@ -155,10 +155,11 @@ addEventListener('obi-season', () => { afterRender(); });
 // Se dibuja la página sin esperar la temporada; afterRender la aplica cuando llega.
 function render(){ seasons().then(S => { S.clear(); S.load(sb); }); return render0().catch(e => { if (!navigator.onLine || /Failed to fetch|NetworkError|Load failed|network/i.test(e?.message || '')) return offlinePage(); throw e; }).then(r => { contBtn(); return afterRender(r); }); }
 // ---------- sin conexión ----------
-function offlinePage(){
+async function offlinePage(){
+  const r = await rd();
   const on = navigator.onLine; lbCss();
-  app.innerHTML = `<div class="ui-cath"><div><h1>${on ? 'Mis descargas' : 'Sin conexión'}</h1><p>${on ? 'Volúmenes guardados en este dispositivo para leer sin internet.' : 'Puedes seguir leyendo lo que descargaste. El resto de la biblioteca vuelve cuando tengas internet.'}</p></div><span class="kj" aria-hidden="true">${on ? '保存' : '圏外'}</span></div><div id="off">${rd().offlineList()}</div>${on ? `<p style="margin-top:18px"><button class="btn ghost" type="button" data-install ${canInstall() ? '' : 'hidden'}>Instalar la app para leer sin conexión</button></p>` : '<p style="margin-top:18px"><button class="btn ghost" id="off-retry">Reintentar conexión</button></p>'}`;
-  rd().bindOfflineList($('#off'), offlinePage);
+  app.innerHTML = `<div class="ui-cath"><div><h1>${on ? 'Mis descargas' : 'Sin conexión'}</h1><p>${on ? 'Volúmenes guardados en este dispositivo para leer sin internet.' : 'Puedes seguir leyendo lo que descargaste. El resto de la biblioteca vuelve cuando tengas internet.'}</p></div><span class="kj" aria-hidden="true">${on ? '保存' : '圏外'}</span></div><div id="off">${r.offlineList()}</div>${on ? `<p style="margin-top:18px"><button class="btn ghost" type="button" data-install ${canInstall() ? '' : 'hidden'}>Instalar la app para leer sin conexión</button></p>` : '<p style="margin-top:18px"><button class="btn ghost" id="off-retry">Reintentar conexión</button></p>'}`;
+  r.bindOfflineList($('#off'), offlinePage);
   $('#off-retry')?.addEventListener('click', () => navigator.onLine ? render() : toast('Todavía sin conexión'));
 }
 function netBanner(){
@@ -168,7 +169,7 @@ function netBanner(){
   delete b.dataset.on; b.innerHTML = 'Sin conexión · <a href="/descargas">ver mis descargas</a>';
 }
 addEventListener('offline', netBanner);
-addEventListener('online', () => { netBanner(); if (user) rd().syncPending().then(n => { if (n) toast('Tu progreso sin conexión ya se guardó en tu cuenta'); }); });
+addEventListener('online', () => { netBanner(); if (user) rd().then(r => r.syncPending()).then(n => { if (n) toast('Tu progreso sin conexión ya se guardó en tu cuenta'); }); });
 if (!navigator.onLine) netBanner();
 async function afterRender(){
   const S = await seasons(); await S.load(sb); const p = location.pathname; let m;
@@ -191,8 +192,8 @@ scrollTo(0, 0); document.body.classList.remove('in-studio');
 if (p === '/descargas' || (!navigator.onLine && !p.startsWith('/leer/'))) return offlinePage();
 if (p.startsWith('/estudio') || p === '/perfil' || p === '/preferencias' || p === '/solicitud') await meReady;
 if ((m = p.match(/^\/serie\/([\w-]+)$/))) return ui().series(m[1]);
-if ((m = p.match(/^\/leer\/([\w-]+)\/(\d+)$/))) return rd().open(m[1], +m[2]);
-if ((m = p.match(/^\/anotaciones\/([\w-]+)$/))) return rd().annotationsPage(m[1]);
+if ((m = p.match(/^\/leer\/([\w-]+)\/(\d+)$/))) return (await rd()).open(m[1], +m[2]);
+if ((m = p.match(/^\/anotaciones\/([\w-]+)$/))) return (await rd()).annotationsPage(m[1]);
 if ((m = p.match(/^\/equipo\/([\w-]+)$/))) return ui().team(m[1]);
 if ((m = p.match(/^\/lector\/([^/]+)$/))) return lector(decodeURIComponent(m[1]));
 if (p.startsWith('/estudio')) {
@@ -279,8 +280,8 @@ else if (tab === 'avisos') {
     const { error } = await sb.from('follows').update({ channels: ch }).eq('user_id', user.id).eq('series_id', i.dataset.av); if (error) { i.checked = !i.checked; return toast(error.message); } r.channels = ch; toast(i.checked ? 'Recibirás avisos de esta obra' : 'Ya no recibirás avisos de esta obra'); });
   box.querySelectorAll('[data-unf]').forEach(b => b.onclick = async () => { if (!confirm('¿Dejar de seguir esta obra?')) return; const { error } = await sb.from('follows').delete().eq('user_id', user.id).eq('series_id', b.dataset.unf); if (error) return toast(error.message); toast('Ya no sigues esta obra'); library(); });
 }
-else if (tab === 'offline') { box.innerHTML = `<div id="off">${rd().offlineList()}</div>`; rd().bindOfflineList($('#off'), library); }
-else { const hist = await rd().historyList(); box.innerHTML = hist.length ? `<div class="lb-h">${hist.map(h => `<a href="/leer/${h.chapters.series.slug}/${h.chapters.num}"><span class="mono">${new Date(h.opened_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</span><span>${esc(h.chapters.series.title)} · ${esc(h.chapters.title)}</span></a>`).join('')}</div>` : '<div class="lb-empty">Sin historial todavía.</div>'; }
+else if (tab === 'offline') { const r = await rd(); box.innerHTML = `<div id="off">${r.offlineList()}</div>`; r.bindOfflineList($('#off'), library); }
+else { const hist = await (await rd()).historyList(); box.innerHTML = hist.length ? `<div class="lb-h">${hist.map(h => `<a href="/leer/${h.chapters.series.slug}/${h.chapters.num}"><span class="mono">${new Date(h.opened_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</span><span>${esc(h.chapters.series.title)} · ${esc(h.chapters.title)}</span></a>`).join('')}</div>` : '<div class="lb-empty">Sin historial todavía.</div>'; }
 }
 const statsHTML = st => st ? `<div class="st-grid"><div class="st-k"><b>${(+st.chapters).toLocaleString('es-MX')}</b><span>capítulos leídos</span></div><div class="st-k"><b>${st.month}</b><span>en los últimos 30 días</span></div><div class="st-k"><b>${st.series}</b><span>obras empezadas</span></div><div class="st-k"><b>${st.finished}</b><span>obras terminadas</span></div><div class="st-k"><b>${st.following}</b><span>obras seguidas</span></div></div>
 ${(st.genres || []).length ? `<h3 style="margin:22px 0 10px">Géneros favoritos</h3><div class="st-gen">${st.genres.map(g => `<div><span>${esc(g.g)}</span><i style="width:${Math.max(4, Math.round(g.n / st.genres[0].n * 100))}%"></i><small>${g.n}</small></div>`).join('')}</div>` : ''}` : '';
@@ -452,9 +453,9 @@ $('#rqcancel')?.addEventListener('click', async () => { if (!confirm('¿Retirar 
 function notFound(){ app.innerHTML = '<h1>Esta página no está en el estante</h1><p><a href="/">Volver al inicio</a></p>'; }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 // precarga del capítulo al apuntar o tocar cualquier enlace al lector (Continuar, índice, fichas…)
-let warmT = 0; const warmOn = e => { const l = e.target.closest?.('a[href^="/leer/"]'); if (!l) return; const m = l.getAttribute('href').match(/^\/leer\/([\w-]+)\/(\d+(?:\.\d+)?)/); if (!m) return; clearTimeout(warmT); warmT = setTimeout(() => rd().warm(m[1], +m[2]), e.type === 'pointerover' ? 80 : 0); };
+let warmT = 0; const warmOn = e => { const l = e.target.closest?.('a[href^="/leer/"]'); if (!l) return; const m = l.getAttribute('href').match(/^\/leer\/([\w-]+)\/(\d+(?:\.\d+)?)/); if (!m) return; clearTimeout(warmT); warmT = setTimeout(() => rd().then(r => r.warm(m[1], +m[2])).catch(() => {}), e.type === 'pointerover' ? 80 : 0); };
 document.addEventListener('pointerover', warmOn, { passive: true }); document.addEventListener('touchstart', warmOn, { passive: true }); document.addEventListener('focusin', warmOn);
-addEventListener('load', () => setTimeout(() => { if (user && navigator.onLine) rd().syncPending(); }, 5000));
+addEventListener('load', () => setTimeout(() => { if (user && navigator.onLine) rd().then(r => r.syncPending()).catch(() => {}); }, 5000));
 let authEv = null;
 sb.auth.onAuthStateChange(ev => { if (ev !== 'INITIAL_SESSION') loadSession().then(() => ui().refreshBadge()); if (['SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED'].includes(ev) && authEv !== null) seasons().then(S => S.load(sb, true)).then(() => afterRender()); authEv = ev; });
 loadSession().then(() => {

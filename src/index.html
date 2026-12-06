@@ -13,15 +13,12 @@
 <meta name="apple-mobile-web-app-title" content="Obi">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://qfllthjpjuaztppvpsrk.supabase.co" crossorigin>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="modulepreload" href="/supabase.js?v=1">
 <link rel="modulepreload" href="/app.js?v=21">
 <link rel="modulepreload" href="/ui.js?v=45">
-<link rel="modulepreload" href="/reader.js?v=18">
-<link rel="modulepreload" href="/blocks.js?v=2">
-<link id="gf" media="print" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
-<link id="gf2" media="print" fetchpriority="low" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;800&family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/v1/ibm-plex-sans-latin-400-normal.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fonts/v1/shippori-mincho-b1-latin-800-normal.woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css?v=1">
 <link rel="stylesheet" href="/styles.css?v=23">
 <link rel="stylesheet" href="/reader-a11y.css?v=1">
 <script src="/boot.js?v=1" defer></script>
@@ -30,7 +27,7 @@
 <header class="top"><a href="/" class="brand"><span class="seal">帯</span>El Obi del Lector</a>
 <nav><a href="/">Inicio</a><a href="/catalogo">Catálogo</a><a href="/calendario">Calendario</a><a href="/biblioteca">Mi biblioteca</a><a href="/apoyar" class="gold">援 Apoyar</a></nav>
 <div id="session"></div></header>
-<main id="app" tabindex="-1" aria-live="polite"></main>
+<main id="app" tabindex="-1" aria-live="polite"><div class="sk" aria-hidden="true"><div class="sk-hero"></div><div class="sk-t"></div><div class="sk-row"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></main>
 <footer class="foot"><span>© El Obi del Lector</span><a href="/privacidad">Política de privacidad</a><a href="/condiciones-servicio">Condiciones del servicio</a></footer>
 <div id="toast" role="status"></div>
 <script src="/config.js?v=1"></script>

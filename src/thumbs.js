@@ -1,4 +1,18 @@
 // Miniaturas de portada (360 px, WebP; JPEG si el navegador no codifica WebP). Se generan en el navegador del Estudio.
+// optimizeImage: al subir, JPG/PNG → WebP (máx. 1600 px de ancho) en el navegador, sin servicios de pago.
+// Solo se usa el WebP si ahorra al menos 20 %; si no, o si el navegador no codifica WebP, se sube el original.
+export async function optimizeImage(file, { max = 1600, q = 0.86 } = {}){
+  try {
+    if (!file || !/^image\/(jpeg|png)$/.test(file.type) || typeof createImageBitmap !== 'function') return file;
+    const bmp = await createImageBitmap(file);
+    const w = Math.min(max, bmp.width), h = Math.round(bmp.height * w / bmp.width);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, w, h); bmp.close?.();
+    const b = await new Promise(res => c.toBlob(res, 'image/webp', q));
+    if (!b || b.type !== 'image/webp' || b.size > file.size * 0.8) return file;
+    return new File([b], (file.name || 'imagen').replace(/\.\w+$/, '') + '.webp', { type: 'image/webp' });
+  } catch { return file; }
+}
 const W = 360, tried = new Set(), last = {};
 export async function makeThumb(src){
   const r = await fetch(src, { mode: 'cors', credentials: 'omit' }); if (!r.ok) throw new Error('portada ' + r.status);
