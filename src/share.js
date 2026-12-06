@@ -172,6 +172,27 @@ function insertMenu() {
     }
   }
 }
+// Páginas privadas y de cuenta: un título propio para distinguirlas en pestañas e historial.
+// Si la página ya fijó el suyo al pintarse (Estudio, Mostrador, Biblioteca, legales), se respeta.
+const PRIVATE_TITLES = {
+  '/perfil': 'Mi perfil', '/descargas': 'Mis descargas', '/apoyar': 'Apoyar a los traductores',
+  '/entrar': 'Entrar', '/registro': 'Crear cuenta', '/restablecer': 'Restablecer contraseña',
+  '/elige-nombre': 'Elige tu nombre', '/solicitud': 'Solicitar grupo traductor', '/invitacion': 'Invitación a un equipo'
+};
+function privateTitle(p) {
+  const tail = ' — ' + BASE_TITLE;
+  if (p === '/buscar') {
+    const q = (new URLSearchParams(location.search).get('q') || '').trim().slice(0, 60);
+    return (q ? 'Buscar: «' + q + '»' : 'Buscar') + tail;
+  }
+  if (p === '/preferencias') {
+    const cur = document.querySelector('.pf-nav a[aria-current="page"]')?.textContent?.replace(/\s+/g, ' ').trim();
+    return 'Preferencias' + (cur ? ' · ' + cur : '') + tail;
+  }
+  if (p.startsWith('/anotaciones/')) return 'Anotaciones' + tail;
+  if (PRIVATE_TITLES[p]) return PRIVATE_TITLES[p] + tail;
+  return document.title || BASE_TITLE;
+}
 function headMeta() {
   const p = location.pathname;
   const can = document.querySelector('link[rel="canonical"]') || document.createElement('link');
@@ -202,7 +223,7 @@ function headMeta() {
     : p === '/ranking' ? 'Más leídas y ranking — ' + BASE_TITLE
     : publicPath() ? currentTitle() + ' — ' + BASE_TITLE
     : p.startsWith('/lector/') ? (document.querySelector('.lc-name-row h1')?.textContent || 'Carnet de lector') + ' — ' + BASE_TITLE
-    : BASE_TITLE;
+    : privateTitle(p);
   document.title = title.slice(0, 200);
   const d = document.querySelector('meta[name="description"]');
   const syn = p.startsWith('/serie/') ? document.querySelector('.ui-syn') : null;

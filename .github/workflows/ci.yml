@@ -199,6 +199,8 @@ jobs:
         run: node scripts/invitaciones-visibility-browser.mjs
       - name: Bibliotecario · paginación, navegación y móvil real (Chromium)
         run: node scripts/bibliotecario-browser-check.mjs
+      - name: Navegación Fase 1 — scroll al volver, regreso tras Entrar, Mostrador en URL y títulos (Chromium sin backend)
+        run: node scripts/navegacion-fase1-check.mjs && node scripts/navegacion-fase1-browser.mjs
       - name: Studio · selección real de relaciones con ratón y toque móvil (Chromium CDP)
         run: node scripts/studio-related-pointer-e2e.mjs
       - name: QA visual responsive (5 anchuras, datos ficticios)

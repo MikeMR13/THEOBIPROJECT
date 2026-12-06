@@ -14,6 +14,21 @@ export const EXTRA_TABS = [
   ['/apoyar', '援 Apoyar']
 ];
 
+// Menú de escritorio: cada opción queda marcada también en sus páginas hijas
+// (una obra o sus anotaciones dentro de Catálogo, Mis descargas y listas dentro de Mi biblioteca).
+const DESKTOP_SECTIONS = {
+  '/catalogo': /^\/catalogo(?:\/|$)|^\/(?:serie|anotaciones|equipo)\//,
+  '/biblioteca': /^\/(?:biblioteca|descargas)(?:\/|$)|^\/lista\//,
+  '/calendario': /^\/(?:calendario|lanzamientos)(?:\/|$)/,
+  '/ranking': /^\/ranking(?:\/|$)/,
+  '/apoyar': /^\/apoyar(?:\/|$)/
+};
+export function isDesktopCurrent(href, path){
+  if (href === '/') return path === '/';
+  const rule = DESKTOP_SECTIONS[href];
+  return rule ? rule.test(path) : href === path;
+}
+
 export function createMobileNavigation(){
   const tab = document.createElement('nav');
   tab.className = 'ob-tab';
@@ -54,7 +69,7 @@ export function bindMobileNavigation(tab){
     for(const a of tab.querySelectorAll('a')){
       const href = a.getAttribute('href');
       const current = href === '/' ? p === '/' :
-        p.startsWith(href) || (href === '/catalogo' && p.startsWith('/serie')) ||
+        p === href || p.startsWith(href + '/') || (href === '/catalogo' && p.startsWith('/serie')) ||
         (href === '/perfil' && p.startsWith('/lector/'));
       a.classList.toggle('on', current);
       if (current) a.setAttribute('aria-current', 'page');
