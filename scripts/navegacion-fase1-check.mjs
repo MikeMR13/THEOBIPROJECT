@@ -20,7 +20,7 @@ for (const bad of ['/', '//evil.example', 'https://evil.example', '/entrar', '/r
 const cases = [['/catalogo', '/serie/x', true], ['/catalogo', '/anotaciones/x', true], ['/catalogo', '/equipo/x', true],
   ['/biblioteca', '/descargas', true], ['/biblioteca', '/lista/00000000-0000-0000-0000-000000000000', true],
   ['/calendario', '/lanzamientos', true], ['/ranking', '/ranking', true], ['/', '/', true], ['/', '/catalogo', false],
-  ['/biblioteca', '/buscar', false], ['/ranking', '/rankings', false]];
+  ['/biblioteca', '/buscar', false], ['/ranking', '/rankings', false], ['/biblioteca', '/bibliotecario', false], ['/catalogo', '/catalogos', false]];
 for (const [href, path, want] of cases) assert.equal(isDesktopCurrent(href, path), want, href + ' en ' + path);
 for (const [name, src] of [['site-chrome', chrome], ['ui', ui]])
   assert.match(src, /const current = isDesktopCurrent\(a\.getAttribute\('href'\), p\);/, name + ' debe usar la regla compartida');
