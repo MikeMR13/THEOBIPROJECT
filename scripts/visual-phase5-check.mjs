@@ -10,7 +10,9 @@ const ui = readFileSync('src/ui.js','utf8');
 const contains = (source, str, why) => assert(source.includes(str), 'Regresión: '+why);
 
 contains(html,'<a class="ob-skip" href="#app">Saltar al contenido principal</a>','acceso directo al contenido');
-contains(html,'<main id="app" tabindex="-1" aria-live="polite"></main>','destino accesible del enlace');
+contains(html,'<main id="app" tabindex="-1" aria-live="polite">','destino accesible del enlace');
+// El esqueleto de carga vive dentro de #app pero oculto a lectores de pantalla.
+contains(html,'<div class="sk" aria-hidden="true">','esqueleto de carga sin anuncios');
 contains(html,'href="/reader-a11y.css?v=1"','carga de estilos de accesibilidad');
 contains(a11y,'.ob-skip:focus-visible','enlace visible al usar teclado');
 contains(a11y,'.rd :is(a,button,input,select,textarea,summary,[role="button"]):focus-visible','foco accesible del lector');
@@ -25,7 +27,7 @@ assert(!a11y.includes('visibility:hidden'),'No ocultar funciones existentes');
 contains(base,'.rd-body','estilo original de lectura preservado');
 contains(base,'.rd-team img{display:block;max-width:min(220px,60vw);max-height:64px','logotipo del equipo mantiene dimensiones previas');
 contains(reader,'function chapterHTML(ch, blocks, p)','montaje original del capítulo');
-contains(reader,'function saveProgress()','persistencia original de lectura');
+contains(reader,'async function saveProgress(','persistencia original de lectura');
 contains(reader,'function progress()','progreso original del capítulo');
 contains(ui,'heroSlide(feat','carrusel principal');
 contains(ui,'@keyframes obTicker','cinta deslizante');
