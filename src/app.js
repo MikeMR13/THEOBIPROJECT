@@ -172,7 +172,7 @@ async function installApp(){
 }
 async function contBtn(force){
   const el = $('#ob-cont'); if (!el) return;
-  if (location.pathname.startsWith('/leer/') || location.pathname.startsWith('/estudio') || location.pathname.startsWith('/bibliotecario')) { el.hidden = true; return; }
+  if (location.pathname.startsWith('/leer/') || location.pathname.startsWith('/estudio') || location.pathname.startsWith('/bibliotecario')) { el.hidden = true; mobileCont(null); return; }
   if (CB.u !== (user?.id || null)) el.hidden = true;
   if (force || Date.now() - CB.t > 20000 || CB.u !== (user?.id || null)) {
     const requester = user?.id || null, request = { t: Date.now(), v: null, u: requester };
@@ -195,11 +195,30 @@ async function contBtn(force){
     CB.v = best?.slug ? best : null;
   }
   if (CB.u !== (user?.id || null)) return;
-  const b = CB.v, e = $('#ob-cont'); if (!e) return; if (!b) { e.hidden = true; return; }
+  const b = CB.v, e = $('#ob-cont'); if (!e) return; if (!b) { e.hidden = true; mobileCont(null); return; }
   const editorialLabel = b.chapterLabel || 'Sección';
+  mobileCont(b, editorialLabel);
   e.href = `/leer/${b.slug}/${b.num}`; e.title = `Continuar «${b.title}» · ${editorialLabel}`; e.setAttribute('aria-label', e.title);
   if (navigator.onLine && !navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => { void rd().then(reader => reader.warm(b.slug, b.num)).catch(() => {}); }); // «Continuar» ya listo antes del clic
   e.querySelector('b').textContent = b.title; e.querySelector('small').textContent = 'Continuar · ' + editorialLabel + (b.pct > 0.02 && b.pct < 0.98 ? ' · ' + Math.round(b.pct * 100) + ' %' : ''); e.hidden = false;
+}
+// Fase 3 (móvil): en el celular el botón «Continuar» de la cabecera está oculto. Este aviso aparece
+// una vez por lectura y sesión sobre la barra inferior; se cierra al tocarlo, con × o a los 8 s.
+function mobileCont(b, label = ''){
+  let el = document.getElementById('ob-cont-m');
+  const p = location.pathname, key = b ? b.slug + ':' + b.num : '';
+  const skip = !b || p === '/' || /^\/(?:leer|estudio|bibliotecario|biblioteca|descargas|entrar|registro|restablecer|elige-nombre)\b/.test(p) ||
+    !matchMedia('(max-width:760px)').matches;
+  let seen = ''; try { seen = sessionStorage.getItem('obi-cont-m') || ''; } catch {}
+  if (skip) { if (el) { el.hidden = true; clearTimeout(el.obiT); } return; }
+  if (seen === key) return; // ya se mostró esta lectura en la sesión: no repetir ni ocultar a destiempo
+  try { sessionStorage.setItem('obi-cont-m', key); } catch {}
+  if (!el) { el = document.createElement('div'); el.id = 'ob-cont-m'; el.className = 'ob-cont-m'; document.body.appendChild(el); }
+  el.innerHTML = `<a href="/leer/${encodeURIComponent(b.slug)}/${encodeURIComponent(b.num)}"><span class="k" aria-hidden="true">続</span><span class="t"><small>Seguir leyendo · ${esc(label || 'cap. ' + b.num)}</small><b>${esc(b.title || '')}</b></span></a><button type="button" aria-label="Cerrar aviso de seguir leyendo">×</button>`;
+  el.hidden = false;
+  const hide = () => { el.hidden = true; clearTimeout(el.obiT); };
+  el.querySelector('button').onclick = hide; el.querySelector('a').addEventListener('click', hide);
+  clearTimeout(el.obiT); el.obiT = setTimeout(hide, 8000);
 }
 async function bell(){
 if (!document.getElementById('nt-css')) { const st = document.createElement('style'); st.id = 'nt-css'; st.textContent = '.nt-ln{cursor:pointer}.nt-ln small{display:flex;justify-content:space-between;gap:10px}.nt-ln em{font-style:normal;color:var(--gold)}.nt-ln:hover span{text-decoration:underline;text-underline-offset:3px}'; document.head.appendChild(st); }
@@ -549,6 +568,9 @@ async function loadLibraryChapters(ids, batches) {
 let librarySeq = 0;
 async function library(){
   if (!user) return go(new URLSearchParams(location.search).get('t') === 'offline' ? '/descargas' : '/entrar');
+  // Fase 3: Mis descargas y los avisos por obra tienen un solo lugar. Los enlaces viejos siguen funcionando.
+  const moved = { offline: '/descargas', avisos: '/preferencias?s=avisos' }[new URLSearchParams(location.search).get('t')];
+  if (moved) { history.replaceState({}, '', moved); return render(); }
   const uid = user.id, seq = ++librarySeq;
   const live = () => seq === librarySeq && user?.id === uid && location.pathname === '/biblioteca';
   // El límite es de la vista, no de Supabase; no cancela ni altera escrituras.
@@ -558,8 +580,9 @@ async function library(){
   ]);
   lbCss(); installCreditImageFallback();
   app.innerHTML = '<p class="mono" role="status" aria-live="polite">Cargando tu biblioteca…</p>';
-  const TABS = [['leyendo','Leyendo'],['pendientes','Pendientes'],['terminadas','Terminadas'],['enpausa','En pausa'],['abandonadas','Abandonadas'],['estanterias','Estanterías'],['listas','Listas'],['avisos','Avisos'],['offline','Mis descargas'],['historial','Historial']];
-  const NSHELF = 5; // las cinco primeras pestañas son estanterías con contador
+  // Fase 3: dos bloques. Estanterías (5 estados con contador + las propias) y Colecciones (Listas, Historial).
+  const TABS = [['leyendo','Leyendo'],['pendientes','Pendientes'],['terminadas','Terminadas'],['enpausa','En pausa'],['abandonadas','Abandonadas'],['estanterias','Mis estanterías'],['listas','Listas'],['historial','Historial']];
+  const NSHELF = 6; // estados (con contador) y estanterías propias
   const requested = new URLSearchParams(location.search).get('t');
   let tab = TABS.some(([k]) => k === requested) ? requested : 'leyendo';
   let prog = [], fol = [], readRows = [], ser = [], chs = [], MS = new Map();
@@ -679,7 +702,7 @@ async function library(){
   <section class="lb-collections-desktop" aria-label="Obras de tus tres estanterías">
     ${desktopShelvesHTML}
   </section>
-  <nav class="lb-tabs" aria-label="Secciones de Mi biblioteca"><div class="lb-tab-group lb-tab-shelves" role="group" aria-label="Estanterías">${TABS.slice(0,NSHELF).map(([k,label])=>`<a href="/biblioteca${k==='leyendo'?'':'?t='+k}" class="${k===tab?'on':''}"${k===tab?' aria-current="page"':''}>${label}${count(k)?`<em>${count(k)}</em>`:''}</a>`).join('')}</div><div class="lb-tab-group lb-tab-tools" role="group" aria-label="Herramientas de lectura">${TABS.slice(NSHELF).map(([k,label])=>`<a href="/biblioteca?t=${k}" class="${k===tab?'on':''}"${k===tab?' aria-current="page"':''}>${label}</a>`).join('')}</div></nav>
+  <nav class="lb-tabs" aria-label="Secciones de Mi biblioteca"><div class="lb-tab-group lb-tab-shelves" role="group" aria-label="Estanterías">${TABS.slice(0,NSHELF).map(([k,label])=>`<a href="/biblioteca${k==='leyendo'?'':'?t='+k}" class="${k===tab?'on':''}"${k===tab?' aria-current="page"':''}>${label}${count(k)?`<em>${count(k)}</em>`:''}</a>`).join('')}</div><div class="lb-tab-group lb-tab-tools" role="group" aria-label="Colecciones">${TABS.slice(NSHELF).map(([k,label])=>`<a href="/biblioteca?t=${k}" class="${k===tab?'on':''}"${k===tab?' aria-current="page"':''}>${label}</a>`).join('')}</div></nav>
   <p id="lb-pending-explain" class="lb-pending-explain" ${tab==='pendientes'?'':'hidden'}>El contador de Pendientes indica obras seguidas con capítulos publicados aún sin leer, no el número de capítulos ni una lista de deseos.</p>
   <p class="lb-navhelp">Desliza las pestañas para ver todas las secciones →</p>
   <div id="lb-read-feedback" class="lb-read-feedback" role="status" aria-live="polite" hidden></div>
@@ -909,44 +932,6 @@ async function library(){
     } else if(tab==='estanterias'||tab==='listas'){
       try { await (await cl()).libraryTab(CTX(), tab==='listas'?'list':'shelf', box); }
       catch(e){ box.innerHTML='<div class="lb-empty">Las estanterías y listas aún no están disponibles.</div>'; }
-    } else if(tab==='avisos'){
-      const FL=fol.map(r=>({r,s:ser.find(x=>x.id===r.series_id)})).filter(x=>x.s).sort((a,b)=>a.s.title.localeCompare(b.s.title,'es'));
-      box.innerHTML=FL.length?`<p class="mono" style="margin:0 0 14px;font-size:13px">Elige si quieres recibir avisos de capítulos y de volúmenes completos en cada obra que sigues. <a href="/preferencias?s=avisos">Más opciones de avisos y correo</a>.</p>
-        <div class="lb-av">${FL.map(({r,s})=>`<div class="lb-ai"><a href="/serie/${esc(s.slug)}">${esc(s.title)}</a>
-          <label class="ui-tog"><input type="checkbox" data-av="${esc(s.id)}" data-av-channel="web" ${r.channels?.web!==false&&r.channels?.chapters!==false?'checked':''}> Capítulos</label>
-          <label class="ui-tog"><input type="checkbox" data-av="${esc(s.id)}" data-av-channel="volumes" ${r.channels?.volumes!==false?'checked':''}> Volúmenes</label>
-          <button type="button" class="ui-lnk" data-unf="${esc(s.id)}">Dejar de seguir</button></div>`).join('')}</div>`
-        :'<div class="lb-empty">Aún no sigues ninguna obra. Usa «Seguir serie» en su ficha.</div>';
-      box.querySelectorAll('[data-av]').forEach(i=>i.onchange=async()=>{
-        const r=fol.find(x=>x.series_id===i.dataset.av);
-        if(!r)return;
-        const key=i.dataset.avChannel;
-        if(!['web','volumes'].includes(key))return;
-        const ch={...(r.channels||{}),[key]:i.checked};
-        if(key==='web')ch.chapters=i.checked;
-        i.disabled=true;
-        try{
-          const {error}=await sb.from('follows').update({channels:ch}).eq('user_id',uid).eq('series_id',i.dataset.av);
-          if(error)throw error;
-          r.channels=ch;toast(i.checked?'Avisos activados para esta obra':'Avisos desactivados para esta obra');
-        }catch(e){i.checked=!i.checked;toast('No se pudieron guardar los avisos.');}
-        finally{i.disabled=false;}
-      });
-      box.querySelectorAll('[data-unf]').forEach(b=>b.onclick=async()=>{
-        if(!await confirmObi('¿Dejar de seguir esta obra?'))return;
-        b.disabled=true;
-        try{const {error}=await sb.from('follows').delete().eq('user_id',uid).eq('series_id',b.dataset.unf);if(error)throw error;toast('Ya no sigues esta obra');
-          // Sin volver a descargar la biblioteca: quitar la obra seguida y recalcular las estanterías.
-          if(live()){fol=fol.filter(x=>x.series_id!==b.dataset.unf);refreshReadViews();}}
-        catch(e){b.disabled=false;toast('No se pudo dejar de seguir la obra.');}
-      });
-    } else if(tab==='offline') {
-      box.innerHTML=`<h2>Mis descargas</h2><p class="mono" style="max-width:64ch;margin-bottom:16px">Las lecturas guardadas aquí se abren dentro de El Obi sin internet. Los archivos EPUB, PDF u otros formatos se obtienen por separado en la pestaña «Archivos» de cada obra.</p><div id="off"><p class="mono" role="status">Preparando lecturas guardadas…</p></div>`;
-      const slot = box.querySelector('#off');
-      const reader = await rd();
-      if (!live() || request !== tabRequest || !slot?.isConnected || tab !== 'offline') return;
-      slot.innerHTML = reader.offlineList();
-      reader.bindOfflineList(slot,()=>{if(live())paintTab('offline');});
     } else {
       box.innerHTML='<p class="mono" role="status">Cargando historial…</p>';
       const pageSize=30, all=[];

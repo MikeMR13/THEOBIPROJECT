@@ -203,6 +203,8 @@ jobs:
         run: node scripts/navegacion-fase1-check.mjs && node scripts/navegacion-fase1-browser.mjs
       - name: Navegación Fase 2 — un nombre para cada cosa (carnet, grupo traductor, Estudio, Mostrador)
         run: node scripts/navegacion-fase2-check.mjs
+      - name: Navegación Fase 3 — Mostrador en bloques, Mi biblioteca, Cuenta y Seguir leyendo (Chromium sin backend)
+        run: node scripts/navegacion-fase3-check.mjs && node scripts/navegacion-fase3-browser.mjs
       - name: Studio · selección real de relaciones con ratón y toque móvil (Chromium CDP)
         run: node scripts/studio-related-pointer-e2e.mjs
       - name: QA visual responsive (5 anchuras, datos ficticios)

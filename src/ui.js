@@ -2068,7 +2068,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
           ${p ? '' : synopsisHTML}
           <div class="rk-bdgs" id="rk-bdg"></div><div class="rk-rate" id="rk-rate"></div>
           <div id="lock-sec"></div>
-          <div class="acts ui-series-actions">${first ? `<a class="btn" href="/leer/${s.slug}/${p?.chapter_num || start?.num}">${p ? 'Continuar · ' + editorialChapterLabel(progressChapter) + (p.pct > .02 && p.pct < .95 ? ' · ' + Math.round(p.pct * 100) + '%' : '') : (start?.locked ? '🔒︎ Leer desde el inicio · solo mecenas' : 'Leer desde el inicio')}</a>` : ''}<button class="btn ghost" id="follow" type="button" aria-pressed="${following}">${following ? '✓ Siguiendo' : '🔔 Seguir obra'}</button><details class="ui-series-more"><summary>Más opciones <span aria-hidden="true">⌄</span></summary><div class="ui-series-more-menu"><a href="/anotaciones/${esc(s.slug)}">✎ Mis anotaciones de esta obra</a>${first ? offlineButton({slug:s.slug,scope:'series'}) : ''}</div></details></div>
+          <div class="acts ui-series-actions">${first ? `<a class="btn" href="/leer/${s.slug}/${p?.chapter_num || start?.num}">${p ? 'Continuar · ' + editorialChapterLabel(progressChapter) + (p.pct > .02 && p.pct < .95 ? ' · ' + Math.round(p.pct * 100) + '%' : '') : (start?.locked ? '🔒︎ Leer desde el inicio · solo mecenas' : 'Leer desde el inicio')}</a>` : ''}<button class="btn ghost" id="follow" type="button" aria-pressed="${following}">${following ? '✓ Siguiendo' : '🔔 Seguir obra'}</button><a class="ui-series-alerts" id="follow-alerts" href="/preferencias?s=avisos"${following ? '' : ' hidden'}>Ajustar avisos</a><details class="ui-series-more"><summary>Más opciones <span aria-hidden="true">⌄</span></summary><div class="ui-series-more-menu"><a href="/anotaciones/${esc(s.slug)}">✎ Mis anotaciones de esta obra</a>${first ? offlineButton({slug:s.slug,scope:'series'}) : ''}</div></details></div>
           ${(p && nextUnread && nextUnread.num !== p.chapter_num) || (!p && firstNumbered && firstNumbered.num !== start?.num) ? `<nav class="ui-series-context-links" aria-label="Atajos de lectura">
             ${p && nextUnread && nextUnread.num !== p.chapter_num ? `<a class="ui-series-context-link" href="/leer/${s.slug}/${nextUnread.num}">Siguiente sin leer · ${editorialChapterLabel(nextUnread)}</a>` : ''}
             ${!p && firstNumbered && firstNumbered.num !== start?.num ? `<a class="ui-series-context-link" href="/leer/${s.slug}/${firstNumbered.num}">Ir al primer capítulo</a>` : ''}
@@ -2281,6 +2281,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       b.disabled = false; if (r.error) return toast(r.error.message);
       toast(following ? 'Ya no sigues esta obra' : 'Siguiendo · te avisaremos de cada capítulo nuevo');
       following = !following; b.textContent = following ? '✓ Siguiendo' : '🔔 Seguir obra'; b.setAttribute('aria-pressed', String(following));
+      const alerts = $('#follow-alerts'); if (alerts) alerts.hidden = !following;
     };
   }
   // ---------- Ranking ----------

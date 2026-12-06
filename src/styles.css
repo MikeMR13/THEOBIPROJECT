@@ -348,6 +348,8 @@ main>p,main>h1+p{max-width:75ch}
 .ui-series-hero .ui-facts>div{padding:10px 12px;border-left:2px solid #4c3c21;background:rgba(12,10,8,.3)}
 .ui-series-actions{align-items:center}
 .ui-series-actions .ui-jump{border-color:#a98b40}
+.ui-series-actions .ui-series-alerts{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;font-size:13px;font-weight:600;color:var(--gold);text-decoration:underline;text-underline-offset:3px}.ui-series-actions .ui-series-alerts[hidden]{display:none}
+@media(max-width:760px){.ui-series-page .ui-series-actions .ui-series-alerts{grid-column:1/-1;justify-content:center}}
 .ui-series-nav{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:4px;margin:-32px 0 -14px;padding:0 0 8px;border-bottom:1px solid #4a3b25;overflow-x:auto;scrollbar-width:thin;scroll-padding-inline:12px}
 .ui-series-nav a{display:inline-flex;flex:none;align-items:center;justify-content:center;min-height:44px;padding:10px 15px;color:#d5c7a4;text-decoration:none;font-size:13px;font-weight:600;border-bottom:2px solid transparent}
 .ui-series-nav a:hover,.ui-series-nav a:focus-visible{color:var(--paper);border-bottom-color:var(--gold)}
@@ -1032,6 +1034,16 @@ a.obi-credit:focus-visible{outline:2px solid var(--gold,#f2c230);outline-offset:
     white-space:normal;overflow-wrap:anywhere;text-decoration:none;
   }
   .ob-tab .ob-tab-panel>a.on{border-color:var(--gold);color:var(--gold)}
+  .ob-tab .ob-tab-account>button{
+    display:flex;align-items:center;justify-content:flex-start;width:100%;
+    padding:12px 14px;min-height:48px;font-family:inherit;font-size:15px;font-weight:600;line-height:1.35;
+    color:var(--paper);background:#231d14;border:1px solid #463722;border-radius:0;cursor:pointer;text-align:left;
+  }
+  .ob-tab .ob-tab-account>button:focus-visible,.ob-tab .ob-tab-account>a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  .ob-tab .ob-tab-account{max-height:min(70vh,520px)}
+  .ob-tab>a[aria-expanded=true]{color:var(--gold)}
+  .ob-tab .ob-tab-acc-who{display:grid;gap:2px;padding:4px 4px 8px;border-bottom:1px solid #463722;margin-bottom:4px}
+  .ob-tab .ob-tab-acc-who strong{font-size:15px;color:var(--paper);overflow-wrap:anywhere}.ob-tab .ob-tab-acc-who small{font:500 12px 'IBM Plex Mono',monospace;color:#a89f8a}
   .ob-tab .ob-tab-panel>a:focus-visible,
   .ob-tab>.ob-tab-more:focus-visible{
     outline:3px solid var(--gold);outline-offset:2px;
@@ -1601,3 +1613,18 @@ p.imp-sepnote{margin:0 0 12px}
 .ui-series-page .ui-series-loading{margin:20px 0;color:var(--mute)}
 .ui-series-page .ui-fact-pending{color:var(--gold)}
 .ui-series-page #media-sec>section+section,.ui-series-page #media-sec:not(:empty)+#rel-sec:not(:empty){margin-top:clamp(24px,3vw,36px)}
+
+/* Fase 3 de navegación: «Seguir leyendo» sobre la barra inferior del celular */
+.ob-cont-m{display:none}
+@media(max-width:760px){
+  .ob-cont-m{position:fixed;left:10px;right:10px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:79;display:flex;align-items:stretch;
+    background:#18140d;border:1px solid #7a643c;border-left:3px solid var(--gold);box-shadow:0 10px 30px rgba(0,0,0,.55)}
+  .ob-cont-m[hidden],body.no-tab .ob-cont-m{display:none}
+  .ob-cont-m a{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:52px;color:var(--paper);text-decoration:none}
+  .ob-cont-m .k{flex:none;display:grid;place-items:center;width:34px;height:34px;background:var(--gold);color:#0d0c0a;font:700 17px 'Shippori Mincho B1',serif}
+  .ob-cont-m .t{display:grid;min-width:0}.ob-cont-m small{font:600 11px 'IBM Plex Mono',monospace;color:var(--gold);letter-spacing:.04em}
+  .ob-cont-m b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ob-cont-m button{flex:none;width:44px;min-height:44px;background:none;border:0;border-left:1px solid #463722;color:#a89f8a;font-size:22px;cursor:pointer}
+  .ob-cont-m button:focus-visible,.ob-cont-m a:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+}
+@media(prefers-reduced-motion:no-preference) and (max-width:760px){.ob-cont-m:not([hidden]){animation:obContIn .25s ease-out}@keyframes obContIn{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}}

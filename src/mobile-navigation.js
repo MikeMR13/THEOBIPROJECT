@@ -5,7 +5,8 @@ export const MAIN_TABS = [
   ['/catalogo', '目', 'Catálogo'],
   ['/biblioteca', '書', 'Biblioteca'],
   ['/buscar', '探', 'Buscar'],
-  ['/perfil', '人', 'Perfil']
+  // Fase 3: con sesión abre la hoja de cuenta (el mismo menú del avatar); sin sesión lleva a Entrar.
+  ['/perfil', '人', 'Cuenta']
 ];
 export const EXTRA_TABS = [
   ['/descargas', 'Mis descargas'],
@@ -40,7 +41,8 @@ export function createMobileNavigation(){
     '<div class="ob-tab-panel" id="ob-tab-panel" role="group" aria-label="Secciones adicionales" hidden>' +
     EXTRA_TABS.map(([path,title]) =>
       `<a href="${path}"${path === '/apoyar' ? ' class="ob-sup"' : ''}>${title}</a>`).join('') +
-    '</div>';
+    '</div>' +
+    '<div class="ob-tab-panel ob-tab-account" id="ob-tab-account" role="group" aria-label="Tu cuenta" hidden></div>';
   return tab;
 }
 
@@ -53,18 +55,60 @@ export function bindMobileNavigation(tab){
     button.setAttribute('aria-expanded', 'false');
     if (restoreFocus) button.focus();
   };
+  // Hoja de cuenta: copia el menú del avatar para que haya un solo menú que aprender.
+  const accLink = tab.querySelector('a[href="/perfil"]');
+  const account = tab.querySelector('#ob-tab-account');
+  const closeAccount = (restoreFocus = false) => {
+    if (!account || account.hidden) return;
+    account.hidden = true;
+    accLink?.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) accLink?.focus();
+  };
+  const fillAccount = menu => {
+    account.replaceChildren();
+    for (const node of menu.children) {
+      if (node.hidden) continue;
+      if (node.matches('.who2')) {
+        const who = document.createElement('div');
+        who.className = 'ob-tab-acc-who';
+        who.innerHTML = node.innerHTML;
+        account.append(who);
+      } else if (node.matches('a, button')) {
+        const copy = node.cloneNode(true), id = node.id;
+        copy.removeAttribute('id');
+        // Botones con lógica propia (Salir): se delega en el original del menú del avatar.
+        if (id) copy.addEventListener('click', () => { closeAccount(); document.getElementById(id)?.click(); });
+        account.append(copy);
+      }
+    }
+  };
+  accLink?.addEventListener('click', e => {
+    const menu = document.querySelector('#session .ob-user .ob-menu');
+    if (!menu || !account) return; // sin sesión: /perfil lleva a Entrar y luego regresa aquí
+    e.preventDefault(); e.stopPropagation();
+    if (!account.hidden) return closeAccount();
+    close();
+    fillAccount(menu);
+    account.hidden = false;
+    accLink.setAttribute('aria-controls', 'ob-tab-account');
+    accLink.setAttribute('aria-expanded', 'true');
+    account.querySelector('a, button')?.focus();
+  });
+  account?.addEventListener('click', e => { if (e.target.closest('a')) closeAccount(); });
   const setOpen = on => {
+    if (on) closeAccount();
     panel.hidden = !on;
     button.setAttribute('aria-expanded', String(on));
     if (on) panel.querySelector('a:not([hidden])')?.focus();
   };
   button.addEventListener('click', () => setOpen(panel.hidden));
   panel.addEventListener('click', e => { if (e.target.closest('a')) close(); });
-  document.addEventListener('click', e => { if (!tab.contains(e.target)) close(); });
+  document.addEventListener('click', e => { if (!tab.contains(e.target)) { close(); closeAccount(); } });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !panel.hidden) { e.preventDefault(); close(true); }
+    if (e.key === 'Escape' && account && !account.hidden) { e.preventDefault(); closeAccount(true); }
   });
-  addEventListener('popstate', () => close());
+  addEventListener('popstate', () => { close(); closeAccount(); });
   const mark = p => {
     for(const a of tab.querySelectorAll('a')){
       const href = a.getAttribute('href');
@@ -77,7 +121,7 @@ export function bindMobileNavigation(tab){
     }
     const secondary = EXTRA_TABS.some(([href]) => p === href || p.startsWith(href+'/'));
     button.classList.toggle('on', secondary);
-    if (/^\/(leer|estudio)\b/.test(p)) close();
+    if (/^\/(leer|estudio)\b/.test(p)) { close(); closeAccount(); }
   };
-  return { mark, close, button, panel };
+  return { mark, close, closeAccount, button, panel, account };
 }
