@@ -3,7 +3,7 @@ import { renderAdminSeo } from './admin-seo.js?v=1';
 import { describeAdminSeasons, seasonToday } from './season-admin-view.js';
 // Panel del Bibliotecario: acceso único en /bibliotecario (alias /admin).
 const CSS = `
-.bb-tabs .bb-tg{display:flex;flex-direction:column;gap:2px;flex:none;min-width:0}.bb-tabs .bb-tg+.bb-tg{border-left:1px solid #3d3628;padding-left:8px;margin-left:6px}
+.bb-tabs .bb-tg{display:flex;flex-direction:column;gap:2px;flex:none;min-width:0}@media(max-width:760px){.bb-tabs .bb-tg+.bb-tg{margin-left:18px}}
 .bb-tabs .bb-tg-l{font:600 10px/1.6 'IBM Plex Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:#a89f8a;padding:4px 6px 0;white-space:nowrap}.bb-tabs .bb-tg-b{display:flex;gap:2px}
 .bb-sea{display:grid;gap:14px}.bb-sea-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;align-items:start}
 .bb-se{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;align-items:start;padding:14px 0;border-top:1px solid #4c3924;min-width:0}
@@ -90,7 +90,7 @@ const CSS = `
 .bb .bb-headside .bb-admin-tag small{font-family:'IBM Plex Mono',monospace;color:var(--mute);font-size:10px;font-weight:400}
 .bb .bb-tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;scroll-padding:0 12px}
 .bb .bb-tabs button{flex:none;min-height:43px;scroll-snap-align:start;white-space:nowrap;font-size:13px}
-@media(min-width:761px){.bb .bb-tabs{flex-wrap:wrap;overflow-x:visible;row-gap:10px}} /* escritorio: los 4 bloques se acomodan en filas, sin desplazamiento oculto */
+@media(min-width:761px){.bb .bb-tabs{flex-wrap:wrap;overflow-x:visible;gap:10px 22px}} /* escritorio: los 4 bloques se acomodan en filas, sin desplazamiento oculto */
 .bb .bb-kpi{min-height:100px;border-top:3px solid var(--gold);background:#191710}
 .bb .bb-kpi .ui-lbl{font-family:'IBM Plex Mono',monospace;letter-spacing:.07em;color:var(--mute)}
 .bb .bb-kpi b{font-size:clamp(26px,3vw,34px)}

@@ -205,6 +205,7 @@ async function contBtn(force){
 // Fase 3 (móvil): en el celular el botón «Continuar» de la cabecera está oculto. Este aviso aparece
 // una vez por lectura y sesión sobre la barra inferior; se cierra al tocarlo, con × o a los 8 s.
 function mobileCont(b, label = ''){
+  if (typeof document === 'undefined' || typeof matchMedia !== 'function') return; // sin pantalla (p. ej. pruebas en Node)
   let el = document.getElementById('ob-cont-m');
   const p = location.pathname, key = b ? b.slug + ':' + b.num : '';
   const skip = !b || p === '/' || /^\/(?:leer|estudio|bibliotecario|biblioteca|descargas|entrar|registro|restablecer|elige-nombre)\b/.test(p) ||
