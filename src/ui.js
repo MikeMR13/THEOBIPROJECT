@@ -359,7 +359,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
   const color = s => s?.theme?.color || s?.teams?.color || '#f2c230';
   const ago = d => publicationAge(d);
   const ageTag = (d, prefix = ' · ') => { const label = ago(d); return label ? prefix + label : ''; };
-  const book = (s, sub, slim) => `<div class="ui-book ${s.cover_path ? 'has-art' : 'no-art'}" style="--c:${esc(color(s))};background-image:${s.cover_path ? `url('${esc(slim ? thumb(s) : media(s.cover_path))}')` : 'none'}"><div class="ui-obi${slim || s.cover_path ? ' slim' : ''}"><small>${esc(sub || s.teams?.name || 'El Obi del Lector')}</small>${s.cover_path ? '' : esc(s.short || s.title)}</div></div>`;
+  const book = (s, sub, slim) => `<div class="ui-book ${s.cover_path ? 'has-art' : 'no-art'}" style="--c:${esc(color(s))};background-image:${s.cover_path && !slim ? `url('${esc(media(s.cover_path))}')` : 'none'}"${s.cover_path && slim ? ` data-bg="${esc(thumb(s))}"` : ''}><div class="ui-obi${slim || s.cover_path ? ' slim' : ''}"><small>${esc(sub || s.teams?.name || 'El Obi del Lector')}</small>${s.cover_path ? '' : esc(s.short || s.title)}</div></div>`;
   const pill = st => { const [l, c] = TL[st] || TL.active; return `<span class="ui-pill" style="color:${c}">${l}</span>`; };
   const SERIES = 'id,reading_start_chapter_id,published,team_id,slug,title,short,original,author,illustrator,publisher,synopsis,genres,tags,theme,cover_path,cover_thumb_path,adult,work_type,demographic,translation_status,original_status,sequel_status,views,teams(name,slug,color,avatar_path),chapters(count),volumes(count)';
   // Selección ligera para pantallas públicas: las relaciones contadas pueden
