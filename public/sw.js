@@ -86,7 +86,7 @@ self.addEventListener('fetch', e => {
     if (u.pathname === '/sw.js') return;
     if (req.mode === 'navigate') { if (u.searchParams.has('temporada')) return; e.respondWith(nav(e, req, u)); return; }
     // Archivos versionados (?v=sello): nunca cambian, se sirven del caché.
-    if (u.searchParams.has('v') || SHELL.includes(u.pathname)) { e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => r.ok ? put(V, req, r) : caches.match(req.url, { ignoreSearch: true }).then(o => o || r)))); return; }
+    if (u.searchParams.has('v') || u.pathname.startsWith('/fonts/') || SHELL.includes(u.pathname)) { e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => r.ok ? put(V, req, r) : caches.match(req.url, { ignoreSearch: true }).then(o => o || r)))); return; }
     // si la red responde con error (desafío 403/503) o no hay conexión, la copia guardada
     e.respondWith(fetch(req).then(r => r.ok ? put(V, req, r) : caches.match(req).then(o => o || r)).catch(() => caches.match(req))); return;
   }

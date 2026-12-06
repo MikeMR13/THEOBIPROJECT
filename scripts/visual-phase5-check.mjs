@@ -10,7 +10,9 @@ const ui = readFileSync('src/ui.js','utf8');
 const contains = (source, str, why) => assert(source.includes(str), 'Regresión: '+why);
 
 contains(html,'<a class="ob-skip" href="#app">Saltar al contenido principal</a>','acceso directo al contenido');
-contains(html,'<main id="app" tabindex="-1" aria-live="polite"></main>','destino accesible del enlace');
+contains(html,'<main id="app" tabindex="-1" aria-live="polite">','destino accesible del enlace');
+// El esqueleto de carga vive dentro de #app pero oculto a lectores de pantalla.
+contains(html,'<div class="sk" aria-hidden="true">','esqueleto de carga sin anuncios');
 assert(Number(html.match(/href="\/reader-a11y\.css\?v=(\d+)"/)?.[1]) >= 1,'Regresión: carga de estilos de accesibilidad');
 contains(a11y,'.ob-skip:focus-visible','enlace visible al usar teclado');
 contains(a11y,'.rd :is(a,button,input,select,textarea,summary,[role="button"]):focus-visible','foco accesible del lector');
