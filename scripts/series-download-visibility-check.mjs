@@ -10,7 +10,7 @@ const css=readFileSync('src/styles.css','utf8')+'\n'+getCss();
 // Desde dic 2026 los archivos del equipo viven dentro de la tarjeta de su volumen, antes del índice.
 const group=source.indexOf('class="ui-dl ui-dl-featured ui-v-files"'),index=source.indexOf('<details class="ui-v-index"',group);
 assert(group>=0&&index>group,'Los archivos deben ir dentro de su volumen, antes del índice de capítulos');
-assert(source.includes('id="descarga-vol-${esc(v.num)}"')&&source.includes('role="group" aria-label="Archivos del equipo para el volumen'),'Grupo de archivos sin enlace profundo o sin nombre accesible');
+assert(source.includes('id="descarga-vol-${esc(v.num)}"')&&source.includes('role="group" aria-label="Archivos del grupo para el volumen'),'Grupo de archivos sin enlace profundo o sin nombre accesible');
 assert(!source.includes('id="serie-descargas"'),'La pestaña Archivos debía integrarse en Volúmenes');
 assert(source.includes('d.locked || vLk')&&source.includes('data-dl="${d.id}"'),'No cambiar permisos ni RPC de descargas');
 const sizes=[320,390,768,1024,1440];

@@ -105,8 +105,8 @@ try {
   assert.match(reader,/Guardar volumen en este dispositivo/,'El lector debe nombrar el alcance del guardado local');
   assert.doesNotMatch(reader,/Guardar volumen sin conexión/,'El lector y la ficha deben usar el mismo nombre para guardar en el dispositivo');
   assert.match(reader,/Quitar volumen del dispositivo/,'La acción de eliminar debe distinguirse del guardado');
-  // Dic 2026: dos nombres que no se confunden: «Archivos del equipo» (EPUB/PDF externos) y «Guardar … en este dispositivo».
-  assert.match(ui,/Archivos del equipo · /,'Los archivos externos deben nombrarse como del equipo, no como guardado local');
+  // Dic 2026: dos nombres que no se confunden: «Archivos del grupo» (EPUB/PDF externos) y «Guardar … en este dispositivo».
+  assert.match(ui,/Archivos del grupo · /,'Los archivos externos deben nombrarse como del grupo traductor, no como guardado local');
   assert.doesNotMatch(ui,/>Archivos<\/a>/,'Los archivos van dentro de cada volumen, sin pestaña aparte');
   assert.doesNotMatch(ui,/↓ Descargar Volumen/,'El encabezado antiguo confundía la descarga con el guardado sin conexión');
   assert.match(ui,/>↓ Descargar \$\{esc\(d\.fmt\)\}/,'Los botones externos deben indicar descargar y el formato');

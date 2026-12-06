@@ -44,7 +44,7 @@ export const THEMES = {
 };
 export const HERO_SIZES = { original: 'Original', compacto: 'Compacto', destacado: 'Destacado' };
 export const HERO_ALIGN = { natural: 'Según plantilla', izquierda: 'Izquierda', centro: 'Centrado' };
-export const FOLLOW_LABELS = { equipo: 'Seguir al equipo', grupo: 'Seguir grupo', publicaciones: 'Seguir publicaciones' };
+export const FOLLOW_LABELS = { equipo: 'Seguir al grupo', grupo: 'Seguir grupo', publicaciones: 'Seguir publicaciones' };
 export const STATS_LOCATION = { secciones: 'En su sección', cabecera: 'Debajo de la cabecera' };
 export const LAYOUT_DEFAULT = { header: 'original', align: 'natural', showBio: true, showMeta: true, showLinks: true, nav: true, navWorks: true, navNext: true, navMembers: true, stats: 'secciones', followLabel: 'equipo' };
 export const FEATURE_STYLES = { normal: 'Clásica', editorial: 'Editorial', compacto: 'Compacta' };
@@ -347,10 +347,10 @@ export function render(D, design, h){
   const featCard = f => `<a class="tp2-feat" href="/serie/${esc(f.slug)}">${cover(f)}<span><b>${esc(f.title)}</b><span class="tp2-syn">${esc(f.synopsis || '')}</span><span class="tp2-btn solid">Ver ficha de la obra</span></span></a>`;
   const featH = featList.length ? `<section class="tp2-sec tp2-feature-block" id="grupo-destacadas"><div class="tp2-sh"><h2>${featList.length > 1 ? 'Obras destacadas' : 'Obra destacada'}</h2>${featList.length > 1 ? `<span class="tp2-car-nav"><button type="button" data-car="-1" aria-label="Anterior">‹</button><button type="button" data-car="1" aria-label="Siguiente">›</button></span>` : ''}</div><div class="tp2-car" tabindex="0" aria-label="Obras destacadas">${featList.map(featCard).join('')}</div>${featList.length > 1 ? `<div class="tp2-dots">${featList.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</section>` : '';
   const today = new Date().toISOString().slice(0, 10), A = d.announce;
-  const ann = (A.title || A.text) && (!A.until || A.until >= today) ? `<aside class="tp2-ann tp2-ann-${C.announceStyle}" id="grupo-anuncios" aria-label="Aviso del equipo"><small>AVISO DEL EQUIPO</small>${A.title ? `<b>${esc(A.title)}</b>` : ''}${A.text ? `<p>${esc(A.text)}</p>` : ''}${A.until ? `<time datetime="${esc(A.until)}">Visible hasta el ${new Date(A.until + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })}</time>` : ''}${A.url ? `<a class="tp2-btn" href="${esc(A.url)}"${/^https/.test(A.url) ? ' target="_blank" rel="noopener"' : ''}>${esc(A.label || 'Ver más')}${/^https/.test(A.url) ? ' ↗' : ''}</a>` : ''}</aside>` : '';
+  const ann = (A.title || A.text) && (!A.until || A.until >= today) ? `<aside class="tp2-ann tp2-ann-${C.announceStyle}" id="grupo-anuncios" aria-label="Aviso del grupo"><small>AVISO DEL EQUIPO</small>${A.title ? `<b>${esc(A.title)}</b>` : ''}${A.text ? `<p>${esc(A.text)}</p>` : ''}${A.until ? `<time datetime="${esc(A.until)}">Visible hasta el ${new Date(A.until + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })}</time>` : ''}${A.url ? `<a class="tp2-btn" href="${esc(A.url)}"${/^https/.test(A.url) ? ' target="_blank" rel="noopener"' : ''}>${esc(A.label || 'Ver más')}${/^https/.test(A.url) ? ' ↗' : ''}</a>` : ''}</aside>` : '';
   const grid = on('show_works') && W.length ? `<section class="tp2-sec" id="grupo-obras"><h2>Obras</h2><div class="tp2-works">${W.map(w => `<a href="/serie/${esc(w.slug)}" class="tp2-w">${cover(w)}<b>${esc(w.short || w.title)}</b><small>${chapterLabel(w)} · ${TLS[w.translation_status] || TLS.active}</small></a>`).join('')}</div></section>` : '';
   const list = on('show_works') && W.length ? `<section class="tp2-sec" id="grupo-obras"><h2>Obras</h2><div class="tp2-list">${W.map(w => `<a href="/serie/${esc(w.slug)}" class="tp2-li">${cover(w)}<span><b>${esc(w.title)}</b><small>${chapterLabel(w, 'capítulos')} · ${TLS[w.translation_status] || TLS.active}</small><span class="tp2-syn">${esc(w.synopsis || '')}</span></span></a>`).join('')}</div></section>` : '';
-  const sharedBlock = on('show_works') && SHARED.length ? `<section class="tp2-sec tp2-collab" id="grupo-colaboraciones"><h2>Obras en colaboración</h2><p class="tp2-syn">Obras en las que participa este equipo junto a otros traductores.</p><div class="tp2-works">${SHARED.map(w => `<a href="/serie/${esc(w.slug)}" class="tp2-w">${cover(w)}<b>${esc(w.short || w.title)}</b><small>${chapterLabel(w)} · ${TLS[w.translation_status] || TLS.active}</small>${creditsHTML(w, { esc, media, mode: 'carousel' })}</a>`).join('')}</div></section>` : '';
+  const sharedBlock = on('show_works') && SHARED.length ? `<section class="tp2-sec tp2-collab" id="grupo-colaboraciones"><h2>Obras en colaboración</h2><p class="tp2-syn">Obras en las que participa este grupo junto a otros traductores.</p><div class="tp2-works">${SHARED.map(w => `<a href="/serie/${esc(w.slug)}" class="tp2-w">${cover(w)}<b>${esc(w.short || w.title)}</b><small>${chapterLabel(w)} · ${TLS[w.translation_status] || TLS.active}</small>${creditsHTML(w, { esc, media, mode: 'carousel' })}</a>`).join('')}</div></section>` : '';
   const memberCard = m => {
     const username = String(m.profiles?.username || 'Integrante').trim();
     const role = m.role === 'owner' ? 'Propietario' : String(m.team_roles?.name || 'Integrante');
@@ -359,7 +359,7 @@ export function render(D, design, h){
   };
   const memberList = (list, extraClass = '') => `<div class="tp2-mem${extraClass ? ' ' + extraClass : ''}" data-view="${C.memberStyle}">${list.map(memberCard).join('')}</div>`;
   const publicMembers = Array.isArray(D.mem) ? D.mem : [], visibleMembers = publicMembers.slice(0, C.memberCount), overflowMembers = publicMembers.slice(C.memberCount);
-  const mem = on('show_members') && publicMembers.length ? `<section class="tp2-sec tp2-members-sec" id="grupo-integrantes"><div class="tp2-sh"><h2>Nuestro equipo</h2><span class="tp2-team-count">${publicMembers.length} integrantes públicos</span></div>${memberList(visibleMembers)}${overflowMembers.length ? `<details class="tp2-member-more"><summary>Ver ${overflowMembers.length} integrante${overflowMembers.length === 1 ? '' : 's'} más</summary>${memberList(overflowMembers, 'tp2-mem-extra')}</details>` : ''}</section>` : '';
+  const mem = on('show_members') && publicMembers.length ? `<section class="tp2-sec tp2-members-sec" id="grupo-integrantes"><div class="tp2-sh"><h2>Nuestro grupo</h2><span class="tp2-team-count">${publicMembers.length} integrantes públicos</span></div>${memberList(visibleMembers)}${overflowMembers.length ? `<details class="tp2-member-more"><summary>Ver ${overflowMembers.length} integrante${overflowMembers.length === 1 ? '' : 's'} más</summary>${memberList(overflowMembers, 'tp2-mem-extra')}</details>` : ''}</section>` : '';
   const feed = (Array.isArray(D.recent) ? D.recent : []).filter(item => E.recentKind === 'ambos' || item.kind === (E.recentKind === 'volumen' ? 'volume' : 'chapter')).slice(0, E.recentCount);
   const hasUpdatesCarousel = E.recentStyle === 'carrusel' && feed.length > 1;
   const updates = feed.length ? `<section class="tp2-sec tp2-updates-sec" id="grupo-novedades"><div class="tp2-sh"><h2>Novedades recientes</h2>
@@ -385,7 +385,7 @@ export function render(D, design, h){
   }, '');
   const composition = `<div class="tp2-composition" data-columns="${d.composition.columns}" data-mobile-order="${d.mobile.orderMode}">${orderedContent}</div>`;
   const closeText = C.ctaText || COMMUNITY_DEFAULT.ctaText;
-  const closeCta = C.showCta ? `<aside class="tp2-community-cta" aria-label="Seguir al equipo"><div class="tp2-community-note"><small>COMUNIDAD DEL GRUPO</small><h2>${esc(closeText)}</h2><p>Sigue a ${esc(t.name)} para mantenerte al día de sus publicaciones.</p></div><span class="tp2-fslot3"></span></aside>` : '';
+  const closeCta = C.showCta ? `<aside class="tp2-community-cta" aria-label="Seguir al grupo"><div class="tp2-community-note"><small>COMUNIDAD DEL GRUPO</small><h2>${esc(closeText)}</h2><p>Sigue a ${esc(t.name)} para mantenerte al día de sus publicaciones.</p></div><span class="tp2-fslot3"></span></aside>` : '';
   const flow = greet + composition + sharedBlock + closeCta;
   const tabItems = [
     ['grupo-inicio', 'Inicio', true],
@@ -601,7 +601,7 @@ const CSS = `
 .tp2-composition[data-columns=dos],.tp2-composition[data-columns=auto]{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;row-gap:28px}
 .tp2-composition[data-columns=auto] .tp2-unit[data-section=featured],.tp2-composition[data-columns=auto] .tp2-unit[data-section=works]{grid-column:1/-1}
 /* Las tarjetas y el carrusel de novedades necesitan ancho de lectura, también en composiciones a dos columnas.
-   El modo Lista conserva el diseño compacto elegido por el equipo. */
+   El modo Lista conserva el diseño compacto elegido por el grupo. */
 .tp2-composition .tp2-unit[data-section=recent][data-feed-style=cuadricula],.tp2-composition .tp2-unit[data-section=recent][data-feed-style=carrusel]{grid-column:1/-1}
 .tp2-unit{min-width:0;align-self:start}
 .tp2-composition .tp2-unit[data-emphasis=destacado]{grid-column:1/-1}
@@ -625,8 +625,8 @@ const CSS = `
 }
 
 
-/* En móvil el nombre del equipo no debe tapar el texto o logotipo del banner.
-   Separar la identidad del fondo respeta la imagen que subió el equipo. */
+/* En móvil el nombre del grupo no debe tapar el texto o logotipo del banner.
+   Separar la identidad del fondo respeta la imagen que subió el grupo. */
 @container (max-width:640px){
  .tp2[data-tpl=revista] .tp2-hero{
   display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;
@@ -682,7 +682,7 @@ const CSS = `
  .tp2[data-mobile-follow=mostrar] .tp2-fbar .tp2-btn{min-height:44px}
  .tp2[data-mobile-follow=ocultar] .tp2-community-cta{margin-bottom:10px}
 }
-/* Fase 2: adaptar contenido real sin modificar el diseño elegido por el equipo. */
+/* Fase 2: adaptar contenido real sin modificar el diseño elegido por el grupo. */
 @container (max-width:640px){
  .tp2,.tp2-in,.tp2-composition,.tp2-composition .tp2-unit{min-width:0;max-width:100%}
  .tp2 :is(.tp2-head,.tp2-heroin,.tp2-edt,.tp2-next-copy,.tp2-upbody){min-width:0}

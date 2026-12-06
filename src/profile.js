@@ -460,7 +460,7 @@ export async function publicProfile(C, name, opt = {}){
   const shareAction = `<div class="lc-share-row"><button type="button" class="lc-share-btn" id="lc-share">Compartir carnet</button><span class="lc-share-status" id="lc-share-status" role="status" aria-live="polite"></span></div>`;
   const stars = n => '★'.repeat(n || 0) + '☆'.repeat(Math.max(0, 5 - (n || 0)));
   const VIS = { all: 'Visible para todos', auth: 'Visible solo con cuenta', none: 'Privado: solo tú lo ves' };
-  const bar = opt.owner ? `<div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between"><span style="display:grid;gap:2px"><h1 style="margin:0;font:800 30px 'Shippori Mincho B1',serif">Mi perfil</h1><span class="mono" style="font-size:12px">${VIS[opt.visibility] || ''} · <a href="/lector/${encodeURIComponent(r.username)}" id="lc-cp" title="Copiar enlace público">/lector/${esc(r.username)} ⧉</a></span></span><span style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="/preferencias">Editar carnet</a><a class="btn ghost" href="/preferencias?s=privacidad">Privacidad</a></span></div>` : '';
+  const bar = opt.owner ? `<div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between"><span style="display:grid;gap:2px"><h1 style="margin:0;font:800 30px 'Shippori Mincho B1',serif">Mi carnet</h1><span class="mono" style="font-size:12px">${VIS[opt.visibility] || ''} · <a href="/lector/${encodeURIComponent(r.username)}" id="lc-cp" title="Copiar enlace público">/lector/${esc(r.username)} ⧉</a></span></span><span style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="/preferencias">Editar carnet</a><a class="btn ghost" href="/preferencias?s=privacidad">Privacidad</a></span></div>` : '';
   const meU = C.getUser?.(), blk = !opt.owner && meU && r.username ? [...(window.__obiBlocks?.values() || [])].find(b => b.username === r.username) : null;
   const act = !opt.owner && meU && r.username && C.getProfile?.()?.username !== r.username ? `<div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;align-items:center">${blk ? `<span class="mono" style="font-size:11px;color:var(--mute)">${blk.kind === 'block' ? 'LO BLOQUEASTE' : 'LO SILENCIASTE'}</span><button type="button" class="btn ghost sm" id="lc-unb">${blk.kind === 'block' ? 'Desbloquear' : 'Quitar silencio'}</button>` : '<button type="button" class="btn ghost sm" data-blk="mute">Silenciar</button><button type="button" class="btn ghost sm" data-blk="block">Bloquear</button>'}</div>` : '';
   const mine = opt.owner && !(r.public_activity && r.stats) && own.data ? `<section class="lc-sec lc-stats"><div class="lc-hd"><h2>Mis estadísticas</h2><span class="mono" style="font-size:11px">SOLO TÚ VES ESTO · <a href="/preferencias?s=privacidad">HACERLAS PÚBLICAS</a></span></div>${statsHTML(own.data) || '<p class="lc-empty">Aún no hay lecturas registradas.</p>'}</section>` : '';
@@ -545,7 +545,7 @@ export async function preferences(C){
   const { sb, app, esc, url, toast, getUser, uploadAvatar, reload } = C; css();
   const user = getUser(); if (!user) return C.go('/entrar');
   const MED = p => p ? (/^https?:/.test(p) ? p : url + '/storage/v1/object/public/obi-media/' + encodeURI(p)) : '';
-  const TABS = [['perfil', 'Perfil público'], ['privacidad', 'Privacidad'], ['lectura', 'Lectura'], ['avisos', 'Avisos'], ['adulto', 'Contenido'], ['pantalla', 'Accesibilidad'], ['bloqueos', 'Bloqueos'], ['cuenta', 'Cuenta']];
+  const TABS = [['perfil', 'Editar carnet'], ['privacidad', 'Privacidad'], ['lectura', 'Lectura'], ['avisos', 'Avisos'], ['adulto', 'Contenido'], ['pantalla', 'Accesibilidad'], ['bloqueos', 'Bloqueos'], ['cuenta', 'Cuenta']];
   const NAV_GROUPS = [
     ['Mi identidad', ['perfil', 'privacidad']],
     ['Mi experiencia', ['lectura', 'adulto', 'pantalla']],
@@ -654,7 +654,7 @@ export async function preferences(C){
       const pv = readingPreviewDescription(G);
       app.innerHTML = shell(`<div style="display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;min-width:0">
         <div style="flex:1 1 340px;display:grid;gap:30px;min-width:0">
-          <div style="display:grid;gap:6px"><h2>Lectura</h2><p class="pf-note">Tus ajustes se aplican a todas las obras, aunque el equipo haya definido otro estilo. Se guardan al momento en este dispositivo y se sincronizan con tu cuenta.</p><p id="lc-sync" class="pf-note" role="status" aria-live="polite">${esc(syncStatus)}</p></div>
+          <div style="display:grid;gap:6px"><h2>Lectura</h2><p class="pf-note">Tus ajustes se aplican a todas las obras, aunque el grupo haya definido otro estilo. Se guardan al momento en este dispositivo y se sincronizan con tu cuenta.</p><p id="lc-sync" class="pf-note" role="status" aria-live="polite">${esc(syncStatus)}</p></div>
           <div style="display:grid;gap:14px"><h3>Texto</h3>
             ${seg('theme', 'Tema', [['claro', 'Claro'], ['sepia', 'Sepia'], ['oscuro', 'Oscuro']])}
             ${seg('font', 'Tipografía', [['original', 'Original del EPUB'], ['Literata', 'Literata'], ['serif', 'Serif'], ['sans', 'Sans']])}
@@ -786,7 +786,7 @@ export async function preferences(C){
     return;
   }
   if (tab === 'avisos') {
-    const KINDS = [['capitulo', 'Capítulos nuevos', 'De las obras que sigues.', true], ['reanudada', 'Obras que vuelven a traducirse', 'Cuando una obra que sigues sale de pausa o de abandonada.', false], ['volumen', 'Volúmenes completos nuevos', 'Cuando las obras que sigues publican un volumen completo.', false], ['respuesta', 'Respuestas a tus comentarios', 'Cuando alguien contesta lo que escribiste.', true], ['errata', 'Erratas que reportaste', 'Cuando el equipo revisa tu reporte.', true], ['tablero', 'Estudio y equipos', 'Tablero, temporadas y ranking. Solo si formas parte de un equipo.', false]];
+    const KINDS = [['capitulo', 'Capítulos nuevos', 'De las obras que sigues.', true], ['reanudada', 'Obras que vuelven a traducirse', 'Cuando una obra que sigues sale de pausa o de abandonada.', false], ['volumen', 'Volúmenes completos nuevos', 'Cuando las obras que sigues publican un volumen completo.', false], ['respuesta', 'Respuestas a tus comentarios', 'Cuando alguien contesta lo que escribiste.', true], ['errata', 'Erratas que reportaste', 'Cuando el grupo revisa tu reporte.', true], ['tablero', 'Estudio y grupos', 'Tablero, temporadas y ranking. Solo si formas parte de un grupo.', false]];
     const FREQ = [['off', 'Nunca', 'Solo en la campana.'], ['inmediato', 'Al momento', 'Un correo en cuanto llega el aviso.'], ['diario', 'Resumen diario', 'Un solo correo a las 9:00, si hay novedades.'], ['semanal', 'Resumen semanal', 'Los lunes a las 9:00, si hay novedades.']];
     const N = { web: {}, email: {}, freq: 'off', ...(P.notify || {}) }; N.web = { ...N.web }; N.email = { ...N.email };
     const onW = k => N.web[k] !== false, onE = (k, d) => N.email[k] ?? d;
@@ -1042,7 +1042,7 @@ export async function preferences(C){
         : '<span>Elige un sello para descubrir su apodo y descripción, o escribe tu propio kanji.</span>';
   };
   const draw = () => {
-    app.innerHTML = shell(`<div class="pf-editor-layout"><div class="pf-editor-fields"><div style="display:grid;gap:6px"><h2>Perfil público</h2><p class="pf-note">Así te ven los demás en <a href="/perfil">/lector/${esc(P.username)}</a>.</p></div>
+    app.innerHTML = shell(`<div class="pf-editor-layout"><div class="pf-editor-fields"><div style="display:grid;gap:6px"><h2>Editar carnet</h2><p class="pf-note">Así te ven los demás en <a href="/perfil">/lector/${esc(P.username)}</a>.</p></div>
       <div class="pf-grid">
         <div class="pf-f">Foto<span class="pf-up"><span class="lc-av" style="--ac:${esc(D.accent)};width:60px;height:60px;font-size:26px">${P.avatar_url ? `<img src="${esc(P.avatar_url)}" alt="">` : esc((P.username || '?')[0].toUpperCase())}</span><label class="btn ghost sm">Cambiar foto<input type="file" id="fav" accept="image/jpeg,image/png,image/webp"></label></span></div>
         <div class="pf-f">Portada del carnet<span class="pf-up"><span class="pf-ban" style="${D.banner ? `background-image:url('${esc(D.banner)}')` : ''}"></span><label class="btn ghost sm">${D.banner ? 'Cambiar' : 'Subir'}<input type="file" id="fban" accept="image/jpeg,image/png,image/webp"></label>${D.banner ? '<button type="button" class="btn ghost sm" id="noban">Quitar</button>' : ''}</span><small class="pf-note" style="font-size:12px">Sin portada se usa un collage de tus favoritas.</small></div>

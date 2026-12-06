@@ -66,7 +66,7 @@ const PAL = {
   bosque: ['Bosque', { bg: ['#1f3a2e', '#0e1d17'], fg: '#eef0e2', mute: '#a9bfae', ac: '#d9c26a', veil: [14, 29, 23] }],
   tinta: ['Tinta', { bg: '#ffffff', fg: '#111111', mute: '#555555', ac: '#111111', veil: [255, 255, 255] }],
   temporada: ['Temporada', null],
-  equipo: ['Equipo', null]
+  equipo: ['Grupo', null]
 };
 const SIZES = { post: [1080, 1350, 'Publicación 4:5'], square: [1080, 1080, 'Cuadrado 1:1'], story: [1080, 1920, 'Historia 9:16'], wide: [1600, 900, 'Horizontal 16:9'] };
 const FONTS = { mincho: ['Mincho', '500', '"Shippori Mincho B1", Literata, serif'], literata: ['Literata', '400', 'Literata, Georgia, serif'], mano: ['Manuscrita', '600', '"Klee One", "Shippori Mincho B1", cursive'], sans: ['Sans', '400', '"IBM Plex Sans", system-ui, sans-serif'] };
@@ -222,11 +222,11 @@ export function quoteSheet(host, o){
         + `<div class="qc-row"><span class="mono">Dicho por (opcional)</span><input data-t="who" maxlength="40" placeholder="Ej.: Ren, a Aiko" value="${esc(st.who)}"></div>`;
     } else if (tab === 'col') {
       h += `<div class="qc-row"><span class="mono">Paleta</span><div class="qc-sw">${Object.entries(PAL).map(([v, [l, P2]]) => { const S2 = palette(o, { style: v }), bg = Array.isArray(S2.bg) ? `linear-gradient(135deg,${S2.bg[0]},${S2.bg[1]})` : S2.bg, dis = v === 'equipo' && !o.teamColor;
-        return `<button type="button" class="${st.style === v ? 'on' : ''}" data-k="style" data-v="${v}" aria-pressed="${st.style === v}"${dis ? ' disabled title="El equipo no tiene color propio"' : ''}><i style="background:${bg};color:${S2.fg};border-color:${S2.ac}">Aa<b style="background:${S2.ac}"></b></i>${l}</button>`; }).join('')}</div></div>`
+        return `<button type="button" class="${st.style === v ? 'on' : ''}" data-k="style" data-v="${v}" aria-pressed="${st.style === v}"${dis ? ' disabled title="El grupo no tiene color propio"' : ''}><i style="background:${bg};color:${S2.fg};border-color:${S2.ac}">Aa<b style="background:${S2.ac}"></b></i>${l}</button>`; }).join('')}</div></div>`
         + (st.bg !== 'color' ? '<p class="gl-n">Con imagen, la paleta colorea la banda, el velo y el texto.</p>' : '');
     } else {
       h += seg('fmt', 'Formato', Object.entries(SIZES).map(([v, s2]) => [v, s2[2]]), st.fmt)
-        + `<div class="qc-row"><span class="mono">Mostrar</span>${chk('showTitle', 'Título de la obra')}${chk('showSub', 'Volumen y capítulo')}${o.team ? chk('showTeam', 'Equipo de traducción (' + esc(o.team) + ')') : ''}${chk('showUser', uname ? 'Mi usuario (@' + esc(uname) + ')' : 'Mi usuario (entra con tu cuenta)', !uname)}</div>`
+        + `<div class="qc-row"><span class="mono">Mostrar</span>${chk('showTitle', 'Título de la obra')}${chk('showSub', 'Volumen y capítulo')}${o.team ? chk('showTeam', 'Grupo traductor (' + esc(o.team) + ')') : ''}${chk('showUser', uname ? 'Mi usuario (@' + esc(uname) + ')' : 'Mi usuario (entra con tu cuenta)', !uname)}</div>`
         + '<p class="gl-n">La dirección de El Obi siempre aparece en la tarjeta.</p>';
     }
     return h + '</div>';

@@ -36,7 +36,7 @@ for (const template of ['revista','clasica','editorial']) {
     community:{memberStyle:'tarjetas',memberCount:4,announceStyle:'editorial'}});
   assert.match(out,/class="tp2-sec tp2-members-sec"/);
   assert.match(out,/data-view="tarjetas"/);
-  assert.match(out,/Nuestro equipo/);
+  assert.match(out,/Nuestro grupo/);
   assert.match(out,/Ver 5 integrantes más/);
   assert.equal((out.match(/class="tp2-person"/g)||[]).length,9);
   assert.match(out,/tp2-ann-editorial/);

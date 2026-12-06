@@ -73,8 +73,8 @@ export function createStudio(ctx){
     toast('Las fechas que programes se tomarán en ' + (tz() === devTz() ? 'la hora de tu dispositivo' : 'la hora del equipo') + ' (' + tzName() + ')'); });
   const busy = async (btn, fn) => { if (btn?.disabled) return; if (btn) { btn.disabled = true; btn.dataset.l = btn.textContent; btn.textContent = 'Un momento…'; } try { return await fn(); } catch (e) { toast(e.hint || e.message || 'Error'); } finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.l; } } };
   const ROLE_L = { owner: 'Propietario', admin: 'Administrador', translator: 'Traductor', editor: 'Editor', proofreader: 'Corrector', collaborator: 'Colaborador' };
-  const NAV = [['/estudio','総','Resumen'],['/estudio/anuncios','告','Anuncios'],['/estudio/obras','作','Obras'],['/estudio/glosario','語','Glosario'],['/estudio/importar','入','Importar'],['/estudio/multimedia','画','Multimedia'],['/estudio/flujo','流','Flujo de trabajo'],['/estudio/comunidad','評','Comunidad'],['/estudio/difusion','拡','Difusión'],['/estudio/estadisticas','統','Estadísticas'],['/estudio/descargas','落','Descargas'],['/estudio/perfil','顔','Página del equipo'],['/estudio/equipo','班','Equipo'],['/estudio/bitacora','録','Bitácora','log']];
-  const CRUMB = { '/estudio': 'RESUMEN', '/estudio/obras': 'OBRAS', '/estudio/nueva': 'NUEVA OBRA', '/estudio/glosario': 'GLOSARIO', '/estudio/importar': 'IMPORTAR', '/estudio/multimedia': 'MULTIMEDIA', '/estudio/equipo': 'EQUIPO', '/estudio/flujo': 'FLUJO DE TRABAJO', '/estudio/preferencias': 'PREFERENCIAS', '/estudio/anuncios': 'ANUNCIOS', '/estudio/perfil': 'PÁGINA DEL EQUIPO', '/estudio/bitacora': 'BITÁCORA', '/estudio/comunidad': 'COMUNIDAD', '/estudio/difusion': 'DIFUSIÓN', '/estudio/estadisticas': 'ESTADÍSTICAS', '/estudio/descargas': 'DESCARGAS', '/estudio/obra': 'OBRAS · FICHA' };
+  const NAV = [['/estudio','総','Resumen'],['/estudio/anuncios','告','Anuncios en la página'],['/estudio/obras','作','Obras'],['/estudio/glosario','語','Glosario'],['/estudio/importar','入','Importar'],['/estudio/multimedia','画','Multimedia'],['/estudio/flujo','流','Flujo de trabajo'],['/estudio/comunidad','評','Comunidad'],['/estudio/difusion','拡','Difusión externa'],['/estudio/estadisticas','統','Estadísticas'],['/estudio/descargas','落','Compra y archivos'],['/estudio/perfil','顔','Página pública'],['/estudio/equipo','班','Miembros y permisos'],['/estudio/bitacora','録','Bitácora','log']];
+  const CRUMB = { '/estudio': 'RESUMEN', '/estudio/obras': 'OBRAS', '/estudio/nueva': 'NUEVA OBRA', '/estudio/glosario': 'GLOSARIO', '/estudio/importar': 'IMPORTAR', '/estudio/multimedia': 'MULTIMEDIA', '/estudio/equipo': 'MIEMBROS Y PERMISOS', '/estudio/flujo': 'FLUJO DE TRABAJO', '/estudio/preferencias': 'PREFERENCIAS', '/estudio/anuncios': 'ANUNCIOS EN LA PÁGINA', '/estudio/perfil': 'PÁGINA PÚBLICA', '/estudio/bitacora': 'BITÁCORA', '/estudio/comunidad': 'COMUNIDAD', '/estudio/difusion': 'DIFUSIÓN EXTERNA', '/estudio/estadisticas': 'ESTADÍSTICAS', '/estudio/descargas': 'COMPRA Y ARCHIVOS', '/estudio/obra': 'OBRAS · FICHA' };
   const NAV_GROUPS = [
     ['PUBLICACIONES Y CONTENIDO', ['/estudio','/estudio/obras','/estudio/importar','/estudio/multimedia','/estudio/glosario','/estudio/flujo']],
     ['DIFUSIÓN Y SEGUIMIENTO', ['/estudio/anuncios','/estudio/difusion','/estudio/comunidad','/estudio/estadisticas','/estudio/descargas']],
@@ -622,7 +622,7 @@ export function createStudio(ctx){
       </div>
       ${can('edit') ? '<div class="wk-save"><span class="mono" id="wk-dirty"></span><button class="btn" id="wk-savebtn">Guardar datos</button></div>' : ''}</div>`;
     const accesos = () => `<div class="wk-access-page"><header class="wk-access-intro"><span class="mono">ACCESO EDITORIAL · PATREON DEL EQUIPO</span><h2>¿Quién puede leer tu traducción?</h2><p>Configura los permisos por niveles. Un bloqueo de obra se aplica a todos sus volúmenes y capítulos; uno de volumen, a todos sus capítulos. Los capítulos pueden tener reglas propias más restrictivas.</p><p class="wk-access-hint"><b>Publicar no es liberar.</b> Las fechas de publicación se programan desde el editor. Aquí decides cuándo puede leer el público lo que ya se publicó.</p></header><div id="wk-lock-b" aria-live="polite"><p class="mono">Cargando permisos…</p></div></div>`;
-    const avisos = () => `<div class="wk-dat"><section class="wk-box" id="wk-utag"><h2>Aviso en actualizaciones</h2><small class="mono">Texto resaltado junto al título de la obra en Inicio › Últimas actualizaciones y en Lanzamientos. Úsalo para anunciar un volumen nuevo, un nivel nuevo, un capítulo extra o lo que el equipo quiera.</small><div id="wk-utag-b"></div></section>
+    const avisos = () => `<div class="wk-dat"><section class="wk-box" id="wk-utag"><h2>Aviso en actualizaciones</h2><small class="mono">Texto resaltado junto al título de la obra en Inicio › Últimas actualizaciones y en el Calendario. Úsalo para anunciar un volumen nuevo, un nivel nuevo, un capítulo extra o lo que el equipo quiera.</small><div id="wk-utag-b"></div></section>
       <div class="wk-col"><section class="wk-box"><h2>Vista previa</h2><div id="wk-utag-pv"></div></section><section class="wk-box"><h2>Último anuncio de publicación</h2><div id="wk-release-info"></div></section></div></div>`;
     const chip = (k, val, l) => `<button type="button" class="ed-chip ${F[k] === val ? 'on' : ''}" aria-pressed="${F[k] === val}" data-f${k}="${val}">${l}</button>`;
     const filterBar = () => C.length ? `<div class="wk-flt"><input type="search" id="wk-q" value="${esc(F.q)}" placeholder="Buscar capítulo por número o título" aria-label="Buscar capítulo">
@@ -639,7 +639,7 @@ export function createStudio(ctx){
     app.innerHTML = shell(esc(s.title), `<div class="wk">
       <div class="wk-top"><div class="wk-summary"><span class="pl" style="--p:${st[1]}">${st[0]}</span><span class="mono">${V.length} ${V.length === 1 ? 'volumen' : 'volúmenes'} · ${n('published')} publicados · ${n('scheduled')} programados · ${n('draft')} borradores</span></div>
         <span class="wk-acts">${can('create') ? '<button class="btn sm" id="wk-new">＋ Nuevo capítulo</button>' : ''}${can('import') ? `<a class="btn ghost sm" href="${esc(importWorkUrl(s.id))}">Importar volumen</a>` : ''}<a class="btn ghost sm" href="?tab=datos" data-tab="datos">Editar datos</a><a class="lnk" href="/serie/${esc(s.slug)}">Ver en el sitio ↗</a>${s.published && can('diffusion_publish') ? `<a href="/estudio/difusion?k=o&id=${s.id}">Anunciar</a>` : ''}</span></div>
-      <div class="wk-tabs" role="tablist">${[['caps', 'Volúmenes y capítulos'], ['datos', 'Datos de la obra'], ['seo', 'SEO y compartir'], ['accesos', 'Acceso y Patreon'], ['avisos', 'Avisos'], ['media', 'Anime y galería'], ['descargas', 'Descargas']].map(([k, l]) => `<a role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" href="${k === 'caps' ? location.pathname : '?tab=' + k}" data-tab="${k}">${l}</a>`).join('')}</div>
+      <div class="wk-tabs" role="tablist">${[['caps', 'Volúmenes y capítulos'], ['datos', 'Datos de la obra'], ['seo', 'SEO y compartir'], ['accesos', 'Acceso y Patreon'], ['avisos', 'Novedades'], ['media', 'Anime y galería'], ['descargas', 'Compra y archivos']].map(([k, l]) => `<a role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" href="${k === 'caps' ? location.pathname : '?tab=' + k}" data-tab="${k}">${l}</a>`).join('')}</div>
       ${tab === 'caps' ? `${filterBar()}${V.map(volHTML).join('') || '<p class="tb-empty">Esta obra aún no tiene volúmenes.</p>'}${can('create') ? '<button class="wk-addv" id="addvol"><span>＋</span>Nuevo volumen</button>' : ''}${trashHTML()}<div id="wk-bulkw"></div>` : tab === 'avisos' ? avisos() : tab === 'media' ? '<div id="wk-media"><p class="mono">Cargando…</p></div>' : tab === 'seo' ? '<div id="wk-seo-form"></div>' : tab === 'descargas' ? '<div id="wk-downloads"><p class="mono">Cargando enlaces…</p></div>' : tab === 'accesos' ? accesos() : datos()}</div>`, '/estudio/obra');
     bindPicker(home);
     if (tab === 'descargas') renderDownloads(s.id, app.querySelector('#wk-downloads'));
@@ -1315,7 +1315,7 @@ export function createStudio(ctx){
       <fieldset class="rl-perms"><legend>Puede…</legend>${PERMS.map(([k, l, h]) => `<label class="rl-chk"><input type="checkbox" name="p_${k}" ${k === 'view' || r?.perms?.[k] ? 'checked' : ''} ${k === 'view' || (k === 'members' && !owner) ? 'disabled' : ''}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}</fieldset>
       <span class="rl-fa"><button class="btn" type="submit">${r ? 'Guardar rol' : 'Crear rol'}</button><button class="btn ghost" type="button" data-rcancel="1">Cancelar</button>
         ${r ? `<span class="rl-del">${n ? `<select name="move" aria-label="Pasar sus integrantes a">${roles.filter(x => x.id !== r.id && !gated(x)).map(x => `<option value="${x.id}">Pasar a ${esc(x.name)}</option>`).join('')}</select>` : ''}<button class="lnk danger" type="button" data-rdel="${r.id}">Borrar rol</button></span>` : ''}</span></form>`;
-    app.innerHTML = shell('Equipo y permisos', `<div class="tm">
+    app.innerHTML = shell('Miembros y permisos', `<div class="tm">
       <section class="tm-box"><div class="tm-bh"><h2>Integrantes · ${mem.length}</h2>${manage ? `<form class="tm-inv" id="inv"><input type="email" id="mail" required placeholder="Correo del integrante" aria-label="Correo del integrante"><select id="nrole" aria-label="Rol">${roles.filter(x => !gated(x)).map(x => `<option value="${x.id}" ${x.base === 'collaborator' ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><button class="btn">Agregar</button></form>` : ''}</div>
         ${mem.map(memberRow).join('')}
         <p class="mono" style="padding:10px 16px;margin:0">${manage ? 'La persona necesita una cuenta en El Obi del Lector con ese correo. Cada cambio queda en la bitácora.' : 'Solo quien gestiona integrantes puede cambiar roles.'}</p></section>
@@ -1466,9 +1466,9 @@ export function createStudio(ctx){
   async function profile(){
     if (!(await ensure())) return;
     const TAB = '/estudio/perfil';
-    if (!can('profile')) { app.innerHTML = shell('Página del equipo', `<p class="tb-empty">Tu rol puede ver la página del equipo, pero no editarla. Pide el permiso «Editar la página del equipo» a quien administra el equipo.</p><p><a class="btn ghost" href="/equipo/${esc(T.team.slug)}" target="_blank" rel="noopener">Ver la página publicada ↗</a></p>`, TAB); bindPicker(profile); return; }
+    if (!can('profile')) { app.innerHTML = shell('Página pública', `<p class="tb-empty">Tu rol puede ver la página del equipo, pero no editarla. Pide el permiso «Editar la página del equipo» a quien administra el equipo.</p><p><a class="btn ghost" href="/equipo/${esc(T.team.slug)}" target="_blank" rel="noopener">Ver la página publicada ↗</a></p>`, TAB); bindPicker(profile); return; }
     const [TP, AN] = await Promise.all([import('./teampage.js?v=20'), import('./anim.js?v=8')]); TP.ensureFonts(TP.ALL_FONTS);
-    app.innerHTML = shell('Página del equipo', skel('Cargando la página del equipo…'), TAB); bindPicker(profile);
+    app.innerHTML = shell('Página pública', skel('Cargando la página del equipo…'), TAB); bindPicker(profile);
     const [D, drR, { data: ct }, { data: an }] = await Promise.all([TP.loadTeamData(sb, T.team.slug), sb.from('team_design_drafts').select('design,profile,token,updated_at').eq('team_id', T.team.id).maybeSingle(), sb.from('team_custom_themes').select('id,name,design,updated_at').eq('team_id', T.team.id).order('name'), sb.from('teams').select('anniversary,anniversary_msg').eq('id', T.team.id).maybeSingle()]);
     // Sin la migración 20261202 no existe la columna «profile»: la identidad se guarda directo al publicar.
     let dr = drR.data, legacy = false;
@@ -1591,12 +1591,12 @@ ${logoHTML()}`,
         <p class="pf-note">El resto aparece en «Ver más». Respeta lo que ocultes en Secciones y orden.</p>
         <label class="pf-sw2"><input type="checkbox" id="pf-show-announce" ${!d.hidden.includes('announce') ? 'checked' : ''}><span>Mostrar anuncio activo</span></label>
         <div class="pf-row"><span>Estilo del anuncio</span>${segCommunity('announceStyle', TP.ANNOUNCE_STYLES)}</div>
-        <p class="pf-note">Edita textos y vigencia en <a href="/estudio/anuncios">Anuncios</a>; aquí, aspecto y orden.</p>
+        <p class="pf-note">Edita textos y vigencia en <a href="/estudio/anuncios">Anuncios en la página</a>; aquí, aspecto y orden.</p>
         <label class="pf-sw2"><input type="checkbox" data-cbool="showCta" ${d.community.showCta ? 'checked' : ''}><span>Mostrar invitación a seguir al final</span></label>
         ${d.community.showCta ? `<label class="pf-lbl"><span class="pf-lh">Mensaje de cierre <span class="mono" id="pf-cta-count">${d.community.ctaText.length} / 120</span></span><input id="pf-cta-text" maxlength="120" value="${esc(d.community.ctaText)}" placeholder="Gracias por apoyar nuestras traducciones"></label>` : ''}
         <p class="pf-note">El seguimiento se sincroniza automáticamente.</p>
       </section>
-      <section class="pf-g"><h3>Anuncio</h3><p class="pf-note">Edita el contenido en <a href="/estudio/anuncios">Anuncios</a> y el orden aquí.</p></section>`,
+      <section class="pf-g"><h3>Anuncio</h3><p class="pf-note">Edita el contenido en <a href="/estudio/anuncios">Anuncios en la página</a> y el orden aquí.</p></section>`,
       apariencia: () => `
       <section class="pf-g"><h3>Temas listos</h3><div class="pf-themes">${Object.entries(TP.THEMES).map(([k, th]) => { const B = TP.BGS[th.d.bg]; return `<button type="button" class="pf-th ${d.theme === k ? 'on' : ''}" data-theme="${k}" aria-pressed="${d.theme === k}" style="background:${B.bg};color:${B.fg}"><span class="pf-sw" style="background:${th.d.accent}"></span><b style="font-family:${TP.TFONTS[th.d.font][1]}">${th.l}</b><small style="color:${B.mu}">${TP.TEMPLATES[th.d.template][0]} · ${B.l}</small></button>`; }).join('')}</div>
         <p class="pf-note">Aplica un tema y ajusta sus opciones. El tema también cambia el color del equipo.</p></section>
@@ -2109,7 +2109,7 @@ ${ajustesHTML()}
     const body = works.length
       ? `<div class="lg"><div class="cm-f">${pick(works, F.work, 'fs', '')}</div><div id="st-dl-panel">${skel('Cargando enlaces…')}</div></div>`
       : '<p class="tb-empty">Aún no hay obras.</p>';
-    app.innerHTML = shell('Descargas y compra', body, '/estudio/descargas');
+    app.innerHTML = shell('Compra y archivos', body, '/estudio/descargas');
     bindPicker(downloads);
     if (!works.length) return;
     $('#fs').onchange = e => { F.work = e.target.value; downloads(); };
@@ -2126,9 +2126,9 @@ ${ajustesHTML()}
     let A = { ...pub };
     const today = () => new Date().toISOString().slice(0, 10), live = x => (x.title || x.text) && (!x.until || x.until >= today());
     const state = x => !x.title && !x.text ? ['Sin anuncio', '#a89f8a'] : x.until && x.until < today() ? ['Caducado · ya no se muestra', '#f59e7a'] : ['Publicado · visible en la página', '#a9d18e'];
-    app.innerHTML = shell('Anuncios', `<div class="an">
+    app.innerHTML = shell('Anuncios en la página', `<p class="pf-note" style="margin:0 0 14px">Lo que tus lectores ven en la página pública del grupo y en las fichas de tus obras. Para avisar en Discord o Telegram usa <a href="/estudio/difusion">Difusión externa</a>.</p><div class="an">
       <section class="an-box"><div class="an-h"><h2>Anuncio del equipo</h2><span class="mono" id="an-st" style="color:${state(pub)[1]}">● ${state(pub)[0]}</span></div>
-        <p class="mono">Se muestra como tarjeta destacada en <a href="/equipo/${esc(T.team.slug)}" target="_blank" rel="noopener">tu página pública ↗</a>. El lugar en la página se elige en <a href="/estudio/perfil?s=contenido">Página del equipo › Contenido</a>.</p>
+        <p class="mono">Se muestra como tarjeta destacada en <a href="/equipo/${esc(T.team.slug)}" target="_blank" rel="noopener">tu página pública ↗</a>. El lugar en la página se elige en <a href="/estudio/perfil?s=contenido">Página pública › Contenido</a>.</p>
         ${ed ? '' : '<p class="tb-empty">Tu rol no permite publicar anuncios. Pide el permiso «Perfil».</p>'}
         <div class="an-f">
           <label>Título<input id="an-t" maxlength="80" value="${esc(A.title)}" placeholder="p. ej. ¡Volumen 3 este viernes!" ${ed ? '' : 'disabled'}></label>
@@ -2152,7 +2152,7 @@ ${ajustesHTML()}
   async function diffusion(){
     if (!(await ensure())) return;
     const selected = T.team;
-    app.innerHTML = shell('Difusión', `<div id="df-root">${skel('Cargando Difusión…')}</div>`, '/estudio/difusion');
+    app.innerHTML = shell('Difusión externa', `<p class="pf-note" style="margin:0 0 14px">Mensajes automáticos o manuales en Discord y Telegram. Para lo que se muestra dentro de El Obi usa <a href="/estudio/anuncios">Anuncios en la página</a>.</p><div id="df-root">${skel('Cargando Difusión…')}</div>`, '/estudio/difusion');
     bindPicker(diffusion);
     const { renderStudioDiffusion } = await import('./studio-diffusion.js?v=6');
     const root = app.querySelector('#df-root');

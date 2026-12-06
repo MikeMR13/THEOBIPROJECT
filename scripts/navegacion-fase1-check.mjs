@@ -47,7 +47,7 @@ assert.equal((admin.match(/\['bitacora','Bitácora'\]/g) || []).length, 1, 'Una 
 // 5. Títulos de páginas privadas y respeto al título propio.
 assert.match(share, /: privateTitle\(p\);/, 'headMeta usa títulos privados');
 assert.match(share, /return document\.title \|\| BASE_TITLE;/, 'No borrar el título que fijó la página (Estudio, legales)');
-for (const t of ["'/perfil': 'Mi perfil'", "'/descargas': 'Mis descargas'", "'/entrar': 'Entrar'"]) assert(share.includes(t), 'Falta título ' + t);
+for (const t of ["'/perfil': 'Mi carnet'", "'/descargas': 'Mis descargas'", "'/entrar': 'Entrar'"]) assert(share.includes(t), 'Falta título ' + t);
 assert.match(ui, /document\.title = \(v \? 'Buscar: «'/, 'Buscar actualiza el título al escribir');
 
 console.log('QA navegación Fase 1: regreso seguro, menú marcado, scroll, foco, Mostrador en URL y títulos OK');

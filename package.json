@@ -23,6 +23,7 @@
     "studio-visual-phase4-check": "node scripts/studio-visual-phase4-check.mjs",
     "studio-usability-check": "node scripts/studio-usabilidad-check.mjs",
     "navegacion-fase1-check": "node scripts/navegacion-fase1-check.mjs && node scripts/navegacion-fase1-browser.mjs",
+    "navegacion-fase2-check": "node scripts/navegacion-fase2-check.mjs",
     "home-volume-check": "node scripts/home-volume-check.mjs",
     "home-hero-layout-check": "node scripts/home-hero-layout-check.mjs",
     "home-featured-check": "node scripts/home-featured-check.mjs",

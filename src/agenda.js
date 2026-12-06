@@ -3,7 +3,7 @@ import { attachPublicCredits, creditTeams, creditsHTML, installCreditImageFallba
 import { seasonPeriods, formatSeasonPeriod } from './season-periods.js?v=1';
 // las aperturas a todo público, los volúmenes y los aniversarios de los equipos. Vistas: Semana, Línea de tiempo y Mes.
 const COL = { pub: '#f2c230', pat: '#f96854', open: '#a9d18e', prog: '#8cc3f2', vol: '#c9a0e8', aniv: '#efe6d2' };
-const LEG = [['pub', 'Estreno público'], ['pat', 'Estreno para mecenas'], ['open', 'Apertura al público general'], ['prog', 'Programado'], ['vol', 'Volumen completo'], ['aniv', 'Aniversario de equipo']];
+const LEG = [['pub', 'Estreno público'], ['pat', 'Estreno para mecenas'], ['open', 'Apertura al público general'], ['prog', 'Programado'], ['vol', 'Volumen completo'], ['aniv', 'Aniversario de grupo']];
 const FIL = [['', 'Todos los eventos'], ['pub', 'Estreno público'], ['pat', 'Estreno mecenas'], ['open', 'Apertura general'], ['prog', 'Programados'], ['vol', 'Volúmenes']];
 const VIEWS = [['semana', 'Semana'], ['linea', 'Agenda'], ['mes', 'Mes']];
 const PERIODS = [['', 'Todo el periodo'], ['next', 'Próximos'], ['past', 'Anteriores']];
@@ -448,7 +448,7 @@ export async function agenda(ctx){
         <div class="ag-period" role="group" aria-label="Filtrar por fecha">${PERIODS.map(([k, l]) => `<button class="ag-period-btn${V.when === k ? ' on' : ''}" data-when="${k}" aria-pressed="${V.when === k}"><strong>${periodCount[k]}</strong><span>${l}</span></button>`).join('')}</div>
         <div class="ag-chips" aria-label="Tipos de lanzamiento">${u ? `<button class="ag-chip${V.mine ? ' on' : ''}" data-mine="1" aria-pressed="${V.mine}">★ Mis obras seguidas</button>` : ''}${FIL.map(([k, l]) => `<button class="ag-chip${V.f === k ? ' on' : ''}" data-f="${k}" aria-pressed="${V.f === k}">${k ? `<i style="--c:${COL[k]}"></i>` : ''}${l}${k === 'open' && weekOpen ? ` <em>${weekOpen}</em>` : cnt[k] ? ` <span style="color:#6b6252">${cnt[k]}</span>` : ''}</button>`).join('')}</div>
         <div class="ag-row opt"><label class="ag-tg" for="ag-access">Lectura:</label><select class="ag-sel" id="ag-access" aria-label="Filtrar por disponibilidad">${ACCESS.map(([k, l]) => `<option value="${k}" ${V.access === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-          <select class="ag-sel" id="ag-team" aria-label="Equipo"><option value="">Todos los equipos</option>${teams.map(([s, n]) => `<option value="${esc(s)}" ${V.team === s ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+          <select class="ag-sel" id="ag-team" aria-label="Grupo"><option value="">Todos los grupos</option>${teams.map(([s, n]) => `<option value="${esc(s)}" ${V.team === s ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
           <select class="ag-sel" id="ag-type" aria-label="Tipo de obra"><option value="">Todos los tipos</option>${types.map(t => `<option ${V.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
           <button class="ag-btn" id="ag-ics">⤓ Exportar .ics</button></div>
         <div class="ag-leg" aria-label="Leyenda">${LEG.map(([k, l]) => `<span><i style="--c:${COL[k]}"></i>${l}</span>`).join('')}${V.view === 'mes' ? '<span><i style="--c:linear-gradient(90deg,#d9668a,#8cc3f2);background:linear-gradient(90deg,#d9668a,#8cc3f2)"></i>Festividad</span>' : ''}</div>

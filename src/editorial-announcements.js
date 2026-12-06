@@ -56,7 +56,7 @@ export function editorialForm(esc,kind='volume',value={}) {
   const opts=EDITORIAL_CHOICES.map(([k,t])=>'<option value="'+k+'" '+(k===mode?'selected':'')+'>'+esc(t)+'</option>').join('');
   const durations=[7,14,30].map(n=>'<option value="'+n+'" '+(!custom&&days===n?'selected':'')+'>'+n+' días</option>').join('');
   return '<fieldset class="ea-form" data-editorial-fields><legend>Anuncio editorial</legend>'+
-    '<p class="ea-help">Aparece en Inicio y Lanzamientos. No altera las notificaciones personalizadas.</p>'+
+    '<p class="ea-help">Aparece en Inicio y en el Calendario. No altera las notificaciones personalizadas.</p>'+
     '<label>Qué anunciar<select data-ea="mode">'+opts+'</select></label>'+
     '<label data-ea-custom '+(mode==='personalizado'?'':'hidden')+'>Texto personalizado<input data-ea="text" maxlength="40" value="'+esc(value.text||'')+'" placeholder="¡Volumen disponible!"><small>Máximo 40 caracteres</small></label>'+
     '<div data-ea-settings '+(mode==='ninguno'?'hidden':'')+'>'+
