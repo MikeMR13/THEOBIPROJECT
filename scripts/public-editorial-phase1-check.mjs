@@ -40,12 +40,13 @@ for(const marker of [
  'editorialChapterLabel(nextUnread)',
  'editorialSectionSummary(allCh)',
  'editorialSectionSummary(list)',
- 'editorialSectionSummary(g.list)',
  'genericSectionCount(s.chapters?.[0]?.count)',
  'Ir al primer capítulo',
  'Leer desde el inicio',
  '<summary>Índice de capítulos <span'
 ])assert(ui.includes(marker),'Integración pública incompleta: '+marker);
+// Dic 2026 (navegación Fase 4): se retiró releases() de ui.js, que era código sin uso (/calendario lo pinta agenda.js);
+// con ella salió su única llamada editorialSectionSummary(g.list).
 for(const disallowed of [
  'CAP. ${esc(p.chapter_num)}',
  'Nuevo · cap. ${lc.num}',

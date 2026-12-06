@@ -1387,7 +1387,7 @@ export function createReader(ctx){
     S.annots = await fetchAnnots(S.chapters.map(c => c.id));
     const byCh = S.chapters.map(c => [c, S.annots.filter(a => a.chapter_id === c.id).sort((x, y) => x.block - y.block || x.start_at - y.start_at)]).filter(([, l]) => l.length);
     app.innerHTML = `<h1>Mis anotaciones</h1><p class="mono">${esc(S.series.title)} · ${S.annots.length} anotaciones</p>
-      <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="md" ${S.annots.length ? '' : 'disabled'}>Exportar Markdown</button><a class="btn ghost" href="/serie/${esc(slug)}">Volver a la serie</a></p>
+      <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="md" ${S.annots.length ? '' : 'disabled'}>Exportar Markdown</button><a class="btn ghost" href="/serie/${esc(slug)}">Volver a la serie</a><a class="btn ghost" href="/biblioteca?t=anotaciones">Todas mis anotaciones</a></p>
       ${byCh.map(([c, l]) => `<section class="an-list"><h2>Volumen ${c.vol} · ${esc(c.title)}</h2>${l.map(a => `<blockquote style="border-left:4px solid ${COLORS[a.color]}"><a href="/leer/${slug}/${c.num}">«${esc(a.quote)}»</a>${a.note ? `<p>${esc(a.note)}</p>` : ''}${a.shared ? '<span class="mono">Compartida</span>' : ''}</blockquote>`).join('')}</section>`).join('') || '<p>Selecciona texto en el lector para subrayar y añadir notas.</p>'}`;
     $('#md')?.addEventListener('click', () => {
       const md = `# ${S.series.title} — mis anotaciones\n\n` + byCh.map(([c, l]) => `## Volumen ${c.vol} · ${c.title}\n\n` + l.map(a => `> ${a.quote.replace(/\n/g, '\n> ')}\n${a.note ? `\n${a.note}\n` : ''}`).join('\n')).join('\n');

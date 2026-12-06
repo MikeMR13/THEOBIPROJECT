@@ -534,45 +534,8 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
   }
   const KN = n => { const d = '〇一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); if (n < 100) return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); return String(n); };
   const SPINES = ['#f2c230', '#efe6d2', '#d9822b', '#e0a526', '#b5a27a'];
-  async function pendingMap(prog){
-    const u = getUser(); if (!u) return {};
-    const rc = await sb.rpc('unread_counts'); if (!rc.error && rc.data && typeof rc.data === 'object') return rc.data;
-    prog ||= await progressMap();
-    const [{ data: f }, { data: rd }] = await Promise.all([sb.from('follows').select('series_id').eq('user_id', u.id), sb.from('read_chapters').select('chapter_id').eq('user_id', u.id)]);
-    const ids = (f || []).map(x => x.series_id).filter(id => prog[id]); if (!ids.length) return {};
-    const { data: chs } = await sb.from('chapters').select('id,num,series_id').in('series_id', ids).eq('status', 'published').is('deleted_at', null).limit(2000);
-    const read = new Set((rd || []).map(r => r.chapter_id)), out = {};
-    (chs || []).forEach(c => { if (c.num > prog[c.series_id].chapter_num && !read.has(c.id)) out[c.series_id] = (out[c.series_id] || 0) + 1; });
-    return out;
-  }
   // el conteo ya no va en la barra superior: se muestra en cada obra como «Capítulos sin leer»
   function refreshBadge(){ document.querySelectorAll('.ob-nav .bdg').forEach(b => b.remove()); }
-  // vista rápida compartida
-  let gqFrom = null;
-  const gqClose = () => { const q = document.querySelector('.ui-qv.g'); if (!q || q.hidden) return; q.hidden = true; document.body.style.overflow = ''; gqFrom?.focus({ preventScroll: true }); };
-  addEventListener('keydown', e => { if (e.key === 'Escape') gqClose(); });
-  async function quickView(s, o){
-    let q = document.querySelector('.ui-qv.g');
-    if (!q) { q = document.createElement('div'); q.className = 'ui-qv g'; q.hidden = true; document.body.appendChild(q); q.addEventListener('click', e => { if (e.target === q) gqClose(); }); }
-    gqFrom = o.from; const p = o.p, lc = o.lc;
-    const paint = (first, following) => {
-      const n = p ? (p.pct > 0.95 ? p.chapter_num + 1 : p.chapter_num) : first;
-      q.innerHTML = `<div class="ui-qvc" role="dialog" aria-modal="true" aria-labelledby="gq-t" style="--c:${esc(color(s))}">
-        <button class="ui-qx" aria-label="Cerrar">×</button>${book(s)}
-        <div><span class="ui-lbl">${esc(s.work_type || 'Novela ligera')}${s.teams?.name ? ' · ' + esc(s.teams.name) : ''}</span>
-          <h2 id="gq-t">${esc(s.title)}</h2>${creditsHTML(s, { esc, media, mode: 'detail' })}${s.original ? `<p class="orig">${esc(s.original)}</p>` : ''}
-          <div class="ui-chips">${pill(s.translation_status)}${(s.genres || []).slice(0, 6).map(g => `<span class="ui-chip" style="cursor:default">${esc(g)}</span>`).join('')}${s.adult ? '<span class="ui-pill ui-pill-adult">+18</span>' : ''}</div>
-          ${s.synopsis ? `<p class="syn">${esc(s.synopsis)}</p>` : '<p class="mono" style="margin:14px 0">Sin sinopsis todavía.</p>'}
-          <p class="mono" style="margin:0 0 16px">${genericSectionCount(s.chapters?.[0]?.count)}${lc ? ' · última actualización' + ageTag(lc.publish_at) : ''}</p>
-          <div class="acts">${n ? `<a class="btn" href="/leer/${s.slug}/${n}">${p ? 'Continuar lectura' : 'Leer desde el inicio'}</a>` : ''}<button class="btn ghost" data-gqf>${following ? '✓ Siguiendo' : 'Seguir serie'}</button><a class="btn ghost" href="/serie/${s.slug}">Ver ficha completa</a></div>
-        </div></div>`;
-      q.querySelector('.ui-qx').onclick = gqClose;
-      q.querySelectorAll('.ui-qvc a').forEach(a => a.addEventListener('click', () => { q.hidden = true; document.body.style.overflow = ''; }));
-      q.querySelector('[data-gqf]').onclick = async e => { const b = e.currentTarget; b.disabled = true; const now = await o.onFollow(); b.disabled = false; if (now !== undefined) paint(first, now); };
-    };
-    paint(null, o.following()); q.hidden = false; document.body.style.overflow = 'hidden'; q.querySelector('.ui-qx').focus({ preventScroll: true });
-    if (!p) { const first = await publicReadingStart(s); if (!q.hidden) { paint(first?.num || null, o.following()); q.querySelector('.ui-qx').focus({ preventScroll: true }); } }
-  }
   // progreso del servidor + el de este dispositivo (sirve sin cuenta y si el servidor va atrasado)
   function localProgressMap(base = {}){
     const m = { ...base };
@@ -1818,114 +1781,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
   }
 
   // ---------- Lanzamientos ----------
-  async function releases(){
-    app.innerHTML = '<p class="mono">Cargando lanzamientos…</p>';
-    const u = getUser(), qs = new URLSearchParams(location.search);
-    const R = { team: qs.get('equipo') || '', hide: qs.get('pendientes') === '1', dense: localStorage.getItem('obi-rel-dense') === '1', showMuted: false, type: qs.get('tipo') || '', mine: qs.get('sigo') === '1', shown: 20, by: qs.get('ver') === 'volumen' ? 'vol' : qs.get('ver') === 'capitulo' ? 'cap' : (localStorage.getItem('obi-rel-by') === 'vol' ? 'vol' : 'cap') };
-    const prog = await progressMap();
-    const [{ data: chs0 }, { data: ser }, readR, folR, pend, { data: LK }] = await Promise.all([
-      sb.from('chapters').select('id,num,vol,volume_id,title,section_type,publish_at,series_id,volumes(num,cover_path,deleted_at)').eq('status', 'published').is('deleted_at', null).order('publish_at', { ascending: false }).order('num', { ascending: false }).limit(400),
-      sb.from('series').select(SERIES_FAST),
-      u ? sb.from('read_chapters').select('chapter_id').eq('user_id', u.id) : { data: [] },
-      u ? sb.from('follows').select('series_id').eq('user_id', u.id) : { data: [] },
-      pendingMap(prog), sb.rpc('release_locks', { p_limit: 300 }).then(r => { if (r.error) console.warn('release_locks', r.error.message); return r; }, () => ({ data: [] }))]);
-    const { data: UNL } = await sb.rpc('release_unlocks', { p_days: 30 }).then(r => { if (r.error) console.warn('release_unlocks', r.error.message); return r; }, () => ({ data: [] }));
-    // Mecenas: capítulos «Solo mecenas» (aunque el lector no pueda abrirlos) y «Lanzamiento general» cuando se abren a todos.
-    const chs = [...(chs0 || [])], have = new Map(chs.map(c => [c.id, c]));
-    (Array.isArray(LK) ? LK : []).forEach(l => { let c = have.get(l.id); if (!c) { c = { id: l.id, num: +l.num, vol: l.vol, volume_id: l.volume_id, title: l.title, publish_at: l.publish_at, series_id: l.series_id, volumes: l.vnum != null ? { num: +l.vnum, cover_path: l.vcover, deleted_at: null } : null }; chs.push(c); have.set(c.id, c); }
-      c.pat = !!l.patron_only; c.locked = !l.can_read; if (!l.patron_only && l.open_at) { c.gen = true; c.early_at = c.publish_at; c.publish_at = l.open_at; } });
-    await attachPublicCredits(sb, ser || []);
-    const byId = Object.fromEntries((ser || []).map(s => [s.id, s])), read = new Set((readR.data || []).map(r => r.chapter_id)), fol = new Set((folR.data || []).map(r => r.series_id));
-    const seenKey = 'obi-rel-seen', seen = +localStorage.getItem(seenKey) || 0;
-    const groups = []; const gi = {};
-    (chs || []).forEach(c => { const s = byId[c.series_id]; if (!s || ['withdrawn'].includes(s.translation_status)) return; if (!gi[s.id]) { gi[s.id] = { s, list: [] }; groups.push(gi[s.id]); } gi[s.id].list.push(c); });
-    groups.forEach(g => g.list.sort((a, b) => new Date(b.publish_at) - new Date(a.publish_at) || b.num - a.num));
-    groups.sort((a, b) => new Date(b.list[0].publish_at) - new Date(a.list[0].publish_at));
-    // portada de una actualización: la del volumen más reciente con portada entre sus capítulos; si no, la de la obra
-    const ucov = g => { const c = g.list.filter(x => x.volumes?.cover_path && !x.volumes.deleted_at).sort((a, b) => (b.volumes.num ?? 0) - (a.volumes.num ?? 0))[0]; return c ? media(c.volumes.cover_path) : g.s.cover_path ? thumb(g.s) : ''; };
-    const vnum = c => c.volumes?.num ?? c.vol, sameV = (a, b) => a.volume_id && b.volume_id ? a.volume_id === b.volume_id : a.vol === b.vol;
-    const types = [...new Set(groups.map(g => g.s.work_type || 'Novela ligera'))].sort();
-    const teams = [...new Set(groups.flatMap(g => creditTeams(g.s).map(t => t.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-    let muted; try { muted = new Set(JSON.parse(localStorage.getItem('obi-rel-muted') || '[]')); } catch { muted = new Set(); }
-    const saveMuted = () => localStorage.setItem('obi-rel-muted', JSON.stringify([...muted]));
-    const DAY = 864e5, startOf = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return +x; }, today = startOf(Date.now());
-    const bucket = d => { const t = startOf(d); return t >= today ? 'Hoy' : t >= today - DAY ? 'Ayer' : t >= today - 6 * DAY ? 'Esta semana' : 'Antes'; };
-    app.innerHTML = `<div class="ui-cath"><div><h1>Lanzamientos</h1><p>Lo último de cada serie, agrupado por obra.</p></div><span class="kj" aria-hidden="true">新刊</span></div>
-      <div class="ui-rbar"><div class="ui-chips"><button class="ui-chip" data-rt="">Todos</button>${types.map(t => `<button class="ui-chip" data-rt="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="ui-chips" role="group" aria-label="Mostrar"><button class="ui-chip" data-by="cap">Por sección</button><button class="ui-chip" data-by="vol">Por volumen</button></div>${u ? '<label class="ui-tog"><input type="checkbox" id="rel-mine"> Solo las que sigo</label>' : ''}${teams.length > 1 ? `<select id="rel-team" aria-label="Grupo traductor"><option value="">Todos los grupos</option>${teams.map(t => `<option ${t === R.team ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}${u ? '<label class="ui-tog"><input type="checkbox" id="rel-hide"> Ocultar lo leído</label>' : ''}<button class="ui-chip" id="rel-dense">Vista compacta</button><button class="ui-lnk" id="rel-muted" hidden></button><span class="mono" style="margin-left:auto"><a href="/calendario">Próximos lanzamientos →</a></span></div>
-      <div class="ui-mlist" id="rel-mlist" hidden></div>${(UNL || []).length ? `<section style="margin:18px 0 26px;padding:14px 16px;border:1px solid #3d3628;display:grid;gap:8px"><h2 style="margin:0;font-size:17px">Próximamente</h2>${(UNL || []).slice(0, 12).map(e => { const d = new Date(e.at), m = Math.round((d - Date.now()) / 6e4), w = m < 60 ? 'en ' + Math.max(1, m) + ' min' : m < 1440 ? 'en ' + Math.round(m / 60) + ' h' : Math.round(m / 1440) === 1 ? 'mañana' : 'en ' + Math.round(m / 1440) + ' días', nn = (e.nums || []).map(Number), cap = genericSectionCount(nn.length); return `<a href="/serie/${esc(e.slug)}" style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;color:inherit;text-decoration:none"><span style="font-weight:600;color:${e.kind === 'general' ? '#a9d18e' : '#f96854'}">${e.kind === 'general' ? 'Se abre a todo público' : '🔒︎ Solo mecenas'}</span><b>${esc(e.stitle)}</b><span class="mono">${e.vnum != null ? 'Vol. ' + (+e.vnum) + ' · ' : ''}${cap} · ${w} · ${d.toLocaleString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></a>`; }).join('')}</section>` : ''}<div id="rel"></div>`;
-    const item = (s, c) => `<a class="it${read.has(c.id) ? ' read' : ''}${new Date(c.publish_at) > seen && seen && !read.has(c.id) ? ' new' : ''}" href="/leer/${s.slug}/${c.num}" title="${esc(c.title)}${c.pat ? ' · Solo mecenas' : c.gen ? ' · Lanzamiento general' : ''}"><b>${c.locked ? '🔒︎ ' : ''}${esc(editorialChapterLabel(c))}</b><small>${c.pat ? '<span style="color:#f96854;font-weight:600">Solo mecenas</span> · ' : c.gen ? '<span style="color:#a9d18e;font-weight:600">General</span> · ' : ''}${ago(c.publish_at)}</small></a>`;
-    const nextOf = s => { const p = prog[s.id]; if (!p) return null; const n = p.pct > 0.95 ? p.chapter_num + 1 : p.chapter_num; return gi[s.id].list.some(c => c.num >= n) ? n : null; };
-    const acts = g => { const s = g.s, n = nextOf(s), unread = g.list.filter(c => !read.has(c.id)).length;
-      return `<div class="acts">${n ? `<a class="btn" href="/leer/${s.slug}/${n}">Continuar lectura</a>` : ''}<button class="btn ghost" data-fol="${s.id}">${fol.has(s.id) ? '✓ Siguiendo' : 'Seguir'}</button>${u && unread ? `<button class="btn ghost" data-rd="${s.id}">Marcar ${unread === 1 ? 'como leído' : unread + ' como leídos'}</button>` : ''}<button class="btn ghost" data-mute="${s.id}" title="No mostrar esta serie en Lanzamientos">Silenciar</button></div>`; };
-    const setPend = async () => { const np = await pendingMap(prog); Object.keys(pend).forEach(k => delete pend[k]); Object.assign(pend, np); };
-    const toggleFollow = async s => {
-      if (!getUser()) { go('/entrar'); return; }
-      const on = fol.has(s.id);
-      const r = on ? await sb.from('follows').delete().eq('user_id', u.id).eq('series_id', s.id) : await sb.from('follows').upsert({ series_id: s.id, user_id: u.id });
-      if (r.error) { toast(r.error.message); return; }
-      on ? fol.delete(s.id) : fol.add(s.id); toast(on ? 'Ya no sigues esta serie' : 'Siguiendo · te avisaremos de cada volumen');
-      await setPend(); draw(); refreshBadge(); return !on;
-    };
-    const volGroups = () => { const out = []; groups.forEach(g => { const m = {}; g.list.forEach(c => { const k = c.volume_id || 'v' + (c.vol ?? 0); (m[k] ||= { s: g.s, list: [], key: k }).list.push(c); }); out.push(...Object.values(m)); }); return out.sort((a, b) => new Date(b.list[0].publish_at) - new Date(a.list[0].publish_at)); };
-    const volCard = (g, i) => { const s = g.s, top = g.list[0], nums = g.list.map(c => c.num), lo = Math.min(...nums), hi = Math.max(...nums), n = g.list.length;
-      const unread = g.list.filter(c => !read.has(c.id)).sort((a, b) => a.num - b.num), vl = vnum(top) != null ? 'Vol. ' + vnum(top) : 'Capítulos sueltos';
-      return `<article class="ui-rl" style="--c:${esc(color(s))};--d:${Math.min(i, 8) * 0.04}s">
-        <a class="cv" href="/serie/${s.slug}" data-id="${s.id}" aria-label="Vista rápida de ${esc(s.title)}" style="${ucov(g) ? `background-image:url('${esc(ucov(g))}')` : ''}"></a>
-        <div class="bd"><a class="t" href="/serie/${s.slug}">${esc(s.title)}</a>${utag(s)}
-          ${creditsHTML(s, { esc, media, mode: 'carousel' })}<span class="mt"><b>${vl}</b> · ${esc(editorialSectionSummary(g.list))} · ${ago(top.publish_at)}${g.list.some(c => c.pat) ? ' · <span style="color:#f96854;font-weight:600">Solo mecenas</span>' : g.list.some(c => c.gen) ? ' · <span style="color:#a9d18e;font-weight:600">Lanzamiento general</span>' : ''}${s.teams?.name ? ' · ' + esc(s.teams.name) : ''}</span>
-          <div class="acts">${unread.length ? `<a class="btn" href="/leer/${s.slug}/${unread[0].num}">${unread.length === n ? 'Leer ' + vl.toLowerCase() : 'Seguir · ' + editorialChapterLabel(unread[0])}</a>` : '<span class="mono" style="align-self:center">✓ Ya lo leíste</span>'}<button class="btn ghost" data-fol="${s.id}">${fol.has(s.id) ? '✓ Siguiendo' : 'Seguir'}</button>${u && unread.length ? `<button class="btn ghost" data-rd="${s.id}" data-vk="${esc(g.key)}">Marcar volumen como leído</button>` : ''}<button class="btn ghost" data-mute="${s.id}" title="No mostrar esta serie en Lanzamientos">Silenciar</button></div></div></article>`; };
-    const rowCard = (g, i) => { const s = g.s, top = g.list[0], unread = g.list.filter(c => !read.has(c.id)).sort((a, b) => a.num - b.num);
-      const what = R.by === 'vol' ? `${vnum(top) != null ? 'Vol. ' + vnum(top) : 'Secciones sueltas'} · ${editorialSectionSummary(g.list)}` : g.list.slice(0, 3).map(c => editorialChapterLabel(c) + (read.has(c.id) ? ' ✓' : '')).join(', ');
-      const n = R.by === 'vol' ? unread[0]?.num : (nextOf(s) ?? unread[0]?.num);
-      return `<article class="ui-rc" style="--c:${esc(color(s))}"><span class="bd"><a class="t" href="/serie/${s.slug}">${esc(s.title)}</a>${utag(s)}${creditsHTML(s, { esc, media, mode: 'carousel' })}<span class="mt">${what}${pend[s.id] ? ` · <span class="pend">te ${pend[s.id] === 1 ? 'falta 1' : 'faltan ' + pend[s.id]}</span>` : ''}</span></span><span class="w">${ago(top.publish_at)}</span>${n ? `<a class="btn" href="/leer/${s.slug}/${n}">Leer sección</a>` : '<span class="mono">✓ Leído</span>'}</article>`; };
-    const draw = () => {
-      const unit = n => R.by === 'vol' ? (n === 1 ? 'volumen' : 'volúmenes') : (n === 1 ? 'serie' : 'series');
-      const list = (R.by === 'vol' ? volGroups() : groups).filter(g => (!R.type || (g.s.work_type || 'Novela ligera') === R.type) && (!R.mine || fol.has(g.s.id)) && (!R.team || creditTeams(g.s).some(t => t.name === R.team)) && !muted.has(g.s.id) && (!R.hide || g.list.some(c => !read.has(c.id))));
-      const vis = list.slice(0, R.shown); let html = '', last = '';
-      vis.forEach((g, i) => {
-        const b = bucket(g.list[0].publish_at);
-        if (b !== last) { const n = list.filter(x => bucket(x.list[0].publish_at) === b).length; html += `<h2 class="ui-rday">${b}<span>· ${n} ${unit(n)}</span></h2>`; last = b; }
-        if (R.dense) { html += rowCard(g, i); return; }
-        if (R.by === 'vol') { html += volCard(g, i); return; }
-        const s = g.s, top = g.list[0], sameVol = g.list.filter(c => sameV(c, top) && new Date(top.publish_at) - new Date(c.publish_at) < DAY).length;
-        html += `<article class="ui-rl" style="--c:${esc(color(s))};--d:${Math.min(i, 8) * 0.04}s">
-          <a class="cv" href="/serie/${s.slug}" data-id="${s.id}" aria-label="Vista rápida de ${esc(s.title)}" style="${ucov(g) ? `background-image:url('${esc(ucov(g))}')` : ''}"></a>
-          <div class="bd"><a class="t" href="/serie/${s.slug}">${esc(s.title)}</a>${utag(s)}<span class="mt">${esc(s.work_type || 'Novela ligera')}${s.teams?.name ? ` · <b>${esc(s.teams.name)}</b>` : ''}${fol.has(s.id) ? ' · Siguiendo' : ''}${pend[s.id] ? ` · <span class="pend">te ${pend[s.id] === 1 ? 'falta 1 capítulo' : 'faltan ' + pend[s.id] + ' capítulos'}</span>` : ''}</span>${creditsHTML(s, { esc, media, mode: 'carousel' })}
-            <div class="its">${g.list.slice(0, 3).map(c => item(s, c)).join('')}${sameVol >= 3 ? `<a class="it vol" href="/serie/${s.slug}"><b>Vol. ${vnum(top)} completo</b><small>${genericSectionCount(sameVol)}</small></a>` : ''}</div>${acts(g)}</div></article>`;
-      });
-      $('#rel').innerHTML = (html ? `<div class="ui-rlist${R.dense ? ' dense' : ''}">${html}</div>` : `<p class="mono">${R.mine ? 'Las series que sigues aún no tienen secciones publicadas.' : (R.hide ? 'Ya leíste todo lo publicado aquí. ' : '') + 'No hay lanzamientos con estos filtros.'}</p>`) + (list.length > R.shown ? `<button class="btn ghost ui-more" id="rel-more">Ver más · ${list.length - R.shown} ${unit(list.length - R.shown)}</button>` : '');
-      $('#rel').querySelectorAll('.ui-rlist > .ui-rday').forEach(x => x.style.margin = ''); 
-      $('#rel-more')?.addEventListener('click', () => { R.shown += 20; draw(); });
-      $('#rel').querySelectorAll('[data-mute]').forEach(b => b.onclick = () => { const s = byId[b.dataset.mute]; muted.add(s.id); saveMuted(); toast('«' + s.title + '» silenciada · la recuperas en «Silenciadas»'); draw(); });
-      const mb = $('#rel-muted'), ml = $('#rel-mlist'), ms = [...muted].map(id => byId[id]).filter(Boolean);
-      mb.hidden = !ms.length; mb.textContent = (R.showMuted ? 'Ocultar silenciadas' : 'Silenciadas') + ' (' + ms.length + ')';
-      ml.hidden = !R.showMuted || !ms.length;
-      ml.innerHTML = '<span class="mono">Toca una serie para volver a mostrarla:</span>' + ms.map(s => `<button class="ui-chip" data-unmute="${s.id}">${esc(s.title)} ×</button>`).join('');
-      ml.querySelectorAll('[data-unmute]').forEach(b => b.onclick = () => { muted.delete(b.dataset.unmute); saveMuted(); if (!muted.size) R.showMuted = false; draw(); });
-      $('#rel-dense').classList.toggle('on', R.dense); $('#rel-dense').setAttribute('aria-pressed', R.dense);
-      $('#rel').querySelectorAll('[data-fol]').forEach(b => b.onclick = async () => { b.disabled = true; await toggleFollow(byId[b.dataset.fol]); });
-      $('#rel').querySelectorAll('[data-rd]').forEach(b => b.onclick = async () => {
-        const g = b.dataset.vk ? volGroups().find(v => v.s.id === b.dataset.rd && v.key === b.dataset.vk) : gi[b.dataset.rd], ids = g.list.filter(c => !read.has(c.id)).map(c => c.id); b.disabled = true;
-        const { error } = await sb.from('read_chapters').upsert(ids.map(chapter_id => ({ user_id: u.id, chapter_id })), { onConflict: 'user_id,chapter_id', ignoreDuplicates: true });
-        if (error) { b.disabled = false; return toast(error.message); }
-        ids.forEach(id => read.add(id)); await setPend();
-        toast(ids.length === 1 ? 'Sección marcada como leída' : ids.length + ' secciones marcadas como leídas'); draw(); refreshBadge();
-      });
-      $('#rel').querySelectorAll('a.cv').forEach(a => a.onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); e.stopPropagation(); const s = byId[a.dataset.id]; quickView(s, { from: a, p: prog[s.id], lc: gi[s.id].list[0], following: () => fol.has(s.id), onFollow: () => toggleFollow(s) }); });
-      document.querySelectorAll('[data-rt]').forEach(b => b.classList.toggle('on', b.dataset.rt === R.type));
-      document.querySelectorAll('[data-by]').forEach(b => { b.classList.toggle('on', b.dataset.by === R.by); b.setAttribute('aria-pressed', b.dataset.by === R.by); });
-      const p = new URLSearchParams(); if (R.type) p.set('tipo', R.type); if (R.mine) p.set('sigo', '1'); if (R.by === 'vol') p.set('ver', 'volumen'); if (R.team) p.set('equipo', R.team); if (R.hide) p.set('pendientes', '1'); history.replaceState({}, '', '/lanzamientos' + (p.toString() ? '?' + p : ''));
-    };
-    document.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { R.type = b.dataset.rt; R.shown = 20; draw(); });
-    $('#rel-team')?.addEventListener('change', e => { R.team = e.target.value; R.shown = 20; draw(); });
-    const hide = $('#rel-hide'); if (hide) { hide.checked = R.hide; hide.onchange = () => { R.hide = hide.checked; R.shown = 20; draw(); }; }
-    $('#rel-dense').onclick = () => { R.dense = !R.dense; localStorage.setItem('obi-rel-dense', R.dense ? '1' : '0'); draw(); };
-    $('#rel-muted').onclick = () => { R.showMuted = !R.showMuted; draw(); };
-    document.querySelectorAll('[data-by]').forEach(b => b.onclick = () => { R.by = b.dataset.by; R.shown = 20; localStorage.setItem('obi-rel-by', R.by); draw(); });
-    const mine = $('#rel-mine'); if (mine) { mine.checked = R.mine; mine.onchange = () => { R.mine = mine.checked; R.shown = 20; draw(); }; }
-    draw();
-    localStorage.setItem(seenKey, String(Date.now())); refreshBadge();
-  }
+  // La vista de lanzamientos vive en agenda.js (/calendario y /lanzamientos). Este separador marca el fin del catálogo.
 
   // ---------- Ficha de serie ----------
   // Mantener brevemente la ficha pública precargada cuando el lector señala un enlace.
@@ -2676,5 +2532,5 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       const { error } = following ? await sb.from('team_follows').delete().eq('team_id', D.t.id).eq('user_id', u2.id) : await sb.from('team_follows').insert({ team_id: D.t.id, user_id: u2.id });
       b.disabled = false; if (error) return toast(error.message); following = !following; n += following ? 1 : -1; TP.fillFollow(root, following, n); toast(following ? 'Ahora sigues a ' + D.t.name : 'Dejaste de seguir a ' + D.t.name); });
   }
-  return { home, catalog, series, prefetchSeries, releases, refreshBadge, team, ranking, search, searchHTML };
+  return { home, catalog, series, prefetchSeries, refreshBadge, team, ranking, search, searchHTML };
 }

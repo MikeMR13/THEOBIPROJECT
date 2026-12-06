@@ -407,6 +407,9 @@ return (routes[p] || notFound)();
 }
 const MED = p => p ? (/^https?:/.test(p) ? p : url + '/storage/v1/object/public/obi-media/' + encodeURI(p)) : '';
 const LB_CSS = `
+.lb-an-head{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;justify-content:space-between;margin:0 0 18px}.lb-an-find{display:grid;gap:4px;font-size:13px;font-weight:600;flex:0 1 340px}.lb-an-find input{min-height:44px}
+.lb-an-sec{margin:0 0 26px}.lb-an-sec>header{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;justify-content:space-between;border-bottom:1px solid #2f2a20;padding-bottom:8px;margin-bottom:10px}.lb-an-sec h2{margin:0;font-size:clamp(18px,2.2vw,22px)}.lb-an-sec h2 a{color:var(--paper);text-decoration:none}.lb-an-all{font-size:13px;font-weight:600;color:var(--gold);min-height:44px;display:inline-flex;align-items:center}
+.lb-an-sec ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}.lb-an-it{border-left:4px solid var(--an);padding:6px 0 6px 14px;display:grid;gap:4px;max-width:75ch}.lb-an-it a{color:var(--paper);text-decoration:none}.lb-an-it a:hover q{text-decoration:underline;text-underline-offset:3px}.lb-an-it q{quotes:'«' '»';font-family:'Shippori Mincho B1',serif;font-size:16px;line-height:1.55}.lb-an-it p{margin:0;font-size:14px;color:#d8cfbb}.lb-an-it small{font:500 11px 'IBM Plex Mono',monospace;color:#a89f8a}.lb-an-it[hidden],.lb-an-sec[hidden],#lb-an-none[hidden]{display:none}
 .lb-tabs{display:flex;gap:12px;overflow-x:auto;border-bottom:1px solid #2f2a20;margin:0 0 18px;scrollbar-width:none}
 .lb-tab-group{display:flex;align-items:stretch;gap:0;flex:none;min-width:0}
 .lb-tab-tools{border-left:1px solid #58472f;padding-left:12px}
@@ -581,8 +584,8 @@ async function library(){
   ]);
   lbCss(); installCreditImageFallback();
   app.innerHTML = '<p class="mono" role="status" aria-live="polite">Cargando tu biblioteca…</p>';
-  // Fase 3: dos bloques. Estanterías (5 estados con contador + las propias) y Colecciones (Listas, Historial).
-  const TABS = [['leyendo','Leyendo'],['pendientes','Pendientes'],['terminadas','Terminadas'],['enpausa','En pausa'],['abandonadas','Abandonadas'],['estanterias','Mis estanterías'],['listas','Listas'],['historial','Historial']];
+  // Fase 3: dos bloques. Estanterías (5 estados con contador + las propias) y Colecciones (Listas, Anotaciones, Historial).
+  const TABS = [['leyendo','Leyendo'],['pendientes','Pendientes'],['terminadas','Terminadas'],['enpausa','En pausa'],['abandonadas','Abandonadas'],['estanterias','Mis estanterías'],['listas','Listas'],['anotaciones','Anotaciones'],['historial','Historial']];
   const NSHELF = 6; // estados (con contador) y estanterías propias
   const requested = new URLSearchParams(location.search).get('t');
   let tab = TABS.some(([k]) => k === requested) ? requested : 'leyendo';
@@ -933,6 +936,43 @@ async function library(){
     } else if(tab==='estanterias'||tab==='listas'){
       try { await (await cl()).libraryTab(CTX(), tab==='listas'?'list':'shelf', box); }
       catch(e){ box.innerHTML='<div class="lb-empty">Las estanterías y listas aún no están disponibles.</div>'; }
+    } else if(tab==='anotaciones'){
+      // Fase 4 de navegación: todas tus anotaciones en un solo lugar (antes solo obra por obra).
+      box.innerHTML='<p class="mono" role="status">Cargando tus anotaciones…</p>';
+      const stale=()=>!live()||request!==tabRequest||tab!=='anotaciones';
+      const AC={gold:'#f2c230',rose:'#f29bb0',sky:'#8cc3f2',mint:'#9fdcb0'}, MAX=300;
+      try{
+        const {data:an}=await bounded(readPages((from,to)=>sb.from('annotations')
+          .select('id,chapter_id,quote,note,color,updated_at').eq('user_id',uid)
+          .order('updated_at',{ascending:false}).order('id').range(from,to)));
+        if(stale())return;
+        const rows=(an||[]).slice(0,MAX), chMap=new Map(chapterById), wMap=new Map(worksById);
+        const inBatches=async(ids,fn)=>{const out=[];for(let i=0;i<ids.length;i+=80){const {data,error}=await fn(ids.slice(i,i+80));if(error)throw error;out.push(...(data||[]));}return out;};
+        const missCh=[...new Set(rows.map(a=>a.chapter_id))].filter(id=>!chMap.has(id));
+        if(missCh.length)(await bounded(inBatches(missCh,g=>sb.from('chapters').select('id,num,title,vol,series_id,section_type').in('id',g)))).forEach(c=>chMap.set(c.id,c));
+        const missW=[...new Set([...chMap.values()].filter(c=>rows.some(a=>a.chapter_id===c.id)).map(c=>c.series_id))].filter(id=>!wMap.has(id));
+        if(missW.length)(await bounded(inBatches(missW,g=>sb.from('series').select('id,slug,title').in('id',g).eq('published',true)))).forEach(w=>wMap.set(w.id,w));
+        if(stale())return;
+        const groups=new Map();
+        for(const a of rows){const c=chMap.get(a.chapter_id),w=c&&wMap.get(c.series_id);if(!w)continue;
+          if(!groups.has(w.id))groups.set(w.id,{w,items:[]});groups.get(w.id).items.push({a,c});}
+        const total=[...groups.values()].reduce((n,g)=>n+g.items.length,0);
+        if(!total){box.innerHTML='<div class="lb-empty">Aún no tienes anotaciones. Mientras lees, selecciona un texto para subrayarlo o escribir una nota; aparecerá aquí.</div>';return;}
+        const item=({a,c},w)=>`<li class="lb-an-it" data-q="${esc(((a.quote||'')+' '+(a.note||'')+' '+w.title).toLowerCase())}" style="--an:${AC[a.color]||AC.gold}"><a href="/leer/${encodeURIComponent(w.slug)}/${encodeURIComponent(c.num)}"><q>${esc(a.quote||'')}</q></a>${a.note?`<p>${esc(a.note)}</p>`:''}<small>${esc(editorialChapterLabel(c))}${c.vol?' · Volumen '+esc(c.vol):''}</small></li>`;
+        box.innerHTML=`<div class="lb-an-head"><p class="mono" style="margin:0">${total.toLocaleString('es-MX')} ${total===1?'anotación':'anotaciones'} en ${groups.size} ${groups.size===1?'obra':'obras'}${(an||[]).length>MAX?' · se muestran las '+MAX+' más recientes':''}</p>
+          <label class="lb-an-find"><span>Buscar en tus anotaciones</span><input type="search" id="lb-an-q" placeholder="Frase, nota u obra" autocomplete="off"></label></div>
+          ${[...groups.values()].map(({w,items})=>`<section class="lb-an-sec"><header><h2><a href="/serie/${encodeURIComponent(w.slug)}">${esc(w.title)}</a></h2><a class="lb-an-all" href="/anotaciones/${encodeURIComponent(w.slug)}">Ver todas y exportar →</a></header><ul>${items.map(x=>item(x,w)).join('')}</ul></section>`).join('')}
+          <p class="lb-empty" id="lb-an-none" hidden>Ninguna anotación coincide con tu búsqueda.</p>`;
+        const q=$('#lb-an-q');
+        q.oninput=()=>{const v=q.value.trim().toLowerCase();let any=false;
+          box.querySelectorAll('.lb-an-sec').forEach(sec=>{let n=0;sec.querySelectorAll('.lb-an-it').forEach(li=>{const ok=!v||li.dataset.q.includes(v);li.hidden=!ok;if(ok)n++;});sec.hidden=!n;if(n)any=true;});
+          $('#lb-an-none').hidden=any;};
+      }catch(e){
+        if(stale())return;
+        console.warn('Anotaciones',e);
+        box.innerHTML='<div class="lb-error" role="alert"><strong>No se pudieron cargar tus anotaciones.</strong><p>No se ha borrado ninguna. Revisa tu conexión e inténtalo de nuevo.</p><button type="button" class="btn ghost" id="lb-an-retry">Reintentar</button></div>';
+        $('#lb-an-retry').onclick=()=>paintTab('anotaciones');
+      }
     } else {
       box.innerHTML='<p class="mono" role="status">Cargando historial…</p>';
       const pageSize=30, all=[];
@@ -1182,7 +1222,19 @@ toast(open ? 'Solicitud actualizada' : 'Solicitud enviada · te avisaremos aquí
 };
 $('#rqcancel')?.addEventListener('click', async () => { if (!await confirmObi('¿Retirar tu solicitud?')) return; const { error } = await sb.rpc('cancel_translator_request'); if (error) return toast(error.message); toast('Solicitud retirada'); solicitud(); });
 }
-function notFound(){ app.innerHTML = '<h1>Esta página no está en el estante</h1><p><a href="/">Volver al inicio</a></p>'; }
+// Fase 4 de navegación: la 404 ofrece buscar y lugares para seguir, no solo «Volver al inicio».
+function notFound(){
+  const segs = location.pathname.split('/').filter(Boolean);
+  let raw = segs.at(-1) || ''; try { raw = decodeURIComponent(raw); } catch {}
+  const guess = raw.replace(/[-_+]+/g, ' ').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 60);
+  document.title = 'Página no encontrada — El Obi del Lector';
+  app.innerHTML = `<div class="ui-cath"><div><h1>Esta página no está en el estante</h1><p>Puede que el enlace haya cambiado o que la obra ya no esté publicada.</p></div><span class="kj" aria-hidden="true">探</span></div>
+  <form class="nf-q" id="nf-q" role="search"><label for="nf-in">Buscar en El Obi</label><div><input id="nf-in" name="q" type="search" value="${esc(guess)}" placeholder="Título, autor o grupo traductor" autocomplete="off"><button class="btn" type="submit">Buscar</button></div></form>
+  ${guess.length >= 2 ? `<p class="nf-guess">¿Buscabas <a href="/buscar?q=${encodeURIComponent(guess)}">«${esc(guess)}»</a>?</p>` : ''}
+  <nav class="nf-go" aria-label="Lugares para seguir"><a class="btn ghost" href="/">Inicio</a><a class="btn ghost" href="/catalogo">Catálogo</a><a class="btn ghost" href="/biblioteca">Mi biblioteca</a><a class="btn ghost" href="/calendario">Calendario</a></nav>`;
+  if (!document.getElementById('nf-css')) { const st = document.createElement('style'); st.id = 'nf-css'; st.textContent = '.nf-q{display:grid;gap:8px;max-width:560px;margin:8px 0 14px}.nf-q label{font-weight:600}.nf-q>div{display:flex;gap:8px;flex-wrap:wrap}.nf-q input{flex:1 1 240px;min-height:44px}.nf-q .btn{min-height:44px}.nf-guess{margin:0 0 18px}.nf-go{display:flex;flex-wrap:wrap;gap:8px}.nf-go .btn{min-height:44px;display:inline-flex;align-items:center}'; document.head.appendChild(st); }
+  $('#nf-q').onsubmit = e => { e.preventDefault(); const v = $('#nf-in').value.trim(); go('/buscar' + (v ? '?q=' + encodeURIComponent(v) : '')); };
+}
 // Una PWA abierta antes del despliegue debe adoptar el nuevo lector sin quedarse en HTML antiguo.
 if ('serviceWorker' in navigator) {
   let changedController = false;

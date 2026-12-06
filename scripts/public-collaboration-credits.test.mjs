@@ -112,9 +112,10 @@ assert.match(appSource,/const creditPrefetch = ids\.length \? prefetchPublicCred
 assert.match(appSource,/void libraryCreditTask\?\.then\(\(\) => \{[\s\S]*?current\.outerHTML = html/,
   'La biblioteca debe completar logos tardíos sin perder los filtros');
 assert.match(appSource,/creditsHTML\(w\.s, \{ esc, media: MED, mode: 'carousel' \}\)/, 'La biblioteca muestra logos sin enlaces anidados');
-assert.match(ui,/await attachPublicCredits\(sb, ser \|\| \[\]\)/, 'Lanzamientos deben mostrar colaboradores aceptados');
-assert.match(ui,/creditTeams\(g\.s\)\.some\(t => t\.name === R\.team\)/, 'Filtrar lanzamientos por equipo colaborador');
+// Dic 2026 (navegación Fase 4): releases() se retiró de ui.js (código sin uso). La vista viva de
+// lanzamientos es agenda.js (/calendario y /lanzamientos): ahí se comprueban créditos y filtro por grupo.
 const calendar=readFileSync(new URL('../src/agenda.js',import.meta.url),'utf8');
+assert.match(calendar,/if \(V\.team && !creditTeams\(g\.s\)\.some\(t => t\.slug === V\.team\)\) return false;/, 'Filtrar lanzamientos por grupo colaborador');
 assert.match(calendar,/supplements = \[optional\(attachPublicCredits\(sb, Object\.values\(D\.series\)/,
   'El calendario consulta créditos junto con los datos secundarios');
 assert.match(calendar,/await Promise\.all\(supplements\)/,

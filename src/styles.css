@@ -307,6 +307,9 @@ select{background:#16140f;border:2px solid var(--line);color:var(--paper);paddin
 main>p,main>h1+p{max-width:75ch}
 
 .foot{max-width:var(--wrap);margin:0 auto;padding:22px clamp(16px,4vw,56px) 96px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px;color:var(--mute)}.foot a{color:var(--mute)}.foot a:hover{color:var(--gold)}body.no-tab .foot,body.in-studio .foot{display:none}
+/* Fase 4 de navegación: pie en 3 columnas para no tener que buscar arriba */
+.foot{display:grid;gap:18px}.foot-cols{display:grid;grid-template-columns:repeat(3,minmax(0,max-content));gap:16px clamp(28px,6vw,88px)}.foot-col{display:grid;align-content:start;gap:2px}.foot-h{margin:0 0 4px;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:#a89f8a}.foot-col a{display:inline-flex;align-items:center;min-height:32px;font-size:14px;text-decoration:none}.foot-col a:hover,.foot-col a:focus-visible{text-decoration:underline;text-underline-offset:3px}.foot-copy{font-size:12px}
+@media(max-width:640px){.foot-cols{grid-template-columns:repeat(2,minmax(0,1fr))}.foot-col:last-child{grid-column:1/-1}.foot-col a{min-height:40px}}
 
 .ui-dlb.ext{border-color:var(--gold);color:var(--gold);text-decoration:none}.ui-dlb.ext:hover{background:var(--gold);color:#0d0c0a}.ui-dlb.ext:hover small{color:#0d0c0a}
 
