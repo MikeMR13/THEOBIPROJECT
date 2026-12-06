@@ -17,8 +17,8 @@ assert.match(admin, /role="tablist"[^`]*\$\{BB_GROUPS\.map/, 'El tablist conserv
 assert.match(admin, /class="bb-tg" role="presentation"/, 'Los bloques no rompen la semántica de pestañas');
 assert.match(admin, /@media\(min-width:761px\)\{\.bb \.bb-tabs\{flex-wrap:wrap;overflow-x:visible/, 'En escritorio los bloques se acomodan sin desplazamiento oculto');
 
-// 2. Mi biblioteca: Estanterías (5 estados + propias) y Colecciones (Listas, Historial).
-assert.match(app, /const TABS = \[\['leyendo','Leyendo'\],\['pendientes','Pendientes'\],\['terminadas','Terminadas'\],\['enpausa','En pausa'\],\['abandonadas','Abandonadas'\],\['estanterias','Mis estanterías'\],\['listas','Listas'\],\['historial','Historial'\]\];/, 'Pestañas de Mi biblioteca');
+// 2. Mi biblioteca: Estanterías (5 estados + propias) y Colecciones (Listas, Anotaciones, Historial).
+assert.match(app, /const TABS = \[\['leyendo','Leyendo'\],\['pendientes','Pendientes'\],\['terminadas','Terminadas'\],\['enpausa','En pausa'\],\['abandonadas','Abandonadas'\],\['estanterias','Mis estanterías'\],\['listas','Listas'\],\['anotaciones','Anotaciones'\],\['historial','Historial'\]\];/, 'Pestañas de Mi biblioteca (Fase 4 añade Anotaciones)');
 assert.match(app, /const NSHELF = 6;/, 'Seis pestañas en el bloque Estanterías');
 assert.match(app, /aria-label="Colecciones"/, 'Segundo bloque: Colecciones');
 assert(!/tab==='avisos'|tab==='offline'/.test(app), 'Sin pestañas duplicadas de avisos ni descargas');
