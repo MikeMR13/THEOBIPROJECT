@@ -8,8 +8,9 @@ const html = read('index.html'), css = read('styles.css'), app = read('app.js'),
 // 1. Pie en 3 columnas con lo que la gente busca al final de la página.
 const foot = html.match(/<footer class="foot">[\s\S]*?<\/footer>/)?.[0] || '';
 assert.deepEqual([...foot.matchAll(/<p class="foot-h">([^<]+)<\/p>/g)].map(m => m[1]), ['Explorar', 'Tu cuenta', 'El Obi'], 'Columnas del pie');
-for (const href of ['/catalogo', '/calendario', '/ranking', '/buscar', '/biblioteca', '/descargas', '/preferencias', '/perfil', '/apoyar', '/solicitud', 'mailto:contacto@elobidellector.com', '/privacidad', '/condiciones-servicio'])
+for (const href of ['/catalogo', '/calendario', '/ranking', '/buscar', '/biblioteca', '/descargas', '/preferencias', '/perfil', '/solicitud', 'mailto:contacto@elobidellector.com', '/privacidad', '/condiciones-servicio'])
   assert(foot.includes(`href="${href}"`), 'Falta en el pie: ' + href);
+assert(!foot.includes('href="/apoyar"'), 'Apoyar no va en el pie (decisión del propietario, dic 2026)');
 assert.match(foot, /<nav class="foot-cols" aria-label="Pie de página">/, 'Pie como navegación accesible');
 assert.match(css, /\.foot-cols\{display:grid;grid-template-columns:repeat\(3/, 'Tres columnas en escritorio');
 assert.match(css, /@media\(max-width:640px\)\{\.foot-cols\{grid-template-columns:repeat\(2/, 'Dos columnas en celular');
