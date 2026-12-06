@@ -553,8 +553,9 @@ export function createStudio(ctx){
       const extOn = box.querySelector('[name=ext_on]'); extOn.onchange = () => { box.querySelector('.wk-vexf').hidden = !extOn.checked; if (extOn.checked) box.querySelector('[name=external_url]').focus(); };
       const setCover = async (path, old) => { const { error } = await sb.from('volumes').update({ cover_path: path }).eq('id', v.id); if (error) throw new Error(errMsg(error)); v.cover_path = path;
         if (old && old !== path && old.startsWith(T.team.id + '/')) { const { data: used } = await sb.rpc('media_in_use', { p_team: T.team.id, p_paths: [old] }); if (!(used || []).includes(old)) await sb.storage.from('obi-media').remove([old]); } };
-      box.querySelector('[name=cover]').onchange = e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; const st2 = $('#vcs-' + v.id);
+      box.querySelector('[name=cover]').onchange = e => { let file = e.target.files[0]; e.target.value = ''; if (!file) return; const st2 = $('#vcs-' + v.id);
         busy(null, async () => { if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Usa JPG, PNG o WebP'); if (file.size > LIMITS.image) throw new Error('La imagen pesa más de 8 MB');
+          st2.textContent = 'Optimizando…'; file = await (await import('./thumbs.js?v=1')).optimizeImage(file);
           st2.textContent = 'Subiendo…'; const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type], path = `${T.team.id}/obras/${s.slug}/vol-${v.num}/portada-${Date.now()}.${ext}`;
           const { error } = await sb.storage.from('obi-media').upload(path, file, { contentType: file.type, cacheControl: '31536000' }); if (error) { st2.textContent = ''; throw new Error(errMsg(error)); }
           await setCover(path, v.cover_path); $('#vcp-' + v.id).style.backgroundImage = `url('${media(path)}')`; $('#vcp-' + v.id).textContent = ''; st2.textContent = '✓ Portada guardada';
@@ -626,8 +627,8 @@ export function createStudio(ctx){
             $('#mg-addsel').onclick = () => { sel.forEach(path => M.gallery.push({ path, caption: '' })); toast(sel.size + (sel.size === 1 ? ' imagen agregada' : ' imágenes agregadas') + ' · pulsa «Guardar anime y galería»'); mDirty = true; draw(); }; };
           show(dirs[0]); }));
         $('#mg-up')?.addEventListener('change', e => { const files = [...e.target.files].slice(0, 40 - M.gallery.length); e.target.value = ''; if (!files.length) return; busy(null, async () => { const st2 = $('#mg-st');
-          for (const [n, f] of files.entries()) { if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { toast(f.name + ': usa JPG, PNG o WebP'); continue; } if (f.size > LIMITS.image) { toast(f.name + ' pesa más de 8 MB'); continue; }
-            if (st2) st2.textContent = `Subiendo ${n + 1} de ${files.length}…`; const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[f.type], path = `${T.team.id}/obras/${s.slug}/galeria/${Date.now()}-${n}.${ext}`;
+          for (let [n, f] of files.entries()) { if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { toast(f.name + ': usa JPG, PNG o WebP'); continue; } if (f.size > LIMITS.image) { toast(f.name + ' pesa más de 8 MB'); continue; }
+            if (st2) st2.textContent = `Subiendo ${n + 1} de ${files.length}…`; f = await (await import('./thumbs.js?v=1')).optimizeImage(f, { max: 2000, q: 0.88 }); const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[f.type], path = `${T.team.id}/obras/${s.slug}/galeria/${Date.now()}-${n}.${ext}`;
             const { error } = await sb.storage.from('obi-media').upload(path, f, { contentType: f.type, cacheControl: '31536000' }); if (error) { toast(errMsg(error)); continue; } M.gallery.push({ path, caption: '' }); }
           mDirty = true; draw(); toast('Imágenes subidas · pulsa «Guardar anime y galería»'); }); });
         $('#m-save')?.addEventListener('click', e => busy(e.currentTarget, async () => {
@@ -1157,6 +1158,7 @@ export function createStudio(ctx){
     }
     const upImg = async (file, kind, max) => {
       if (!file) return; if (file.size > max) throw new Error(`La imagen pesa más de ${max / 1048576} MB`);
+      if (kind === 'banner') file = await (await import('./thumbs.js?v=1')).optimizeImage(file, { max: 2400, q: 0.86 });
       if (kind === 'logo') { const img = await createImageBitmap(file).catch(() => null); if (img && (img.width < 512 || img.height < 512)) toast('Aviso: el logo mide menos de 512×512 y puede verse borroso'); }
       const path = `${T.team.id}/profile/${kind}-${Date.now()}.${(file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'}`;
       const { error } = await sb.storage.from('obi-media').upload(path, file, { contentType: file.type }); if (error) throw error;

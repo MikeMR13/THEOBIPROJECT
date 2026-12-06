@@ -1,7 +1,15 @@
 // Arranque temprano (script clásico con defer, corre antes que los módulos).
 (function(){
-  // 1. Google Fonts sin bloquear el primer pintado: llegan como media="print" y aquí pasan a "all". gf2 (japonesas, ~110 KB de CSS) va con prioridad baja.
-  ['gf', 'gf2'].forEach(function(id){ var l = document.getElementById(id); if (!l) return; var on = function(){ l.media = 'all'; }; if (l.sheet) on(); else l.addEventListener('load', on); });
+  // 1. Las fuentes ya son propias (/fonts.css, scripts/fonts/vendor.py): nada que activar aquí.
+  // 3. Portadas diferidas: los elementos con data-bg reciben su background-image al acercarse a la pantalla
+  //    (las cuadrículas del catálogo/ranking ya no descargan decenas de portadas que nadie ve).
+  (function(){
+    var apply = function(el){ var u = el.getAttribute('data-bg'); el.removeAttribute('data-bg'); if (u) el.style.backgroundImage = 'url(' + JSON.stringify(u) + ')'; };
+    var io = window.IntersectionObserver ? new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting) { io.unobserve(e.target); apply(e.target); } }); }, { rootMargin: '400px 300px' }) : null;
+    var scan = function(root){ if (!root.querySelectorAll) return; if (root.hasAttribute && root.hasAttribute('data-bg')) io ? io.observe(root) : apply(root); root.querySelectorAll('[data-bg]').forEach(function(el){ io ? io.observe(el) : apply(el); }); };
+    window.OBI_LAZYBG = scan;
+    new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(scan); }); }).observe(document.documentElement, { childList: true, subtree: true });
+  })();
   // 2. En el inicio, pide home_feed ya, en paralelo con la descarga del JS, y precarga la portada destacada (LCP).
   var C = window.OBI_CONFIG; if (!C || location.pathname !== '/' || !window.fetch) return;
   // Sin cabeceras propias (apikey va en la URL) para que el navegador no haga la consulta previa OPTIONS: un viaje menos.

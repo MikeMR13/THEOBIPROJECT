@@ -1,6 +1,8 @@
 :root{--wrap:1920px}
 :root{--ink:#0d0c0a;--paper:#f3ecd9;--gold:#f2c230;--line:#2f2a20;--mute:#a89f8a}
 *{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--paper);font-family:'IBM Plex Sans',system-ui,sans-serif}
+/* Esqueleto de carga en index.html: visible desde el primer pintado, lo reemplaza el primer render de la app. */
+.sk{padding:24px clamp(16px,4vw,56px);display:grid;gap:18px}.sk>*,.sk-row i{background:linear-gradient(90deg,#1a1712 0%,#24201a 50%,#1a1712 100%) 0 0/200% 100%;animation:sk 1.4s ease-in-out infinite;border-radius:4px}.sk-hero{height:clamp(180px,32vw,380px)}.sk-t{height:22px;width:min(320px,60%)}.sk-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px;background:none!important;animation:none!important}.sk-row i{display:block;aspect-ratio:2/3}@keyframes sk{to{background-position:-200% 0}}
 a{color:var(--gold)}a:hover{color:var(--paper)}
 .top{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px clamp(16px,4vw,56px);border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--ink);z-index:5}
 .brand{font-family:'Shippori Mincho B1',serif;font-size:22px;color:var(--paper);text-decoration:none;display:flex;gap:10px;align-items:center}
