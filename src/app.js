@@ -133,7 +133,7 @@ const pr = me?.platform_role || 'lector';
 const ini = esc((profile?.username || user?.email || '?')[0].toUpperCase());
 const cont = `<a class="ob-cont" id="ob-cont" href="/biblioteca" hidden><span class="k" aria-hidden="true">続</span><span class="t"><small>Continuar</small><b></b></span></a>`;
 const h = cont + (user
-? `<details class="ob-bell"><summary aria-label="Avisos"><span aria-hidden="true">鈴</span><em id="bell-n" hidden></em></summary><div class="ob-menu ob-nt" id="bell-list"><p class="mono">Cargando…</p></div></details><details class="ob-user"><summary aria-label="Menú de cuenta"><span class="ob-av">${profile?.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="">` : ini}</span></summary><div class="ob-menu"><div class="who2"><strong>${esc(profile?.username || user.email)}</strong><small>${RL[pr]}${profile?.donor_tier ? ' · 援 Donador' : ''}</small></div><a href="/perfil">Mi perfil</a>${teamMemberships.length ? '<a href="/mi-equipo">Perfil grupal</a>' : ''}<a href="/biblioteca">Mi biblioteca</a><a href="/descargas">Mis descargas</a><a href="/preferencias">Preferencias</a><button type="button" data-install ${canInstall() ? '' : 'hidden'}>Instalar la app</button>${pr === 'bibliotecario' ? '<a href="/bibliotecario">Mostrador del Bibliotecario</a>' : ''}${pr !== 'lector' ? '<a href="/estudio">Estudio</a>' : '<a href="/solicitud">Crear mi grupo traductor</a>'}<button id="out">Salir</button></div></details>`
+? `<details class="ob-bell"><summary aria-label="Avisos"><span aria-hidden="true">鈴</span><em id="bell-n" hidden></em></summary><div class="ob-menu ob-nt" id="bell-list"><p class="mono">Cargando…</p></div></details><details class="ob-user"><summary aria-label="Menú de cuenta"><span class="ob-av">${profile?.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="">` : ini}</span></summary><div class="ob-menu"><div class="who2"><strong>${esc(profile?.username || user.email)}</strong><small>${RL[pr]}${profile?.donor_tier ? ' · 援 Donador' : ''}</small></div><a href="/perfil">Mi carnet</a>${teamMemberships.length ? '<a href="/mi-equipo">Mi grupo</a>' : ''}<a href="/biblioteca">Mi biblioteca</a><a href="/descargas">Mis descargas</a><a href="/preferencias">Preferencias</a><button type="button" data-install ${canInstall() ? '' : 'hidden'}>Instalar la app</button>${pr === 'bibliotecario' ? '<a href="/bibliotecario">Mostrador del Bibliotecario</a>' : ''}${pr !== 'lector' ? '<a href="/estudio">Estudio</a>' : '<a href="/solicitud">Crear mi grupo traductor</a>'}<button id="out">Salir</button></div></details>`
 : `<button class="btn" id="in">Entrar</button>`);
 if (h === lastBar) return contBtn(); lastBar = h; $('#session').innerHTML = h;
 const dd = $('#session .ob-user'); if (dd) dd.querySelector('.ob-menu').addEventListener('click', e => { if (e.target.closest('a')) dd.open = false; });
@@ -217,7 +217,7 @@ async function groupProfile(){
   await Promise.all([meReady, membershipsReady]);
   if (!user) return go('/entrar');
   const group = currentGroup();
-  if (!group) { app.innerHTML = '<h1>Perfil grupal</h1><p>Aún no perteneces a ningún grupo traductor.</p><p><a class="btn ghost" href="/">Volver al inicio</a></p>'; return; }
+  if (!group) { app.innerHTML = '<h1>Mi grupo</h1><p>Aún no perteneces a ningún grupo traductor.</p><p><a class="btn ghost" href="/">Volver al inicio</a></p>'; return; }
   history.replaceState({}, '', '/equipo/' + encodeURIComponent(group.slug));
   return render();
 }
@@ -357,7 +357,7 @@ if (p.startsWith('/estudio')) {
      if (location.pathname !== p) return;
      console.warn('Estudio: error recuperable', error);
      app.innerHTML = '<main class="s2-studio-error" role="alert"><h1>No se pudo cargar Estudio</h1>' +
-       '<p>La conexión con el equipo tardó demasiado o respondió con un error. Tus cambios guardados no se han eliminado.</p>' +
+       '<p>La conexión con el grupo tardó demasiado o respondió con un error. Tus cambios guardados no se han eliminado.</p>' +
        '<button type="button" class="btn" id="studio-route-retry">Reintentar</button> ' +
        '<a class="btn ghost" href="/">Ir al inicio</a></main>';
      app.querySelector('#studio-route-retry')?.addEventListener('click', () => {
@@ -1016,13 +1016,13 @@ async function support(){
 app.innerHTML = '<p class="mono">Cargando…</p>';
 const [{ data: ps }, { data }, { data: platformCampaign }] = await Promise.all([sb.from('platform_settings').select('support').eq('id', 1).maybeSingle(), sb.from('patreon_tiers').select('*').order('price_usd'), sb.from('patreon_public').select('url').eq('owner', 'platform').maybeSingle()]);
 const C = normalizeSupportCopy(ps?.support || {}), mode = C.mode || 'patreon', links = (C.links || []).filter(l => /^https:\/\//.test(l.url || ''));
-const teamsTiers = (data || []).filter(t => t.team_id).map(t => `<div style="border:2px solid var(--line);padding:18px;margin:10px 0"><h3 style="margin:0">${esc(t.name)}</h3><p class="mono">${t.price_usd} USD/mes · ${t.early_weeks ? t.early_weeks + ' semana(s) de adelanto del equipo' : 'beneficios del equipo traductor'}</p></div>`).join('') || '<p class="mono">Los niveles aparecerán cuando un equipo conecte su Patreon.</p>';
+const teamsTiers = (data || []).filter(t => t.team_id).map(t => `<div style="border:2px solid var(--line);padding:18px;margin:10px 0"><h3 style="margin:0">${esc(t.name)}</h3><p class="mono">${t.price_usd} USD/mes · ${t.early_weeks ? t.early_weeks + ' semana(s) de adelanto del grupo' : 'beneficios del grupo traductor'}</p></div>`).join('') || '<p class="mono">Los niveles aparecerán cuando un grupo conecte su Patreon.</p>';
 const platformTiers = (data || []).filter(t => !t.team_id).map(t => `<div style="border:1px solid var(--line);padding:14px;margin:8px 0"><strong>${esc(t.name)}</strong><p class="mono" style="margin:4px 0 0">${t.price_usd} USD/mes · apoyo voluntario, sin desbloqueos editoriales</p></div>`).join('');
 const platformURL = (() => { try { const u = new URL(platformCampaign?.url); return u.protocol === 'https:' && /(^|\.)patreon\.com$/i.test(u.hostname) ? u.toString() : ''; } catch { return ''; } })();
-const tiers = `<section><h2>Patreon de El Obi del Lector · apoyo voluntario</h2><p>El Patreon de la plataforma no bloquea ni desbloquea obras, capítulos o descargas.</p>${platformTiers}${platformURL ? `<a class="btn ghost" href="${esc(platformURL)}" target="_blank" rel="noopener noreferrer">Apoyar en Patreon ↗</a>` : ''}</section><section><h2>Patreon de los equipos traductores</h2><p>Cada equipo administra los beneficios de su propio contenido.</p>${teamsTiers}</section>`;
+const tiers = `<section><h2>Patreon de El Obi del Lector · apoyo voluntario</h2><p>El Patreon de la plataforma no bloquea ni desbloquea obras, capítulos o descargas.</p>${platformTiers}${platformURL ? `<a class="btn ghost" href="${esc(platformURL)}" target="_blank" rel="noopener noreferrer">Apoyar en Patreon ↗</a>` : ''}</section><section><h2>Patreon de los grupos traductores</h2><p>Cada grupo administra los beneficios de su propio contenido.</p>${teamsTiers}</section>`;
 const cards = links.map(l => { const [kn, kc] = SUP_KIND[l.kind] || SUP_KIND.otro; return `<a href="${esc(l.url)}" target="_blank" rel="noopener" style="display:grid;gap:6px;padding:18px;background:#14120d;border:1px solid #2f2a20;border-top:4px solid ${kc};color:var(--paper);text-decoration:none"><span class="mono" style="font-size:11px;letter-spacing:.12em;color:${kc}">${esc(kn.toUpperCase())}</span><b style="font-size:18px">${esc(l.label || kn)}</b>${l.note ? `<span style="font-size:14px;line-height:1.5;color:#cfc6b0">${esc(l.note)}</span>` : ''}<span style="font-weight:600;color:${kc}">Abrir →</span></a>`; }).join('');
 const grid = cards ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px;margin:18px 0 28px">${cards}</div>` : '';
-app.innerHTML = `<h1>${esc(C.title || 'Apoya a los traductores')}</h1><p style="max-width:68ch">${esc(C.intro || (mode === 'links' ? 'Elige cómo quieres apoyar.' : 'Tu aporte al Patreon de El Obi del Lector es voluntario y no cambia el acceso a las obras. Cada equipo gestiona su propia membresía.'))}</p><p class="mono" style="font-size:12px;max-width:68ch">El Patreon general es solo para apoyar. Nunca restringe ni desbloquea lecturas y descargas.</p>`
+app.innerHTML = `<h1>${esc(C.title || 'Apoya a los traductores')}</h1><p style="max-width:68ch">${esc(C.intro || (mode === 'links' ? 'Elige cómo quieres apoyar.' : 'Tu aporte al Patreon de El Obi del Lector es voluntario y no cambia el acceso a las obras. Cada grupo gestiona su propia membresía.'))}</p><p class="mono" style="font-size:12px;max-width:68ch">El Patreon general es solo para apoyar. Nunca restringe ni desbloquea lecturas y descargas.</p>`
   + (mode === 'links' ? (grid || '<p class="mono">Aún no hay enlaces de apoyo.</p>') : mode === 'both' ? grid + tiers : tiers) + '<section id="wall"></section>';
 sb.rpc('platform_patrons_wall').then(({ data: W }) => { const el = document.getElementById('wall'); if (!el || !W?.length) return; el.innerHTML = `<h2 style="margin-top:36px">惠 Muro de agradecimientos</h2><p class="mono" style="margin:0 0 14px">Gracias a quienes sostienen El Obi del Lector.</p><div style="display:flex;flex-wrap:wrap;gap:10px">${W.map(w => `<a href="/lector/${esc(w.username)}" style="display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:1px solid var(--line);background:#16140f;color:var(--paper);text-decoration:none;font-weight:600;font-size:14px"><span style="width:28px;height:28px;flex:none;background:#2f2a20 center/cover;${w.avatar_url ? `background-image:url('${esc(w.avatar_url)}')` : ''}"></span>${esc(w.username)}</a>`).join('')}</div>`; }, () => {});
 }
@@ -1147,7 +1147,7 @@ bindAvatar(welcome);
 async function perfil(){
 if (!user) return go('/entrar');
 if (!profile?.username) {
-  app.innerHTML = '<div class="ui-cath"><div><h1>Mi perfil</h1><p>No pudimos recuperar los datos de tu cuenta.</p></div></div>' +
+  app.innerHTML = '<div class="ui-cath"><div><h1>Mi carnet</h1><p>No pudimos recuperar los datos de tu cuenta.</p></div></div>' +
     '<div class="ui-empty" role="alert"><p>Puedes reintentar la verificación o configurar tu nombre de lector.</p>' +
     '<button type="button" class="btn" id="profile-retry">Reintentar perfil</button> <a class="btn ghost" href="/elige-nombre">Elegir nombre</a></div>';
   $('#profile-retry').onclick = async () => {
@@ -1163,7 +1163,7 @@ return (await pf()).publicProfile(PCTX(), profile.username, { owner: true, visib
 const LANGS = ['Japonés', 'Inglés', 'Coreano', 'Chino'];
 async function solicitud(){
 if (!user) return go('/entrar');
-if (me && me.platform_role !== 'lector') { app.innerHTML = '<h1>Ya eres Publicador</h1><p>Tu cuenta ya pertenece a un equipo traductor.</p><p><a class="btn" href="/estudio">Ir al Estudio</a></p>'; return; }
+if (me && me.platform_role !== 'lector') { app.innerHTML = '<h1>Ya eres Publicador</h1><p>Tu cuenta ya pertenece a un grupo traductor.</p><p><a class="btn" href="/estudio">Ir al Estudio</a></p>'; return; }
 const { data: reqs } = await sb.from('translator_requests').select('id,alias,team_name,langs,links,message,status,note,created_at,updated_at,teams(name)').eq('user_id', user.id).order('created_at', { ascending: false });
 const open = (reqs || []).find(x => x.status === 'pending' || x.status === 'info'), last = (reqs || [])[0];
 const box = (c, t, b) => `<div style="border:2px solid ${c};border-left-width:8px;padding:16px 18px;display:grid;gap:6px;max-width:640px"><strong>${t}</strong>${b}</div>`;

@@ -32,7 +32,7 @@ const globalStart = studio.indexOf('async function downloads(){', panelStart);
 const panelEnd = studio.indexOf('// ---------- Anuncios: tarjeta destacada', globalStart);
 assert.ok(panelStart >= 0 && globalStart > panelStart && panelEnd > globalStart, 'No se pudo encontrar el panel de descargas compartido');
 const downloads = studio.slice(panelStart, panelEnd);
-includes(studio, "['descargas', 'Descargas']", 'La ficha de novela debe ofrecer pestaña Descargas');
+includes(studio, "['descargas', 'Compra y archivos']", 'La ficha de novela debe ofrecer la pestaña Compra y archivos (antes «Descargas»)');
 includes(studio, "renderDownloads(s.id, app.querySelector('#wk-downloads'))", 'La pestaña debe abrir la obra seleccionada');
 includes(downloads, ".eq('series_id', seriesId)", 'Las actualizaciones deben limitarse a la obra elegida');
 includes(downloads, "const patreonDlReady = !patreonResult.error", 'No exponer exclusividad si la migración SQL no existe');
@@ -44,7 +44,7 @@ includes(downloads, 'donor_only: false', 'No escribir nunca enlaces privados par
 includes(ui, 'series_downloads_v2', 'La ficha debe consultar el acceso del equipo');
 excludes(ui.slice(ui.indexOf('const patronLink ='), ui.indexOf('const read = new Set', ui.indexOf('const patronLink ='))), "'/apoyar'", 'Los candados del equipo no deben enlazar al Patreon general');
 includes(app, 'Patreon de El Obi del Lector · apoyo voluntario', 'Separar la campaña general en Apoyar');
-includes(app, 'Patreon de los equipos traductores', 'Mantener campaña de equipos');
+includes(app, 'Patreon de los grupos traductores', 'Mantener campaña de los grupos traductores');
 includes(patreon, 'no concede permisos de lectura o descarga', 'Explicación transparente para el mecenas general');
 
 excludes(worker, "'profiles?'", 'El webhook antiguo no debe modificar perfiles');

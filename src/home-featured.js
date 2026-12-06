@@ -1,6 +1,6 @@
 // Curaduría diaria del carrusel: variedad, cupos por origen y excepciones editoriales.
 export const HERO_CATEGORIES = Object.freeze(['release','popular','historic','visits','editorial','discover','trending','team']);
-const MAX_CANDIDATES = 3; // Solo categorías editoriales; equipos sin límite
+const MAX_CANDIDATES = 3; // Solo categorías editoriales; grupos sin límite
 const MS_DAY = 86400000;
 const isValidDate = v => Number.isFinite(Date.parse(v || ''));
 export const homeDayKey = (now = new Date()) => new Intl.DateTimeFormat('en-CA', {
@@ -117,7 +117,7 @@ export function homeFeaturedSelection({series=[], news={entries:[],bySeries:{}},
     seenTeams.add(t.team_id); seenTeamBooks.add(t.series_id); return true;
   }).sort((a,b)=>String(a.team_id).localeCompare(String(b.team_id)));
   pool.team=rotate(teamCandidates.map(t=>({id:t.series_id,kind:'team',
-    label:'Recomendado por '+(existing(t.series_id)?.teams?.name||'su equipo'),
+    label:'Recomendado por '+(existing(t.series_id)?.teams?.name||'su grupo'),
     teamId:t.team_id,expiresAt:new Date(Date.parse(t.updated_at)+7*MS_DAY).toISOString()})),today,'team');
   // El carrusel principal permanece compacto; TODAS las recomendaciones se
   // ofrecen en una banda de equipos debajo, sin esconder al equipo más pequeño.

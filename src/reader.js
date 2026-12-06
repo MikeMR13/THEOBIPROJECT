@@ -1441,7 +1441,7 @@ export function createReader(ctx){
     const quote = String(getSelection()).trim() || await inputObi('Frase con el error'); if (!quote) return;
     const fix = await inputObi('¿Cómo debería decir?') || '';
     const { error } = await sb.from('reports').insert({ chapter_id: S.active.id, user_id: user.id, kind: 'Errata', quote, fix });
-    toast(error ? error.message : 'Gracias, el equipo recibió tu reporte');
+    toast(error ? error.message : 'Gracias, el grupo recibió tu reporte');
   }
 
   // ---------- continuar leyendo / historial ----------

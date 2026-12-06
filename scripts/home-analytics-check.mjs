@@ -21,7 +21,7 @@ assert(ui.includes('allTeams.map(') && ui.includes('loading="lazy"'),'Banda con 
 assert(selector.includes('HOME_CAROUSEL_LIMIT = 10') && selector.includes('const limit=Math.max(0,Math.trunc(Number.isFinite(max)?max:HOME_CAROUSEL_LIMIT));'),'Limitar tamaño principal a diez');
 assert(selector.includes('teamRecommendations:pool.team'),'No ocultar equipos al limitar el hero');
 assert(app.includes('reportHomeRead(sb,p);'),'Atribuir inicios de lectura desde el router');
-assert(admin.includes("rpc('admin_carousel_metrics'") && admin.includes("['metricas','Métricas Inicio']"),
+assert(admin.includes("rpc('admin_carousel_metrics'") && admin.includes("['metricas','Métricas de portada']"),
   'Mostrar panel únicamente dentro del Bibliotecario');
 assert(ui.includes('homeMetrics.paint(performance.now() - startedAt)'),
   'Medir tiempo hasta pintar Inicio en el dispositivo');

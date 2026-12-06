@@ -175,9 +175,9 @@ function insertMenu() {
 // Páginas privadas y de cuenta: un título propio para distinguirlas en pestañas e historial.
 // Si la página ya fijó el suyo al pintarse (Estudio, Mostrador, Biblioteca, legales), se respeta.
 const PRIVATE_TITLES = {
-  '/perfil': 'Mi perfil', '/descargas': 'Mis descargas', '/apoyar': 'Apoyar a los traductores',
+  '/perfil': 'Mi carnet', '/descargas': 'Mis descargas', '/apoyar': 'Apoyar a los traductores',
   '/entrar': 'Entrar', '/registro': 'Crear cuenta', '/restablecer': 'Restablecer contraseña',
-  '/elige-nombre': 'Elige tu nombre', '/solicitud': 'Solicitar grupo traductor', '/invitacion': 'Invitación a un equipo'
+  '/elige-nombre': 'Elige tu nombre', '/solicitud': 'Solicitar grupo traductor', '/invitacion': 'Invitación a un grupo'
 };
 function privateTitle(p) {
   const tail = ' — ' + BASE_TITLE;

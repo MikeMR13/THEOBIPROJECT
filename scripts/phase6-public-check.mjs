@@ -71,7 +71,7 @@ for(const bad of ['96','1996-01-01T00:00:00Z','not-a-date'])assert.equal(publica
 // Regresión: las descargas aparecen dentro de cada volumen (dic 2026), destacadas y accesibles.
 const volMarkup=s.slice(s.indexOf('const dlOf = v =>'),s.indexOf("app.querySelectorAll('[data-buy]')"));
 assert(volMarkup.includes('class="ui-dl ui-dl-featured ui-v-files"'),'Falta el bloque destacado');
-assert(volMarkup.includes('role="group" aria-label="Archivos del equipo para el volumen ${esc(v.num)}"'),'Falta nombre accesible');
+assert(volMarkup.includes('role="group" aria-label="Archivos del grupo para el volumen ${esc(v.num)}"'),'Falta nombre accesible');
 assert(volMarkup.indexOf('ui-v-files')<volMarkup.indexOf('<details class="ui-v-index"'),'Archivos fuera de su volumen');
 assert(!volMarkup.includes('href="#serie-descargas"'),'No debe quedar el salto a la pestaña retirada');
 assert(volMarkup.includes('d.locked || vLk')&&volMarkup.includes('data-dl="${d.id}"'),'Protección o apertura alterada');

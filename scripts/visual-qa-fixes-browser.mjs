@@ -22,7 +22,7 @@ const stylesVersion=Number(index.match(/styles\.css\?v=(\d+)/)?.[1]||0);
 assert(appVersion>=34&&uiVersion>=56&&stylesVersion>=25,
  'Versiones de módulos no renovadas');
 assert(app.includes("import('/ui.js?v="+uiVersion+"')"),'La versión diferida de UI no coincide con el contrato');
-const names=['Más leídas','Tendencia','Mejor calificadas','Más terminadas','Novedades en ascenso','Por equipo'];
+const names=['Más leídas','Tendencia','Mejor calificadas','Más terminadas','Novedades en ascenso','Por grupo'];
 const chips=names.map(n=>'<button class="ui-chip">'+n+'</button>').join('');
 const page='<!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body>'+
  '<header class="top"><a href="/">El Obi</a></header><main id="app">'+
