@@ -3,6 +3,8 @@ import { renderAdminSeo } from './admin-seo.js?v=1';
 import { describeAdminSeasons, seasonToday } from './season-admin-view.js';
 // Panel del Bibliotecario: acceso único en /bibliotecario (alias /admin).
 const CSS = `
+.bb-tabs .bb-tg{display:flex;flex-direction:column;gap:2px;flex:none;min-width:0}@media(max-width:760px){.bb-tabs .bb-tg+.bb-tg{margin-left:18px}}
+.bb-tabs .bb-tg-l{font:600 10px/1.6 'IBM Plex Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:#a89f8a;padding:4px 6px 0;white-space:nowrap}.bb-tabs .bb-tg-b{display:flex;gap:2px}
 .bb-sea{display:grid;gap:14px}.bb-sea-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;align-items:start}
 .bb-se{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;align-items:start;padding:14px 0;border-top:1px solid #4c3924;min-width:0}
 .bb-se-head{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;min-width:0}
@@ -88,6 +90,7 @@ const CSS = `
 .bb .bb-headside .bb-admin-tag small{font-family:'IBM Plex Mono',monospace;color:var(--mute);font-size:10px;font-weight:400}
 .bb .bb-tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-snap-type:x proximity;scroll-padding:0 12px}
 .bb .bb-tabs button{flex:none;min-height:43px;scroll-snap-align:start;white-space:nowrap;font-size:13px}
+@media(min-width:761px){.bb .bb-tabs{flex-wrap:wrap;overflow-x:visible;gap:10px 22px}} /* escritorio: los 4 bloques se acomodan en filas, sin desplazamiento oculto */
 .bb .bb-kpi{min-height:100px;border-top:3px solid var(--gold);background:#191710}
 .bb .bb-kpi .ui-lbl{font-family:'IBM Plex Mono',monospace;letter-spacing:.07em;color:var(--mute)}
 .bb .bb-kpi b{font-size:clamp(26px,3vw,34px)}
@@ -148,6 +151,9 @@ export function createAdmin({ sb, app, $, esc, toast, go, url }){
   let tab = 'resumen', paneEpoch = 0, formDirty = false;
   // La pestaña vive en la URL (/bibliotecario?s=usuarios): recargar, Atrás y enlaces la conservan.
   const BB_TABS = [['resumen','Resumen'],['usuarios','Usuarios'],['equipos','Equipos y publicadores'],['invitaciones','Invitaciones'],['solicitudes','Solicitudes'],['supervision','Supervisión'],['compras','Enlaces de compra'],['inicio','Portada'],['metricas','Métricas de portada'],['resenas','Reseñas'],['temporadas','Temporadas'],['retos','Retos'],['seo','SEO y compartir'],['difusion','Difusión'],['apoyar','Botón Apoyar'],['bitacora','Bitácora']];
+  // 16 secciones en 4 bloques con título (auditoría de organización, Fase 3). Rutas ?s= iguales.
+  const BB_GROUPS = [['General', ['resumen', 'bitacora']], ['Personas', ['usuarios', 'equipos', 'invitaciones', 'solicitudes', 'supervision']],
+    ['Portada y contenido', ['inicio', 'metricas', 'resenas', 'retos', 'compras']], ['Apariencia y difusión', ['temporadas', 'seo', 'difusion', 'apoyar']]];
   const tabFromUrl = () => { const s = new URLSearchParams(location.search).get('s'); return BB_TABS.some(t => t[0] === s) ? s : 'resumen'; };
   const tabUrl = k => '/bibliotecario' + (k === 'resumen' ? '' : '?s=' + k);
   const tabTitle = () => { document.title = 'Mostrador · ' + (BB_TABS.find(t => t[0] === tab)?.[1] || 'Resumen') + ' — El Obi del Lector'; };
@@ -192,7 +198,7 @@ export function createAdmin({ sb, app, $, esc, toast, go, url }){
   async function panel(me, focusTab=false){
     const epoch = ++paneEpoch;
     app.innerHTML = `<div class="bb"><div class="bb-top"><div class="bb-heading"><span class="bb-kicker">EL OBI DEL LECTOR · ADMINISTRACIÓN GENERAL</span><h1>Mostrador del <em>Bibliotecario</em></h1><p class="bb-sub">Supervisión global · Independencia editorial de los equipos</p></div><div class="bb-headside"><span class="bb-admin-tag">◆ ${esc(me.username)}<small>Autoridad de plataforma</small></span><button class="btn ghost" id="bbout">Cerrar sesión</button></div></div>
-      <div class="bb-tabs" role="tablist" aria-label="Secciones del Bibliotecario">${BB_TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${tab===k}" aria-controls="bbv" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="bbv" role="tabpanel" tabindex="-1"><p class="mono">Cargando…</p></div></div>`;
+      <div class="bb-tabs" role="tablist" aria-label="Secciones del Bibliotecario">${BB_GROUPS.map(([g, keys]) => `<div class="bb-tg" role="presentation"><span class="bb-tg-l" aria-hidden="true">${g}</span><div class="bb-tg-b" role="presentation">${keys.map(k => [k, BB_TABS.find(t => t[0] === k)[1]]).map(([k, l]) => `<button type="button" role="tab" aria-selected="${tab===k}" aria-controls="bbv" data-t="${k}" class="${tab === k ? 'on' : ''}" aria-label="${l} · ${g}">${l}</button>`).join('')}</div></div>`).join('')}</div><div id="bbv" role="tabpanel" tabindex="-1"><p class="mono">Cargando…</p></div></div>`;
     $('#bbout').onclick = async () => { await sb.auth.signOut(); location.href = '/'; };
     const warn = () => { if (tab==='seo') formDirty = true; };
     $('#bbv').addEventListener('input', warn);

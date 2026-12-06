@@ -16,7 +16,8 @@ assert.match(css,/\.off-it \.btn\{[^\n]*min-height:44px/,'Leer y Borrar deben te
 
 assert(EXTRA_TABS.some(([path,label])=>path==='/descargas'&&label==='Mis descargas'),'Falta acceso móvil en Más');
 assert.match(app,/<a href="\/descargas">Mis descargas<\/a>/,'Falta el acceso en el menú de cuenta');
-assert.match(app,/\['offline','Mis descargas'\]/,'La pestaña de Mi biblioteca debe llamarse Mis descargas');
+// Fase 3 de navegación (dic 2026): Mis descargas tiene un solo lugar (/descargas); en Mi biblioteca queda la tarjeta destacada.
+assert(!/\['offline','Mis descargas'\]/.test(app),'Mis descargas ya no se repite como pestaña de Mi biblioteca');
 assert.match(app,/class="lb-download-shortcut" href="\/descargas"/,'Falta la tarjeta destacada en Mi biblioteca');
 assert.match(app,/id="lb-download-count"/,'Falta resumen de descargas guardadas en este dispositivo');
 assert.match(app,/<h1>Mis descargas<\/h1>/,'La ruta de descargas necesita un título constante');
@@ -24,7 +25,7 @@ assert.match(app,/const back = on && user \? '<a class="btn ghost obi-downloads-
 assert.match(app,/app\.innerHTML = `\$\{back\}<div class="ui-cath"><div><h1>Mis descargas<\/h1>/,'El regreso a Mi biblioteca va arriba del título');
 assert.match(app,/\.obi-downloads-back\{[^\n]*min-height:44px/,'El regreso a Mi biblioteca necesita objetivo táctil de 44px');
 assert.match(app,/p === '\/descargas' \|\| \(!navigator.onLine/,'La ruta debe funcionar sin sesión y sin red');
-assert.match(app,/\['avisos','Avisos'\],\['offline','Mis descargas'\]/,'Conservar compatibilidad de ?t=offline');
+assert.match(app,/const moved = \{ offline: '\/descargas', avisos: '\/preferencias\?s=avisos' \}/,'Conservar compatibilidad de ?t=offline (redirige a /descargas)');
 assert.match(app,/href="\/descargas">Mis descargas<\/a>/,'El aviso sin internet debe enlazar a las descargas');
 assert.match(downloads,/obi-offline-manage-link[^\n]*href="\/descargas">Ver mis descargas/,'Falta enlace tras guardar');
 assert.match(downloads,/Administra tus lecturas en Mis descargas/,'Actualizar texto de ayuda');

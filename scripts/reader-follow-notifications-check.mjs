@@ -8,7 +8,10 @@ const sql=readFileSync('supabase/migrations/20261029193456_reader_follow_notific
 const req=(src,need,label)=>need.forEach(x=>assert(src.includes(x),label+': falta '+x));
 req(p, ["['volumen', 'Volúmenes completos nuevos'", "'fc-' + s.id", "'fv-' + s.id", "ch.chapters=!enabled", "N.email[k]"],'Preferencias');
 req(app, ["import('/profile.js?v=11'"],'Preferencias actualizadas sin caché antigua');
-req(app, ['data-av-channel="web"','data-av-channel="volumes"',"if(key==='web')ch.chapters=i.checked",".lb-ai{grid-template-columns:minmax(0,1fr) auto auto auto}"],'Biblioteca');
+// Fase 3 de navegación (dic 2026): los avisos por obra viven solo en Preferencias › Avisos (interruptores
+// fc-/fv- de arriba). La ficha enlaza ahí y el antiguo /biblioteca?t=avisos redirige.
+req(app, ["avisos: '/preferencias?s=avisos'"],'Biblioteca redirige a Preferencias › Avisos');
+req(readFileSync('src/ui.js','utf8'), ['id="follow-alerts" href="/preferencias?s=avisos"'],'Ficha: Ajustar avisos');
 req(email, ["volumen: 'Volúmenes completos nuevos'",'https://elobidellector.com',"if (!SECRET || req.headers.get('x-cron-secret') !== SECRET)"],'Correo seguro');
 req(sql, ['private.follow_volume_delivered','on conflict do nothing',"new.kind := 'volumen'","'#serie-vols'","v.announced_at is null","coalesce(f.channels->>'chapters'","coalesce(f.channels->>'volumes'","new.archived_at is not null","new.kind <> 'moderacion'","n->'email'->>new.kind","new.link->>'slug'"],'Enrutamiento');
 assert(!sql.includes('cron.schedule('),'Prohibido crear un cron o servicio adicional');

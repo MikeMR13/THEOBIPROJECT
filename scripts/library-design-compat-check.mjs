@@ -12,10 +12,10 @@ req(ui, ['id="cat-q"', 'id="cat-filters"', 'id="cat-quick-sort"', 'id="cat-quick
 req(ui, ['ui-series-context-links', 'class="ui-series-syn', 'class="ui-series-more"', 'class="ui-series-mylib"', 'ui-v-files', 'id="serie-vols"', 'id="follow"', 'offlineButton({slug:s.slug,scope:', 'id="serie-tab-reviews"'], 'Ficha');
 // Dic 2026: «Libros disponibles» repetía la pestaña Volúmenes y se retiró.
 assert(!ui.includes('previewBooks') && !ui.includes('id="serie-descargas"'), 'Ficha: vista previa de libros o pestaña Archivos reintroducidas');
-req(app, ['lb-tab-group lb-tab-shelves', 'lb-tab-group lb-tab-tools', 'id="lb-pending-explain"', "tab !== 'pendientes'", 'offlineDownloads.button', 'lb-read-toggle', 'lb-card-hide', "tab==='avisos'", "tab==='offline'", 'const reader = await rd();', 'reader.historyList'], 'Biblioteca');
+req(app, ['lb-tab-group lb-tab-shelves', 'lb-tab-group lb-tab-tools', 'id="lb-pending-explain"', "tab !== 'pendientes'", 'offlineDownloads.button', 'lb-read-toggle', 'lb-card-hide', "const moved = { offline: '/descargas', avisos: '/preferencias?s=avisos' }", 'const reader = await rd();', 'reader.historyList'], 'Biblioteca');
 req(logic, ['w.fol&&w.unread>0&&!w.done', 'w.hasReading&&!w.done', 'w.done'], 'Progreso preservado');
 req(tabs, ['paneForHash', "return 'serie-vols'", 'tab.setAttribute(\'aria-selected\'', 'tab.tabIndex'], 'Pestañas originales');
-req(nav, ["['/', '家', 'Inicio']", "['/catalogo', '目', 'Catálogo']", "['/biblioteca', '書', 'Biblioteca']", "['/buscar', '探', 'Buscar']", "['/perfil', '人', 'Perfil']"], 'Navegación N1');
+req(nav, ["['/', '家', 'Inicio']", "['/catalogo', '目', 'Catálogo']", "['/biblioteca', '書', 'Biblioteca']", "['/buscar', '探', 'Buscar']", "['/perfil', '人', 'Cuenta']"], 'Navegación N1 (Fase 3: Cuenta abre la hoja de cuenta)');
 req(ui, ['const compactBar = () =>', "quickbar.classList.toggle('is-compact', compact)", "addEventListener('scroll', onCatalogueScroll"], 'Catálogo contraído');
 req(app, ['lb-spotlight', 'lb-shelf-showcase', 'lb-shelf-summary', "app.querySelector('.lb-shelf-showcase')?.addEventListener('click'", 'latestPct', "app.querySelectorAll('.lb-shelf-summary[data-shelf]').forEach"], 'Estantes S3 y lectura actual');
 req(app, ['lb-collections-desktop', 'const shelfPreviewHtml = k =>', 'desktopShelvesHTML', 'lb-collection-book', "app.querySelectorAll('.lb-collection[data-collection]').forEach"], 'Estantes con obras reales y actualización dinámica');

@@ -67,9 +67,11 @@ for (const [snippet, why] of [
   ['loadLibraryReadRows(uid),', 'Lecturas con RPC'],
   ['offlineIndex=readOfflineIndex();', 'Índice de descargas leído una vez por repintado'],
   ['saved:offlineIndex', 'Botones de descarga reutilizan el índice'],
-  ['typing=setTimeout(', 'La búsqueda espera a que se deje de teclear'],
-  ['fol=fol.filter(x=>x.series_id!==b.dataset.unf);refreshReadViews();', 'Dejar de seguir sin recargar la biblioteca']
+  ['typing=setTimeout(', 'La búsqueda espera a que se deje de teclear']
 ]) assert(app.includes(snippet), why + ': ' + snippet);
+// Fase 3 de navegación (dic 2026): la lista de obras seguidas con «Dejar de seguir» vive solo en
+// Preferencias › Avisos; Mi biblioteca ya no la duplica.
+assert(readFileSync('src/profile.js','utf8').includes("app.querySelectorAll('[data-unf]')"), 'Dejar de seguir sigue disponible en Preferencias › Avisos');
 assert(!/w\.s\.cover_path \|\| w\.s\.cover_thumb_path|latest\?\.s\?\.cover_path \|\| /.test(app), 'Ninguna portada de la biblioteca debe usar el original primero');
 assert(!/await bounded\(meReady\);\s*\/\/ preferencias/.test(app), 'No esperar la cuenta antes de pedir las lecturas');
 
