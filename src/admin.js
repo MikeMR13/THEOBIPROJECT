@@ -146,11 +146,17 @@ export function createAdmin({ sb, app, $, esc, toast, go, url }){
     /could not find the function|function .* does not exist/i.test(error?.message || '');
   const when = d => d ? new Date(d).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
   let tab = 'resumen', paneEpoch = 0, formDirty = false;
+  // La pestaña vive en la URL (/bibliotecario?s=usuarios): recargar, Atrás y enlaces la conservan.
+  const BB_TABS = [['resumen','Resumen'],['usuarios','Usuarios'],['equipos','Equipos y publicadores'],['invitaciones','Invitaciones'],['solicitudes','Solicitudes'],['supervision','Supervisión'],['compras','Enlaces de compra'],['inicio','Inicio'],['metricas','Métricas Inicio'],['resenas','Reseñas'],['temporadas','Temporadas'],['retos','Retos'],['seo','SEO y compartir'],['difusion','Difusión'],['apoyar','Botón Apoyar'],['bitacora','Bitácora']];
+  const tabFromUrl = () => { const s = new URLSearchParams(location.search).get('s'); return BB_TABS.some(t => t[0] === s) ? s : 'resumen'; };
+  const tabUrl = k => '/bibliotecario' + (k === 'resumen' ? '' : '?s=' + k);
+  const tabTitle = () => { document.title = 'Mostrador · ' + (BB_TABS.find(t => t[0] === tab)?.[1] || 'Resumen') + ' — El Obi del Lector'; };
 
   async function render(){
     const { data: { user } } = await sb.auth.getUser();
     const me = user ? await rpc('whoami').catch(() => null) : null;
     if (!me || me.platform_role !== 'bibliotecario') return gate(user && me ? 'Tu cuenta es de ' + ROLE[me.platform_role][0] + '. Esta entrada es exclusiva del Bibliotecario.' : '');
+    tab = tabFromUrl(); formDirty = false;
     return panel(me);
   }
 
@@ -179,14 +185,14 @@ export function createAdmin({ sb, app, $, esc, toast, go, url }){
       if (error) { er.textContent = error.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos.' : error.message; return; }
       const me = await rpc('whoami').catch(() => null);
       if (!me || me.platform_role !== 'bibliotecario') { await sb.auth.signOut(); er.textContent = 'Esta cuenta no es la del Bibliotecario.'; return; }
-      panel(me);
+      tab = tabFromUrl(); panel(me);
     };
   }
 
   async function panel(me, focusTab=false){
     const epoch = ++paneEpoch;
     app.innerHTML = `<div class="bb"><div class="bb-top"><div class="bb-heading"><span class="bb-kicker">EL OBI DEL LECTOR · ADMINISTRACIÓN GENERAL</span><h1>Mostrador del <em>Bibliotecario</em></h1><p class="bb-sub">Supervisión global · Independencia editorial de los equipos</p></div><div class="bb-headside"><span class="bb-admin-tag">◆ ${esc(me.username)}<small>Autoridad de plataforma</small></span><button class="btn ghost" id="bbout">Cerrar sesión</button></div></div>
-      <div class="bb-tabs" role="tablist" aria-label="Secciones del Bibliotecario">${[['resumen','Resumen'],['usuarios','Usuarios'],['equipos','Equipos y publicadores'],['invitaciones','Invitaciones'],['solicitudes','Solicitudes'],['supervision','Supervisión'],['compras','Enlaces de compra'],['inicio','Inicio'],['metricas','Métricas Inicio'],['resenas','Reseñas'],['temporadas','Temporadas'],['retos','Retos'],['seo','SEO y compartir'],['difusion','Difusión'],['apoyar','Botón Apoyar'],['bitacora','Bitácora']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${tab===k}" aria-controls="bbv" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="bbv" role="tabpanel" tabindex="-1"><p class="mono">Cargando…</p></div></div>`;
+      <div class="bb-tabs" role="tablist" aria-label="Secciones del Bibliotecario">${BB_TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${tab===k}" aria-controls="bbv" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="bbv" role="tabpanel" tabindex="-1"><p class="mono">Cargando…</p></div></div>`;
     $('#bbout').onclick = async () => { await sb.auth.signOut(); location.href = '/'; };
     const warn = () => { if (tab==='seo') formDirty = true; };
     $('#bbv').addEventListener('input', warn);
@@ -195,7 +201,9 @@ export function createAdmin({ sb, app, $, esc, toast, go, url }){
       const next = b.dataset.t;
       if (next === tab) return;
       if (formDirty && !await confirmObi('Tienes cambios sin guardar. ¿Salir de esta sección y descartarlos?')) return;
-      formDirty = false; tab = next; await panel(me, true);
+      formDirty = false; tab = next;
+      if (location.pathname + location.search !== tabUrl(next)) history.pushState(history.state, '', tabUrl(next));
+      await panel(me, true);
     });
     app.querySelector('.bb-tabs').onkeydown = e => {
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
@@ -206,6 +214,7 @@ export function createAdmin({ sb, app, $, esc, toast, go, url }){
         (index + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
       btns[next]?.focus(); btns[next]?.scrollIntoView({block:'nearest',inline:'nearest'});
     };
+    tabTitle();
     if (focusTab) app.querySelector('.bb-tabs .on')?.focus({preventScroll:true});
     try { await ({ resumen, usuarios, equipos, invitaciones, solicitudes, supervision, compras, inicio, metricas, resenas, temporadas, retos, seo, difusion, apoyar, bitacora })[tab](epoch); }
     catch (e) { if(epoch===paneEpoch && $('#bbv')) $('#bbv').innerHTML = `<p role="alert" style="color:#f59e7a">${esc(msg(e))}</p>`; }

@@ -20,7 +20,7 @@ import { chooseActiveEditorial } from './editorial-announcements.js?v=1';
 import { enhanceHomeVitrina } from './home-vitrina.js?v=9';
 import { isPubliclyReadableChapter, announcedVolumeIds } from './prelaunch-access.js?v=1';
 import { loadPublicUpcoming, uniqueUpcoming } from './prelaunch-discovery.js?v=1';
-import { createMobileNavigation, bindMobileNavigation } from './mobile-navigation.js?v=1';
+import { createMobileNavigation, bindMobileNavigation, isDesktopCurrent } from './mobile-navigation.js?v=1';
 // Géneros/etiquetas que el lector ocultó en Preferencias › Contenido.
 const hidS = s => { const H = window.__obiUI?.hide; if (!H?.length) return false; const S = new Set(H.map(x => String(x).toLowerCase())); return [...(s.genres || []), ...(Array.isArray(s.tags) ? s.tags : [])].some(g => S.has(String(g).toLowerCase())); };
 const CSS = `
@@ -449,7 +449,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     const mark = () => {
       const p = location.pathname;
       top.querySelectorAll('.ob-nav a').forEach(a => {
-        const current = a.getAttribute('href') === p || (a.textContent === 'Catálogo' && p.startsWith('/serie'));
+        const current = isDesktopCurrent(a.getAttribute('href'), p);
         a.classList.toggle('on', current);
         if (current) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
@@ -529,7 +529,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     app.innerHTML = `<div class="ui-cath"><div><h1>Buscar</h1><p>Obras, autores, equipos, géneros, etiquetas y capítulos.</p></div><span class="kj" aria-hidden="true">検索</span></div>
       <input id="sr-q" class="sr-big" type="search" placeholder="Escribe al menos 2 letras…" value="${esc(q0)}" aria-label="Buscar" autocomplete="off"><div id="sr-res" class="sr-page"></div>`;
     const inp = $('#sr-q'), box = $('#sr-res'); let t, n = 0;
-    const run = async () => { const v = inp.value.trim(); history.replaceState({}, '', '/buscar' + (v ? '?q=' + encodeURIComponent(v) : '')); if (v.length < 2) { box.innerHTML = ''; return; } const my = ++n; box.innerHTML = '<p class="mono">Buscando…</p>'; const h = await searchHTML(v, 12); if (my === n && document.body.contains(box)) box.innerHTML = h; };
+    const run = async () => { const v = inp.value.trim(); history.replaceState({}, '', '/buscar' + (v ? '?q=' + encodeURIComponent(v) : '')); document.title = (v ? 'Buscar: «' + v.slice(0, 60) + '»' : 'Buscar') + ' — El Obi del Lector'; if (v.length < 2) { box.innerHTML = ''; return; } const my = ++n; box.innerHTML = '<p class="mono">Buscando…</p>'; const h = await searchHTML(v, 12); if (my === n && document.body.contains(box)) box.innerHTML = h; };
     inp.oninput = () => { clearTimeout(t); t = setTimeout(run, 200); }; if (!matchMedia('(hover:none)').matches || !q0) inp.focus(); run();
   }
   const KN = n => { const d = '〇一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); if (n < 100) return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); return String(n); };

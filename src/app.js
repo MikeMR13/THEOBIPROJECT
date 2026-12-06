@@ -1,4 +1,5 @@
 import { installPublicShare } from './share.js?v=1';
+import { createNavMemory } from './nav-memory.js?v=1';
 import { initSiteChrome } from './site-chrome.js?v=1';
 import { confirmObi, inputObi } from './obi-dialog.js';
 import { readPages } from './paging.js';
@@ -224,9 +225,12 @@ const routes = {
 '/mi-equipo': groupProfile,
 '/': () => publicView('/', 'home'), '/catalogo': () => publicView('/catalogo', 'catalog'), '/calendario': async () => { const m = await ag(); if (location.pathname === '/calendario') return m.agenda(CTX()); }, '/ranking': () => publicView('/ranking', 'ranking'), '/lanzamientos': async () => { const m = await ag(); if (location.pathname === '/lanzamientos') return m.agenda(CTX()); }, '/biblioteca': library, '/apoyar': support, '/entrar': () => login('in'), '/registro': () => login('up'), '/restablecer': resetPassword, '/perfil': perfil, '/preferencias': async () => (await pf()).preferences(PCTX()), '/buscar': () => publicView('/buscar', 'search'), '/solicitud': solicitud, '/elige-nombre': chooseName, '/privacidad': async () => (await lg()).privacy(app), '/condiciones-servicio': async () => (await lg()).terms(app),
 '/invitacion': async () => (await import('/team-invitations.js?v=1')).renderTeamInvitation({ sb, app, esc, toast, go }),
-'/bibliotecario': async () => (await ad()).render(), '/admin': async () => { history.replaceState({}, '', '/bibliotecario'); (await ad()).render(); },
+'/bibliotecario': async () => (await ad()).render(), '/admin': async () => { history.replaceState({}, '', '/bibliotecario' + location.search); (await ad()).render(); },
 };
-export function go(path){ history.pushState({}, '', path); void render(); }
+// Memoria de navegación: scroll por entrada del historial y regreso tras «Entrar».
+const navMemory = createNavMemory();
+let oauthReturn = '', firstRender = true;
+export function go(path){ navMemory.beforeNavigate(path); history.pushState({}, '', path); void render(); }
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="/"]'); if (a && !a.target) { e.preventDefault(); go(a.getAttribute('href')); } });
 addEventListener('popstate', render);
 document.addEventListener('click', e => { document.querySelectorAll('.ob-user[open],.ob-bell[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
@@ -236,6 +240,10 @@ addEventListener('obi-season', () => { afterRender(); });
 let routeRenderSeq = 0;
 function render(){
   const seq = ++routeRenderSeq;
+  // Atrás/Adelante: la entrada del historial trae su posición; el lector maneja la suya.
+  const backY = location.pathname.startsWith('/leer/') ? 0 : navMemory.savedScroll(), initial = firstRender; firstRender = false;
+  // Cada página parte del título base; las que tienen el suyo lo fijan al pintarse.
+  document.title = 'El Obi del Lector';
   // En la lectura offline no iniciar cargas decorativas ni peticiones a Supabase.
   if (navigator.onLine) seasons().then(S => { S.clear(); S.load(sb); }).catch(() => {});
   return render0().catch(error => {
@@ -253,7 +261,15 @@ function render(){
     app.querySelector('#ob-route-retry')?.addEventListener('click', () => {
       if (seq === routeRenderSeq && location.pathname === path) void render();
     });
-  }).then(r => { if (seq !== routeRenderSeq) return; installPublicShare(); if (navigator.onLine) { contBtn(); return afterRender(r); } return r; });
+  }).then(r => {
+    if (seq !== routeRenderSeq) return;
+    installPublicShare();
+    // Foco al contenido nuevo (teclado y lector de pantalla), sin mover la vista.
+    if (!initial && !location.pathname.startsWith('/leer/') && !app.contains(document.activeElement)) app.focus({ preventScroll: true });
+    if (backY) void navMemory.restoreScroll(backY, () => seq === routeRenderSeq);
+    if (navigator.onLine) { contBtn(); return afterRender(r); }
+    return r;
+  });
 }
 // ---------- sin conexión ----------
 async function offlinePage(){
@@ -855,6 +871,7 @@ async function library(){
       a.classList.toggle('on',k===tab);
       k===tab ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current');
     });
+    { const cur=TABS.find(t=>t[0]===tab); document.title='Mi biblioteca · '+(cur?cur[1]:'Leyendo')+' — El Obi del Lector'; }
     if(L[tab]){
       const defaultOrder=tab==='terminadas'?'titulo':'recientes';
       box.innerHTML=`<div class="lb-toolbar"><label>Buscar en esta sección<input id="lb-search" type="search" placeholder="Título u organización" autocomplete="off" aria-controls="lb-results"></label>
@@ -1066,7 +1083,7 @@ cap.reset();
 btn.disabled = false; btn.textContent = up ? 'Crear cuenta' : 'Entrar';
 if (error) { err.textContent = authMsg(error); return; }
 if (up && !data.session) { toast('Cuenta creada. Revisa tu correo y pulsa «Confirmar mi cuenta».'); history.replaceState({}, '', '/entrar'); return login('in'); }
-toast('¡Bienvenido!'); const pendingInvite = pendingInviteToken(); go(pendingInvite ? '/invitacion' : '/');
+toast('¡Bienvenido!'); const pendingInvite = pendingInviteToken(); go(pendingInvite ? '/invitacion' : navMemory.takeReturn() || '/');
 };
 }
 // Lectores que entraron con Google: eligen su nombre de usuario la primera vez.
@@ -1086,7 +1103,7 @@ $('#cn-u').oninput = e => { $('#cn-prev').textContent = e.target.value.trim(); }
 const done = async () => {
   if ($('#cn-pic')?.checked) { const { error } = await sb.from('profiles').update({ avatar_url: pic }).eq('id', user.id); if (!error) profile.avatar_url = pic; }
   profile.needs_username = false; try { localStorage.setItem('obi-me', JSON.stringify({ id: user.id, profile, me })); } catch {}
-  lastBar = ''; drawSession(); toast('¡Listo! Ya eres parte de la biblioteca'); go('/'); };
+  lastBar = ''; drawSession(); toast('¡Listo! Ya eres parte de la biblioteca'); const back = oauthReturn || navMemory.takeReturn(); oauthReturn = ''; go(back || '/'); };
 $('#cn').onsubmit = async e => { e.preventDefault(); const v = $('#cn-u').value.trim(); $('#cn-err').textContent = '';
   if (v.length < 2 || v.length > 32) { $('#cn-err').textContent = 'Entre 2 y 32 caracteres.'; return; }
   if (!/^[\p{L}\p{N}_.-]+$/u.test(v)) { $('#cn-err').textContent = 'Usa solo letras, números, punto, guion y guion bajo (sin espacios).'; return; }
@@ -1217,5 +1234,7 @@ if (user && pendingInvite && (location.pathname === '/' || qs.has('bienvenida'))
   history.replaceState({}, '', '/invitacion'); render(); U?.refreshBadge(); return;
 }
 if (qs.has('bienvenida') && user) { history.replaceState({}, '', '/'); return meReady.then(welcome); }
+// Regreso de Google/Patreon a la portada: volver a la página desde la que se pulsó «Entrar».
+if (user && location.pathname === '/') { const back = navMemory.takeReturn(); if (back) { oauthReturn = back; history.replaceState({}, '', back); } }
 render(); U?.refreshBadge();
 });

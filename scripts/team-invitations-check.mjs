@@ -56,7 +56,8 @@ for(const fn of [
   requireMatch(sql,new RegExp('grant execute on function public\\.'+fn+' to authenticated','i'),'RPC sin grant: '+fn);
 }
 requireMatch(app,/'\/invitacion': async \(\) =>/,'Ruta de invitación registrada');
-requireMatch(app,/pendingInviteToken\(\); go\(pendingInvite \? '\/invitacion' : '\/'\)/,'Volver a la invitación tras login');
+// La invitación pendiente tiene prioridad; si no hay, se vuelve a la página de origen (Fase 1 de navegación).
+requireMatch(app,/pendingInviteToken\(\); go\(pendingInvite \? '\/invitacion' : navMemory\.takeReturn\(\) \|\| '\/'\)/,'Volver a la invitación tras login');
 requireMatch(admin,/\['invitaciones','Invitaciones'\]/,'Pestaña del Mostrador');
 requireMatch(admin,/renderAdminInvitations/,'Vista del Bibliotecario');
 requireMatch(invites,/admin_invitation_create/,'Creación desde UI');
