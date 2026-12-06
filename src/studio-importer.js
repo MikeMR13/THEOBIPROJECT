@@ -12,6 +12,7 @@ import { loadRelatedWorks } from './studio-related-works.js?v=5';
 import { loadStudioImportCatalogue } from './studio-importer-catalog.js?v=1';
 import { planVolumeReplacement, validateImportMedia } from './import-safety.js?v=1';
 import { makeImportUploadPath, uploadImportAsset } from './import-upload-paths.js?v=1';
+import { optimizeStudioCover } from './studio-cover-image.js?v=1';
 import { createTeamFontStore } from './import-font-reuse.js?v=1';
 import { EDITORIAL_RULES, inspectImport, lintImportedBlocks } from './editorial-import-quality.js?v=1';
 export function createImporter(deps) {
@@ -724,7 +725,12 @@ export function createImporter(deps) {
           {subdir:sub,filename:name,blob,contentType:type},uploaded);
         const keys = keysToUpload;
         const map = {}; let n = 0;
-        for (const key of keys) { const im = P.images.get(key); st(`Subiendo imágenes a Multimedia ${++n}/${keys.length}…`); map['img:' + key] = await up('', im.name, im.blob, im.type || imgType(im.name)); }
+        for (const key of keys) { const im = P.images.get(key); st(`Subiendo imágenes a Multimedia ${++n}/${keys.length}…`);
+          // Ilustraciones JPG/PNG → WebP (hasta 2000×2800 px) solo si ahorra ≥20 %; GIF, SVG y WebP se suben igual.
+          const type0 = im.type || imgType(im.name);
+          const opt = await optimizeStudioCover(new Blob([im.blob], { type: type0 }), 2000, 2800, { quality: .88, minSaving: .2, reencodeWebp: false });
+          const webp = opt.type === 'image/webp' && type0 !== 'image/webp';
+          map['img:' + key] = webp ? await up('', String(im.name || 'imagen').replace(/\.[a-z0-9]+$/i, '') + '.webp', opt, 'image/webp') : await up('', im.name, im.blob, type0); }
         // separadores: Multimedia › obras › {obra} › separadores › sep-{sha8}-{dhash}.ext, reutilizados entre volúmenes (mismo SHA o dHash ≤ 5)
         const sepPath = {}, sdir = `${T.team.id}/obras/${w.slug}/separadores`, onG = (P.seps || []).filter(g => g.on);
         if (onG.length) { const prev = await listSeps(sb, sdir);

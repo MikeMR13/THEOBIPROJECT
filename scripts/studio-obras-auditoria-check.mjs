@@ -120,4 +120,13 @@ assert.match(appSource, /studio-route-retry/, 'Todas las rutas de Estudio deben 
 assert.doesNotMatch(studioSource, /\bawait\s+sb\.rpc\('team_views'/,
   'La vista principal no puede esperar los agregados de visualizaciones');
 
+// WebP al subir también en galería, banner del equipo e ilustraciones importadas (sin servicios de pago).
+const coverSrc=read('src/studio-cover-image.js');
+requires(coverSrc,['minSaving','reencodeWebp',"file.size*(1-minSaving)"],'Optimización WebP');
+requires(st,["optimizeStudioCover(f0, 2000, 2800, { quality: .88, minSaving: .2, reencodeWebp: false })",
+  "if (kind === 'banner') file = await optimizeStudioCover(file, 2400, 2400"],'WebP galería y banner');
+requires(imp,["import { optimizeStudioCover } from './studio-cover-image.js?v=1';",
+  "optimizeStudioCover(new Blob([im.blob], { type: type0 }), 2000, 2800"],'WebP ilustraciones importadas');
+assert(!/if \(kind === 'logo'\)[^\n]*optimizeStudioCover/.test(st),'El logo se sube sin recomprimir');
+
 console.log('✓ Auditoría Estudio Obras: filtros, permisos, móvil, importación, publicación y rendimiento');
