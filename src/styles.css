@@ -1703,3 +1703,30 @@ p.imp-sepnote{margin:0 0 12px}
   .ui-cat-quickbar .ui-cat-quick-order{grid-column:1/3}
   .ui-cat-quickbar .ui-cat-quick-view{grid-column:3}
 }
+
+/* Catálogo · Fases 3 y 4 (auditoría 9 dic 2026): filtros en hoja, filtros activos y repintado sin animación. */
+.ui-cat-sheet-head,.ui-cat-sheet-foot{display:none}
+.ui-cat-backdrop{position:fixed;inset:0;z-index:88;background:rgba(0,0,0,.62)}
+.ui-cat-backdrop[hidden]{display:none}
+.ui-cat-active{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px}
+.ui-cat-active[hidden]{display:none}
+#cat-active{scroll-margin-top:calc(var(--top-h,62px) + 84px)}
+.ui-cat-active .ui-chip{min-height:40px;background:#2a2113;border-color:#a18037;color:var(--paper)}
+.ui-cat-active .ui-chip span{margin-left:4px;color:var(--gold)}
+.ui-cat-active .ui-lnk{min-height:40px}
+/* Géneros: el estado se lee sin depender del color. */
+#cat-filters [data-g].on::before{content:'✓ '}
+#cat-filters [data-g].out::before{content:'✕ '}
+#cat-filters [data-g].out{text-decoration:line-through;text-decoration-thickness:1px}
+/* Repintado por datos tardíos: sin repetir la animación de entrada. */
+#cat-grid.no-anim>*,#cat-grid.no-anim .ui-fc,#cat-grid.no-anim .ui-card{animation:none!important}
+@media(max-width:760px){
+  .ui-cat-advanced.is-sheet{position:fixed;left:0;right:0;bottom:0;z-index:89;margin:0;box-sizing:border-box;max-height:calc(100dvh - 48px);overflow-y:auto;overscroll-behavior:contain;padding:0 14px;border:0;border-top:4px solid var(--gold);background:#16140f;box-shadow:0 -20px 40px #000a;display:block}
+  .ui-cat-advanced.is-sheet .ui-cat-sheet-head{display:flex;position:sticky;top:0;z-index:2;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;margin-bottom:10px;background:#16140f;border-bottom:1px solid #2f2a20}
+  .ui-cat-advanced.is-sheet .ui-cat-sheet-head b{font:500 21px 'Shippori Mincho B1',serif}
+  .ui-cat-sheet-x{width:44px;height:44px;background:none;border:1px solid #3d3628;color:var(--paper);font-size:22px;cursor:pointer}
+  .ui-cat-sheet-x:focus-visible,.ui-cat-sheet-foot .btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  .ui-cat-advanced.is-sheet .ui-fcol:has([data-sort]),.ui-cat-advanced.is-sheet .cnt,.ui-cat-advanced.is-sheet #cat-clear{display:none}
+  .ui-cat-advanced.is-sheet .ui-cat-sheet-foot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;position:sticky;bottom:0;z-index:2;margin-top:12px;padding:10px 0 max(12px,env(safe-area-inset-bottom));background:#16140f;border-top:1px solid #2f2a20}
+  .ui-cat-sheet-foot .btn{min-height:48px;justify-content:center;text-align:center}
+}
