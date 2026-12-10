@@ -1,0 +1,130 @@
+// Catálogo en el teléfono (auditoría 9 dic 2026): vista rápida, Atrás, página en la URL,
+// zoom de iOS y etiquetas. Sirve el build local con Supabase ficticio; nunca toca producción.
+// Motor: WebKit por omisión (Safari). OBI_BROWSER=chromium para correrlo con Chromium.
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { resolve, extname } from 'node:path';
+import * as pw from 'playwright';
+
+assert(existsSync('dist/app.js') && existsSync('dist/index.html'), 'Compilar antes de esta prueba');
+const lab = readFileSync('scripts/performance-full-routes-lab-check.mjs', 'utf8');
+let mock = lab.slice(lab.indexOf('function fakeCreateClient(){'), lab.indexOf('\nfunction instrument(){'));
+assert(mock.includes('select(){return q}'), 'Contrato del simulador cambió');
+mock = mock.replace('neq(){return q},gt(){return q}', 'neq(){return q},ilike(){return q},gt(){return q}');
+// Respuestas con retraso: el ranking semanal llega después del primer dibujo, como en producción.
+mock = mock.replace('then(ok,bad){return Promise.resolve(q.result()).then(ok,bad)}',
+  'then(ok,bad){const d=(Q.delay&&Q.delay[name])||0;return new Promise(r=>setTimeout(()=>r(q.result()),d)).then(ok,bad)}');
+mock += '\nexport { fakeCreateClient as createClient };\n';
+
+const G = ['Fantasía', 'Romance', 'Acción', 'Isekai', 'Comedia', 'Drama', 'Misterio', 'Escolar'];
+const series = Array.from({ length: 62 }, (_, i) => ({
+  id: 's' + i, team_id: 't' + (i % 4), slug: 'obra-' + i, title: 'Novela ' + i, short: 'Corta', original: 'Original ' + i,
+  author: 'Autor ' + (i % 9), synopsis: 'Sinopsis de prueba. '.repeat(30), genres: [G[i % 8]], tags: [], theme: { color: '#a48c46' },
+  cover_path: null, cover_thumb_path: null, translation_status: ['active', 'paused', 'completed'][i % 3], original_status: 'publishing',
+  work_type: 'Novela ligera', published: true, adult: false, views: 1000 - i, teams: { name: 'Grupo ' + (i % 4), slug: 'g' + (i % 4), color: '#a48c46' },
+  chapters: [{ count: 10 + i }], volumes: [{ count: 1 }]
+}));
+const now = Date.now();
+const latest = series.map((s, i) => ({ series_id: s.id, num: 3, publish_at: new Date(now - i * 36e5).toISOString() }));
+const ranks = series.slice(0, 20).map((s, i) => ({ series_id: s.id, pos: i + 1, score: 99 - i, list: 'leidas', period: 'semana' }));
+const fixture = { series, latest, ranks, volumes: [], settings: { id: 1, seasons: {} },
+  feed: { series, latest, rkW: ranks, rkH: ranks, top10: ranks, nextRel: [], featured: [], reviews: [], ann: [] }, delay: { rankings: 600 } };
+
+let origin = '';
+const root = resolve('dist'), index = readFileSync('dist/index.html', 'utf8');
+const server = createServer((req, res) => {
+  const path = new URL(req.url, 'http://x').pathname;
+  const js = body => { res.setHeader('Content-Type', 'application/javascript'); res.end(body); };
+  if (path === '/config.js') return js('window.OBI_CONFIG=' + JSON.stringify({ url: origin, key: 'sb_publishable_fake', preview: true }) + ';');
+  if (path === '/supabase.js') return js(mock);
+  if (path === '/sw.js') return js('');
+  if (!extname(path)) { res.setHeader('Content-Type', 'text/html; charset=utf-8'); return res.end(index); }
+  const file = resolve(root, '.' + path);
+  if (!file.startsWith(root + '/') || !existsSync(file)) { res.statusCode = 404; return res.end(''); }
+  const mime = { '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json' };
+  res.setHeader('Content-Type', mime[extname(file)] || 'application/octet-stream'); res.end(readFileSync(file));
+});
+
+const engine = pw[process.env.OBI_BROWSER || 'webkit'];
+let browser;
+try {
+  await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
+  origin = 'http://127.0.0.1:' + server.address().port;
+  browser = await engine.launch({ headless: true });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: process.env.OBI_BROWSER === 'chromium' ? true : undefined, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  await page.addInitScript(d => { window.OBI_FIXTURE = d; }, fixture);
+  await page.route('https://**/*', r => r.abort());
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const titlesOnScreen = () => page.$$eval('#cat-grid .ui-fc .t', els => els.filter(e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }).map(e => e.textContent.trim()));
+
+  await page.goto(origin + '/catalogo');
+  await page.waitForSelector('#cat-grid .ui-fc');
+  await page.waitForTimeout(1200);
+
+  // 1. Sin zoom de iOS: búsqueda y orden con letra de 16 px o más.
+  for (const sel of ['#cat-q', '#cat-quick-sort']) {
+    const px = parseFloat(await page.$eval(sel, e => getComputedStyle(e).fontSize));
+    assert(px >= 16, `${sel} mide ${px}px; iOS hace zoom por debajo de 16 px`);
+  }
+  // 2. La etiqueta del Top 10 sigue al ranking que se cargó (semanal).
+  assert.match(await page.$eval('#cat-top-lbl', e => e.textContent), /de la semana/, 'La casilla Top 10 debe decir «de la semana»');
+
+  // 3. Página en la URL; cambiar de vista no la reinicia.
+  await page.click('#cat-pages [data-page=next]'); await page.click('#cat-pages [data-page=next]');
+  assert.equal(new URL(page.url()).searchParams.get('p'), '3', 'La página 3 debe quedar en la URL');
+  await page.click('[data-view=portadas]'); await page.click('[data-view=fichero]');
+  assert.equal(new URL(page.url()).searchParams.get('p'), '3', 'Cambiar de vista no debe volver a la página 1');
+
+  // 4. Vista rápida por encima de la barra inferior y con sus acciones visibles.
+  const tile = page.locator('#cat-grid a.ui-fc').nth(6);
+  await tile.scrollIntoViewIfNeeded();
+  const want = (await tile.locator('.t').textContent()).trim();
+  await tile.tap();
+  await page.waitForSelector('.ui-qv:not([hidden]) .ui-qvc');
+  await page.waitForTimeout(400);
+  const covered = await page.$$eval('.ui-qvc .acts > *', els => els.map(e => {
+    const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { t: e.textContent.trim(), ok: !!hit && e.contains(hit) && r.bottom <= innerHeight };
+  }));
+  assert(covered.length && covered.every(x => x.ok), 'Acciones tapadas en la vista rápida: ' + JSON.stringify(covered));
+
+  // 5. Tab no sale de la hoja.
+  for (let i = 0; i < 10; i++) await page.keyboard.press('Tab');
+  assert(await page.evaluate(() => !!document.activeElement?.closest('.ui-qvc')), 'El foco salió de la vista rápida');
+
+  // 6. Atrás cierra la hoja y se queda en el catálogo, en la misma página.
+  await page.goBack(); await page.waitForTimeout(400);
+  assert.equal(new URL(page.url()).pathname, '/catalogo', 'Atrás con la vista rápida abierta salió del catálogo');
+  assert(await page.locator('.ui-qv').isHidden(), 'Atrás debe cerrar la vista rápida');
+  assert.equal(new URL(page.url()).searchParams.get('p'), '3');
+
+  // 7. Ficha desde la vista rápida y regreso: misma página, misma obra a la vista y hoja abierta otra vez.
+  await tile.tap(); await page.waitForSelector('.ui-qv:not([hidden]) .ui-qvc');
+  await page.locator('.ui-qvc a[href^="/serie/"]').tap();
+  await page.waitForURL(u => u.pathname.startsWith('/serie/'));
+  await page.waitForTimeout(600);
+  await page.goBack();
+  await page.waitForSelector('.ui-qv:not([hidden]) .ui-qvc', { timeout: 8000 });
+  assert.equal(new URL(page.url()).searchParams.get('p'), '3', 'Al volver de la ficha se perdió la página');
+  assert.equal((await page.$eval('#qv-t', e => e.textContent)).trim(), want, 'La hoja reabierta debe ser de la misma obra');
+  await page.goBack(); await page.waitForTimeout(800);
+  assert(await page.locator('.ui-qv').isHidden(), 'El segundo Atrás debe cerrar la hoja');
+  assert((await titlesOnScreen()).includes(want), `«${want}» debe seguir a la vista al volver`);
+
+  // 8. El botón × cierra sin dejar un Atrás vacío.
+  await tile.tap(); await page.waitForSelector('.ui-qv:not([hidden]) .ui-qvc');
+  const depth = await page.evaluate(() => history.length);
+  await page.locator('.ui-qx').tap(); await page.waitForTimeout(300);
+  assert(await page.locator('.ui-qv').isHidden());
+  assert.equal(await page.evaluate(() => history.state?.obiQv || ''), '', 'Tras cerrar con × no debe quedar la hoja en el historial actual');
+  assert.equal(await page.evaluate(() => history.length), depth, 'El historial no debe crecer al cerrar');
+
+  assert.equal(errors.length, 0, 'Errores JavaScript: ' + errors.join(' | '));
+  await ctx.close();
+  console.log(`✓ Catálogo móvil (${process.env.OBI_BROWSER || 'webkit'}): vista rápida visible, Atrás la cierra, página en la URL, sin zoom de iOS, Top 10 al día`);
+} finally {
+  await browser?.close();
+  server.close();
+}

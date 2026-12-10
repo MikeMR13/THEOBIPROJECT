@@ -1631,3 +1631,15 @@ p.imp-sepnote{margin:0 0 12px}
   .ob-cont-m button:focus-visible,.ob-cont-m a:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 }
 @media(prefers-reduced-motion:no-preference) and (max-width:760px){.ob-cont-m:not([hidden]){animation:obContIn .25s ease-out}@keyframes obContIn{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}}
+
+/* Catálogo móvil · Fase 1 (auditoría 9 dic 2026). */
+/* La vista rápida queda por encima de la barra inferior (z-index 80) y de su zona táctil. */
+.ui-qv.ui-qv{z-index:90} /* doble clase: ui.js inyecta .ui-qv{z-index:70} después */
+/* Los avisos breves («Siguiendo…») se ven también con la vista rápida abierta. */
+#toast{z-index:95}
+@media(max-width:760px){
+  /* Las acciones de la hoja quedan siempre a la vista, aunque la sinopsis sea larga. */
+  .ui-qvc .acts.acts{position:sticky;bottom:calc(-1 * max(26px,calc(16px + env(safe-area-inset-bottom))));z-index:1;margin-inline:-4px;padding:10px 4px max(10px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#14120d 14px)}
+  /* 16 px evita el zoom automático de iOS Safari al enfocar la búsqueda o el orden. */
+  .ui-cat-quickbar :is(input,select){font-size:16px}
+}
