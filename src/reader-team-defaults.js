@@ -1,7 +1,7 @@
 // Preferencias que un equipo puede establecer como valores predeterminados para sus obras.
 // Lista explícita: jamás persistir propiedades desconocidas ni sobrescribir preferencias de usuarios.
 export const READER_TEAM_OPTIONS = Object.freeze({
-  theme: [['auto','Como el sistema'],['claro','Claro'],['sepia','Sepia'],['noche','Noche cálida'],['oscuro','Oscuro'],['negro','Negro (OLED)']],
+  theme: [['auto','Como el sistema'],['hora','Automático por hora'],['claro','Claro'],['sepia','Sepia'],['noche','Noche cálida'],['oscuro','Oscuro'],['negro','Negro (OLED)']],
   font: [['original','Original del EPUB'],['Literata','Literata'],['serif','Serif'],['sans','Sans']],
   width: [['estrecho','Estrecho'],['normal','Normal'],['amplio','Amplio']],
   lh: [['compacto','Compacto'],['comodo','Cómodo'],['amplio','Amplio']],

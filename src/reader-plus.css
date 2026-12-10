@@ -165,3 +165,7 @@ body.iv-open{overflow:hidden}
 }
 
 @media(prefers-reduced-motion:reduce){.rd-flash{animation:none}.rx button{transition:none}}
+
+/* Tema «Automático por hora»: cambio suave al pasar de franja */
+.rd[data-theme-pref="hora"]{transition:background-color .9s ease,color .9s ease}
+@media(prefers-reduced-motion:reduce){.rd[data-theme-pref="hora"]{transition:none}}

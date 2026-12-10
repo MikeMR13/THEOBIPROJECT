@@ -13,6 +13,7 @@ import { publicSectionCounts } from './public-section-counts.js?v=1';
 import { initSeriesOrganization, volumeProgress } from './series-organization.js?v=1';
 import { initSeriesTabs } from './series-tabs.js?v=1';
 import { formatChapterIndex } from './chapter-title-display.js?v=1';
+import { workPalette } from './cover-color.js?v=1';
 import { selectReadingStart, selectVolumeStart } from './reading-start.js?v=2';
 import { editorialChapterLabel, editorialChapterDescription, editorialChapterGroup, editorialSectionSummary, editorialSectionCounts, genericSectionCount } from './editorial-public-labels.js?v=1';
 import { planReadingChanges, persistReadingChanges, applyReadingChanges } from './library-read-actions.js';
@@ -78,6 +79,11 @@ const CSS = `
 .ui-filters input{max-width:420px}
 .ui-sh{position:relative;display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:clamp(24px,4vw,48px);padding:clamp(24px,4vw,44px);background:#14120d;border-top:6px solid var(--c,var(--gold));overflow:hidden}
 html[data-season] .ui-sh{border-top-color:var(--sea)}
+.ui-series-hero[data-tint]{background:linear-gradient(180deg,var(--wk-deep) 0%,var(--wk-deeper) 72%,#14120d 100%)}
+.ui-series-hero[data-tint] .ui-lbl{color:var(--wk-soft)}
+.ui-series-hero[data-tint] .btn:not(.ghost){background:var(--c);color:#0d0c0a}
+.ui-series-hero[data-tint] .btn.ghost{border-color:var(--wk-line)}
+.ui-series-page[style*="--wk-accent"] .ui-series-nav [role="tab"][aria-selected="true"]{background:var(--wk-accent);border-color:var(--wk-accent);color:#0d0c0a}
 .ui-chl a>span:not(.n){min-width:0;flex:1;overflow-wrap:anywhere}.ui-chl .fx-tag{flex:none}.ui-vol>*{min-width:0}
 @media(max-width:480px){.ui-vol{grid-template-columns:1fr!important}.ui-vol>.th{width:96px}}
 @media(max-width:600px){.gl-nav{display:none!important}#gl-track{grid-auto-columns:clamp(140px,42vw,230px)!important}.gl-wrap{grid-template-columns:minmax(0,1fr)!important}}
@@ -361,6 +367,12 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
   const heroTag = s => { const t = currentNotice(s); if (!t) return ''; const c0 = /^#[\da-f]{6}$/i.test(t.color || '') ? t.color : '#f2c230', c = t.season ? `var(--sea,${c0})` : c0, ink = t.season ? '#0d0c0a' : UTAG_INK(c0), solid = t.style !== 'outline';
     return `<span class="ob-utag-hero" style="${solid ? `background:${c};color:${ink};border:2px solid ${c}` : `background:rgba(13,12,10,.6);color:${c};border:2px solid ${c}`}">${esc(t.text.trim().slice(0, 40))}</span>`; };
   const color = s => s?.theme?.color || s?.teams?.color || '#f2c230';
+  // Color de la obra (opción 2): solo tiñe la ficha cuando el color se calculó de la portada o se eligió a mano.
+  // Las obras con el dorado predeterminado se ven igual que antes.
+  const tinted = s => !!(s?.theme?.color && /^(auto|manual)$/.test(s.theme.color_source || ''));
+  const workTint = s => tinted(s) ? ' data-tint="1"' : '';
+  const workPageVar = s => tinted(s) ? ` style="--wk-accent:${workPalette(s.theme.color).accent}"` : '';
+  const workTintVars = s => { if (!tinted(s)) return ''; const p = workPalette(s.theme.color); return `--c:${p.accent};--wk-deep:${p.deep};--wk-deeper:${p.deeper};--wk-line:${p.line};--wk-soft:${p.soft};`; };
   const ago = d => publicationAge(d);
   const ageTag = (d, prefix = ' · ') => { const label = ago(d); return label ? prefix + label : ''; };
   const book = (s, sub, slim) => `<div class="ui-book ${s.cover_path ? 'has-art' : 'no-art'}" style="--c:${esc(color(s))};background-image:${s.cover_path && !slim ? `url('${esc(media(s.cover_path))}')` : 'none'}"${s.cover_path && slim ? ` data-bg="${esc(thumb(s))}"` : ''}><div class="ui-obi${slim || s.cover_path ? ' slim' : ''}"><small>${esc(sub || s.teams?.name || 'El Obi del Lector')}</small>${s.cover_path ? '' : esc(s.short || s.title)}</div></div>`;
@@ -1985,8 +1997,8 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     fxCss();
     // El registro adicional no altera lecturas ni bloquea el contenido.
     if (s.published) void recordSeriesProfileVisit(sb, s.id, getUser()).catch(() => {});
-    app.innerHTML = `<div class="ui-wrap ui-series-page" aria-busy="true">
-      <section class="ui-sh ui-series-hero" id="serie-portada" style="--c:${esc(color(s))};--bg:${s.cover_path ? `url('${esc(thumb(s))}')` : 'none'}">
+    app.innerHTML = `<div class="ui-wrap ui-series-page"${workPageVar(s)} aria-busy="true">
+      <section class="ui-sh ui-series-hero" id="serie-portada"${workTint(s)} style="--c:${esc(color(s))};${workTintVars(s)}--bg:${s.cover_path ? `url('${esc(thumb(s))}')` : 'none'}">
         ${book(s)}
         <div><span class="ui-lbl">${esc(s.work_type || 'Novela ligera')}${s.demographic ? ' · ' + esc(s.demographic) : ''}</span>
           <h1 data-title-size="${s.title.length > 120 ? 'xl' : s.title.length > 65 ? 'l' : 'normal'}">${esc(s.title)}</h1>${s.original ? `<p class="orig">${esc(s.original)}</p>` : ''}
@@ -2072,8 +2084,8 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     const synopsisHTML = s.synopsis ? `<div class="ui-series-syn${synopsisLong ? ' is-clamped' : ''}${p ? ' is-after' : ''}" id="serie-sinopsis"><h2 class="ui-visually-hidden">Sinopsis</h2><p class="ui-syn" id="serie-sinopsis-text">${esc(s.synopsis)}</p>${synopsisLong ? '<button type="button" class="ui-series-syn-more" aria-expanded="false" aria-controls="serie-sinopsis-text">Leer sinopsis completa</button>' : ''}</div>` : '';
     const chapterTools = allCh.length > 0;
     fxCss();
-    app.innerHTML = `<div class="ui-wrap ui-series-page">
-      <section class="ui-sh ui-series-hero" id="serie-portada" style="--c:${esc(color(s))};--bg:${s.cover_path ? `url('${esc(thumb(s))}')` : 'none'}">
+    app.innerHTML = `<div class="ui-wrap ui-series-page"${workPageVar(s)}>
+      <section class="ui-sh ui-series-hero" id="serie-portada"${workTint(s)} style="--c:${esc(color(s))};${workTintVars(s)}--bg:${s.cover_path ? `url('${esc(thumb(s))}')` : 'none'}">
         ${book(s)}
         <div><span class="ui-lbl">${esc(s.work_type || 'Novela ligera')}${s.demographic ? ' · ' + esc(s.demographic) : ''}</span>
           <h1 data-title-size="${s.title.length > 120 ? 'xl' : s.title.length > 65 ? 'l' : 'normal'}">${esc(s.title)}</h1>${s.original ? `<p class="orig">${esc(s.original)}</p>` : ''}
@@ -2251,6 +2263,9 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     sb.from('series').select('access,access_min_price,access_until').eq('id', s.id).maybeSingle().then(async ({ data: A }) => { if (!A || A.access === 'public' || (A.access_until && new Date(A.access_until) <= new Date())) return; const box = document.getElementById('lock-sec'); if (!box) return;
       const { data: pp } = await sb.from('patreon_public').select('url').eq('owner', s.team_id || '').maybeSingle(); const purl = pp?.url ? (u => { try { const x = new URL(u); if (!/(^|\.)patreon\.com$/.test(x.hostname) || x.searchParams.has('u') || /\/(membership|join|checkout)(\/|$)/.test(x.pathname)) return u; x.pathname = (x.pathname === '/user' ? '/user' : x.pathname.replace(/\/+$/, '')) + '/membership'; return x.toString(); } catch { return u; } })(pp.url) : '';
       box.innerHTML = `<section class="ui-lock" role="note"><span class="ui-lock-text"><b>🔒︎ Esta obra solo está disponible para mecenas de ${esc(s.teams?.name || 'el grupo')}${A.access === 'tier' ? ' desde US$' + (+A.access_min_price).toFixed(2) : ''}</b>${A.access_until ? `<span class="mono">Se abre para todos el ${new Date(A.access_until).toLocaleDateString('es-MX', { dateStyle: 'long' })}</span>` : ''}</span>${purl ? `<a class="btn" href="${esc(purl)}" target="_blank" rel="noopener">Hazte mecenas ↗</a>` : ''}</section>`; }, () => {});
+    // Opción 10: la Galería se completa con las láminas de las secciones «Ilustraciones» (módulo bajo demanda).
+    const galleryPlates = curated => { if (!allCh.some(c => c.section_type === 'Ilustraciones' || /^ilustraci/i.test(String(c.title || '').trim()))) return;
+      import('./series-gallery-plates.js?v=1').then(m => m.enhanceSeriesGallery({ sb, root: app, box: document.getElementById('media-sec'), chapters: allCh, vols: vols || [], curated, esc })).catch(e => console.warn('Galería · láminas', e)); };
     sb.from('series').select('media').eq('id', s.id).maybeSingle().then(({ data: md }) => { const m = md?.media || {}, box = document.getElementById('media-sec'); if (!box) return; const ytId = u => (String(u || '').match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/) || [])[1] || null; const PL = Object.fromEntries([['crunchyroll','Crunchyroll','#f59e7a'],['netflix','Netflix','#f29bb0'],['prime','Prime Video','#8cc3f2'],['disney','Disney+','#8cc3f2'],['hidive','HIDIVE','#a9d18e'],['youtube','YouTube','#f29bb0'],['max','Max','#c9a8f2'],['otro','Otro','#a9d18e']].map(p => [p[0], p])), VKN = Object.fromEntries([['opening','Opening'],['ending','Ending'],['trailer','Tráiler'],['avance','Avance'],['pv','PV'],['ost','Música'],['otro','Video']]);
       const an = (m.anime || []).filter(a => /^https:\/\//.test(a.url || '')), vs = (m.videos || []).filter(v => /^https:\/\//.test(v.url || '')), gl = (m.gallery || []).filter(g => g.path); let h = '';
       const vcard = v => { const id = ytId(v.url), k = VKN[v.kind] || 'Video'; return id ? `<figure class="ui-video"><button type="button" class="ui-video-play" data-yt="${id}" aria-label="Reproducir ${esc(v.title || k)}" style="background-image:url('https://i.ytimg.com/vi/${id}/hqdefault.jpg')"><span aria-hidden="true">▶</span></button><figcaption><span class="mono ui-media-kind">${esc(k.toUpperCase())}</span><b>${esc(v.title || '')}</b></figcaption></figure>` : `<a class="ui-video-link" href="${esc(v.url)}" target="_blank" rel="noopener"><span class="mono ui-media-kind">${esc(k.toUpperCase())}</span><b>${esc(v.title || 'Ver video')} ↗</b></a>`; };
@@ -2258,7 +2273,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       const vsH = vs.length ? `<div class="ui-media-videos"><div class="ui-h2"><h2>Videos</h2><span class="mono">${vs.length}</span></div>${vcard(vs[0])}${vs.length > 1 ? `<div class="ui-video-grid">${vs.slice(1).map(vcard).join('')}</div>` : ''}</div>` : '';
       if (anH || vsH) h += `<section class="ui-media">${vsH}${anH}</section>`;
       if (gl.length) h += `<section class="ui-gallery"><div class="ui-h2"><h2>Galería</h2><span class="mono">${gl.length}</span></div><div class="gl-wrap"><button type="button" class="gl-nav" data-gs="-1" aria-label="Anteriores">‹</button><div id="gl-track">${gl.map((g, i) => `<button type="button" class="gl-item" data-gi="${i}" aria-label="Ver imagen ${i + 1}${g.caption ? ': ' + esc(g.caption) : ''}" style="background-image:url('${esc(media(g.path))}')"></button>`).join('')}</div><button type="button" class="gl-nav" data-gs="1" aria-label="Siguientes">›</button></div></section>`;
-      if (!h) return; box.innerHTML = h;
+      box.innerHTML = h;
       box.querySelectorAll('[data-yt]').forEach(bt => bt.onclick = () => { const f = document.createElement('iframe'); f.src = 'https://www.youtube-nocookie.com/embed/' + bt.dataset.yt + '?autoplay=1&rel=0'; f.title = bt.getAttribute('aria-label'); f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.className = 'ui-video-frame'; bt.replaceWith(f); });
       let lbReturn = null;
       const lb = i => { const g = gl[i]; let d = document.getElementById('gl-lb'); if (!d) { lbReturn = document.activeElement; d = document.createElement('div'); d.id = 'gl-lb'; d.className = 'ui-lightbox'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Galería de imágenes'); document.body.appendChild(d); }
@@ -2266,7 +2281,8 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         const close = () => { d.remove(); removeEventListener('keydown', key); if (lbReturn?.isConnected) lbReturn.focus(); lbReturn = null; }, key = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') { removeEventListener('keydown', key); lb((i + 1) % gl.length); } if (e.key === 'ArrowLeft') { removeEventListener('keydown', key); lb((i - 1 + gl.length) % gl.length); } };
         addEventListener('keydown', key); d.onclick = e => { const v = e.target.closest('[data-lb]')?.dataset.lb; if (v === 'x' || e.target === d) close(); else if (v) { removeEventListener('keydown', key); lb((i + +v + gl.length) % gl.length); } }; d.querySelector('[data-lb="x"]').focus(); };
       box.querySelectorAll('[data-gi]').forEach(bt => bt.onclick = () => lb(+bt.dataset.gi));
-      { const tr = box.querySelector('#gl-track'); if (tr) { const sync = () => box.querySelectorAll('[data-gs]').forEach(x => { const end = +x.dataset.gs > 0 ? tr.scrollLeft + tr.clientWidth >= tr.scrollWidth - 4 : tr.scrollLeft <= 4; x.disabled = end; }); box.querySelectorAll('[data-gs]').forEach(x => x.onclick = () => tr.scrollBy({ left: +x.dataset.gs * tr.clientWidth * .9 })); tr.addEventListener('scroll', sync, { passive: true }); addEventListener('resize', sync); sync(); } } }, () => {});
+      { const tr = box.querySelector('#gl-track'); if (tr) { const sync = () => box.querySelectorAll('[data-gs]').forEach(x => { const end = +x.dataset.gs > 0 ? tr.scrollLeft + tr.clientWidth >= tr.scrollWidth - 4 : tr.scrollLeft <= 4; x.disabled = end; }); box.querySelectorAll('[data-gs]').forEach(x => x.onclick = () => tr.scrollBy({ left: +x.dataset.gs * tr.clientWidth * .9 })); tr.addEventListener('scroll', sync, { passive: true }); addEventListener('resize', sync); sync(); } }
+      galleryPlates(gl.map(g => ({ url: media(g.path), caption: g.caption || '' }))); }, () => galleryPlates([]));
     if (dlError) console.warn('series_downloads', dlError.message);
     // Sinopsis recortada en la portada.
     app.querySelector('.ui-series-syn-more')?.addEventListener('click', e => {

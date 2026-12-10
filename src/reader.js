@@ -10,6 +10,7 @@ import { repeatedOpeningHeading } from './reader-headings.js?v=2';
 import { adjacentChapter, mergeChapterMetadata } from './reader-navigation.js?v=1';
 import { isPubliclyReadableChapter } from './prelaunch-access.js?v=1';
 import { familiesOf, fontVars } from './reader-epub-fonts.js?v=1';
+import { HOUR_THEME, HOUR_THEME_LABEL, resolveReaderTheme, msToNextSlot } from './reader-hour-theme.js?v=1';
 const DEF = { theme: 'auto', size: 20, font: 'original', width: 'normal', lh: 'comodo', align: 'izquierda', para: 'espacio', illus: true, continuous: 'off', cw: 'show', autonext: false, awake: true, controls: 'fijo', layout: 'scroll', notes: 'inline', pcom: true };
 const REACT = [['heart', '❤️', 'Me encantó'], ['fire', '🔥', 'Épico'], ['cry', '😭', 'Me hizo llorar'], ['shock', '😱', 'No lo vi venir'], ['laugh', '😂', 'Me hizo reír'], ['angry', '😤', 'Me hizo enojar']];
 const extras = () => import('./reader-extras.js?v=1');
@@ -500,7 +501,7 @@ export function createReader(ctx){
     const p = effective(ch.volume_id);
     S.mounted = [ch]; S.active = ch; S.activeOwner = openingUser; S.annots = []; S.lastY = null; trackView(ch);
     const more = `<button class="btn ghost" data-act="coms">Comentarios</button><button class="btn ghost" data-act="notes">Anotaciones</button><button class="btn ghost" data-act="find" title="Buscar en el capítulo · Ctrl+F">Buscar</button><button class="btn ghost" data-act="offline">${isVolOffline(ch) ? 'Quitar volumen del dispositivo' : 'Guardar volumen en este dispositivo'}</button>`;
-    app.innerHTML = `<div class="rd" data-layout="${p.layout === 'paged' ? 'paged' : 'scroll'}" data-theme="${p.theme}" data-width="${p.width}" data-lh="${p.lh}" data-align="${p.align}" data-para="${p.para}" data-font="${p.font}" data-controls="${p.controls === 'fijo' ? 'fijo' : 'deslizable'}" style="--rs:${p.size}px">
+    app.innerHTML = `<div class="rd" data-layout="${p.layout === 'paged' ? 'paged' : 'scroll'}" data-theme="${resolveReaderTheme(p.theme)}" data-theme-pref="${esc(p.theme)}" data-width="${p.width}" data-lh="${p.lh}" data-align="${p.align}" data-para="${p.para}" data-font="${p.font}" data-controls="${p.controls === 'fijo' ? 'fijo' : 'deslizable'}" style="--rs:${p.size}px">
       <nav class="rd-bar">
         <span class="rd-where"><a href="/serie/${esc(slug)}" class="rd-back" title="${esc(S.series.title)}">‹ ${esc(S.series.title)}</a><button type="button" class="rd-left mono" data-act="left" title="Toca para cambiar entre tiempo restante, avance del capítulo y del volumen"></button></span>
         <div class="rd-tools">
@@ -524,6 +525,7 @@ export function createReader(ctx){
       <button class="rd-zen-x" data-act="zen">Salir del modo zen</button>
     </div>`;
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    hourTheme();
     decorate($(`[data-ch="${ch.id}"]`));
     S.pos = pos; S.resumePending = null; S.page = 0; S.readT = { id: ch.id, t: Date.now(), pct: 0, active: 0, last: Date.now() };
     if (isPaged()) pagedInit();
@@ -781,7 +783,7 @@ export function createReader(ctx){
     let pct, P = null;
     if (isPaged() && (P = pgInfo())) pct = P.pages > 1 ? S.page / (P.pages - 1) : 1;
     else { const r = art.getBoundingClientRect(); pct = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight))); }
-    fill.style.transform = `scaleX(${pct})`;
+    fill.style.transform = `scaleX(${pct})`; S.chPct = pct;
     art._w ??= (art.querySelector('.rd-body')?.textContent.match(/\S+/g) || []).length;
     trackSpeed(pct, art._w);
     if (!left) return;
@@ -995,18 +997,39 @@ export function createReader(ctx){
     $('.rd').dataset.bar = '';
     return pn;
   }
+  // Opción 6: barra del volumen arriba del Índice (módulo bajo demanda). Las miniaturas usan el visor existente.
+  function volBar(){
+    const host = $('#rd-vbar'), ch = S.active; if (!host || !ch) return;
+    const list = S.chapters.filter(c => ch.volume_id ? c.volume_id === ch.volume_id : c.vol === ch.vol);
+    if (list.length < 2) { host.remove(); return; }
+    const isDone = c => S.readSet?.has(c.id) || S.readMarked.has(c.id);
+    const rowsToItems = rows => rows.map(r => { const c = S.chapters.find(x => x.num === r.chapter_num); return { src: media(r.url), alt: r.alt, caption: r.caption, num: r.chapter_num, block: r.block, label: c ? labelOf(c) : 'Cap. ' + r.chapter_num }; });
+    import('./reader-volume-bar.js?v=1').then(m => m.mountVolumeBar(host, {
+      chapters: list, active: ch, inChapter: S.chPct || 0, isDone, esc, media,
+      cachedImages: ch.volume_id ? S.gal?.[ch.volume_id] || null : null,
+      images: async () => {
+        if (!ch.volume_id || !navigator.onLine) return [];
+        const { data, error } = await sb.rpc('volume_images', { p_volume: ch.volume_id }).then(x => x, () => ({ error: true }));
+        if (error || !data) return [];
+        return ((S.gal ||= {})[ch.volume_id] = data);
+      },
+      go: c => { closePanel(); go(`/leer/${S.series.slug}/${c.num}`); },
+      openImage: async (k, rows) => { let x; try { x = await extras(); } catch { return; } closePanel(); x.openViewer({ items: rowsToItems(rows), index: k, onGo: goImage }); }
+    })).catch(() => host.remove());
+  }
   function tocHTML(){
     // Map + orden numérico: en un objeto {} las claves enteras («1», «2») se enumeran antes que las decimales («4.5»),
     // lo que mandaba los volúmenes 4.5, 9.5… al final del índice.
     const byVol = new Map(); S.chapters.forEach(c => { const k = Number(c.vol); if (!byVol.has(k)) byVol.set(k, []); byVol.get(k).push(c); });
     const done = c => S.readSet?.has(c.id) || S.readMarked.has(c.id);
-    return [...byVol.entries()].sort((a, b) => a[0] - b[0]).map(([v, cs]) => `<h4>Volumen ${v}${volTitle(v)}</h4>${cs.map(c => `<a href="/leer/${S.series.slug}/${c.num}" class="${c === S.active ? 'on' : ''}${done(c) ? ' rd-done' : ''}"${c === S.active ? ' aria-current="page"' : ''}><i class="rd-ok" aria-hidden="true">${done(c) ? '✓' : ''}</i><span>${esc(c.title)}</span>${c === S.active ? '<small class="rd-here">estás aquí</small>' : S.pos?.chapter_id === c.id ? '<small class="rd-here">te quedaste aquí</small>' : ''}</a>`).join('')}`).join('');
+    return '<div class="rd-vbar" id="rd-vbar" aria-label="Avance del volumen"></div>' + [...byVol.entries()].sort((a, b) => a[0] - b[0]).map(([v, cs]) => `<h4>Volumen ${v}${volTitle(v)}</h4>${cs.map(c => `<a href="/leer/${S.series.slug}/${c.num}" class="${c === S.active ? 'on' : ''}${done(c) ? ' rd-done' : ''}"${c === S.active ? ' aria-current="page"' : ''}><i class="rd-ok" aria-hidden="true">${done(c) ? '✓' : ''}</i><span>${esc(c.title)}</span>${c === S.active ? '<small class="rd-here">estás aquí</small>' : S.pos?.chapter_id === c.id ? '<small class="rd-here">te quedaste aquí</small>' : ''}</a>`).join('')}`).join('');
   }
   function toc(){
     const pn = toggle({ kind: 'toc', body: tocHTML() }); if (!pn) return;
+    volBar();
     const on = pn.querySelector('.on'); if (on) { pn.scrollTop = Math.max(0, on.offsetTop - pn.clientHeight / 3); on.focus({ preventScroll: true }); }
     const u = getUser(); if (!u || S.readSet) return;
-    const repaint = data => { S.readSet = new Set((data || []).map(r => r.chapter_id)); const p = panel(); if (!p.hidden && p.dataset.kind === 'toc') { const st = p.scrollTop; p.innerHTML = tocHTML(); p.scrollTop = st; } };
+    const repaint = data => { S.readSet = new Set((data || []).map(r => r.chapter_id)); const p = panel(); if (!p.hidden && p.dataset.kind === 'toc') { const st = p.scrollTop; p.innerHTML = tocHTML(); p.scrollTop = st; volBar(); } };
     sb.from('read_chapters').select('chapter_id,chapters!inner(series_id)').eq('user_id', u.id).eq('chapters.series_id', S.series.id)
       .then(({ data, error }) => error ? sb.from('read_chapters').select('chapter_id').eq('user_id', u.id).in('chapter_id', S.chapters.slice(0, 250).map(c => c.id)).then(r => repaint(r.data)) : repaint(data));
   }
@@ -1016,7 +1039,7 @@ export function createReader(ctx){
     const opt = (k, list) => `<div class="rd-opt"><span class="mono">${list.label}</span><div>${list.o.map(([v, l]) => `<button data-k="${k}" data-v="${v}" class="${String(p[k]) === String(v) ? 'on' : ''}" aria-pressed="${String(p[k]) === String(v)}">${l}</button>`).join('')}</div></div>`;
     const pn = toggle({ kind: 'prefs', body: `
       ${opt('controls', { label: 'Controles del lector', o: [['deslizable','Menú deslizable'],['fijo','Barra siempre visible']] })}
-      ${opt('theme', { label: 'Tema', o: [['auto','Como el sistema'],['claro','Claro'],['sepia','Sepia'],['noche','Noche cálida'],['oscuro','Oscuro'],['negro','Negro (OLED)']] })}
+      ${opt('theme', { label: 'Tema', o: [['auto','Como el sistema'],[HOUR_THEME,HOUR_THEME_LABEL],['claro','Claro'],['sepia','Sepia'],['noche','Noche cálida'],['oscuro','Oscuro'],['negro','Negro (OLED)']] })}
       <div class="rd-opt"><span class="mono">Tamaño · <b data-size-l>${p.size}px</b></span><input type="range" min="14" max="30" value="${p.size}" data-k="size"></div>
       ${opt('font', { label: 'Tipografía', o: [['original','Original del EPUB'],['Literata','Literata'],['serif','Serif'],['sans','Sans']] })}
       ${opt('width', { label: 'Ancho', o: [['estrecho','Estrecho'],['normal','Normal'],['amplio','Amplio']] })}
@@ -1054,10 +1077,19 @@ export function createReader(ctx){
     if (k === 'size') pn.querySelector('[data-size-l]').textContent = p.size + 'px';
     if (k === 'autosecs') pn.querySelector('[data-autosecs-l]').textContent = Math.min(30, Math.max(3, +p.autosecs || 5)) + ' s';
   }
+  // Opción 7: con «Automático por hora» el tema cambia solo al pasar de franja (y al volver a la pestaña).
+  let hourT = 0;
+  function hourTheme(){
+    clearTimeout(hourT);
+    const rd = $('.rd'); if (!rd || rd.dataset.themePref !== HOUR_THEME) return;
+    const next = resolveReaderTheme(HOUR_THEME); if (rd.dataset.theme !== next) rd.dataset.theme = next;
+    hourT = setTimeout(hourTheme, msToNextSlot());
+  }
+  if (!window.__obiHourThemeVis) { window.__obiHourThemeVis = true; document.addEventListener('visibilitychange', () => { if (!document.hidden) hourTheme(); }); }
   async function applyPrefs(k){
     const p = effective(S.active.volume_id), rd = $('.rd');
-    Object.assign(rd.dataset, { theme: p.theme, width: p.width, lh: p.lh, align: p.align, para: p.para, controls: p.controls === 'fijo' ? 'fijo' : 'deslizable' }); if (rd.dataset.controls === 'fijo') rd.dataset.bar = ''; syncFixedBarTop(); rd.style.setProperty('--rs', p.size + 'px');
-    rd.dataset.font = p.font;
+    Object.assign(rd.dataset, { theme: resolveReaderTheme(p.theme), themePref: p.theme, width: p.width, lh: p.lh, align: p.align, para: p.para, controls: p.controls === 'fijo' ? 'fijo' : 'deslizable' }); if (rd.dataset.controls === 'fijo') rd.dataset.bar = ''; syncFixedBarTop(); rd.style.setProperty('--rs', p.size + 'px');
+    rd.dataset.font = p.font; hourTheme();
     if (k === 'awake') { if (p.awake === false) wl?.release(); else wake(); }
     // cambiar de fuente solo actualiza variables CSS, sin redibujar el texto
     if (k === 'font' || k == null) document.querySelectorAll('.rd-ch').forEach(a => { const c = S.chapters.find(x => x.id === a.dataset.ch), v = c && volOf(c); a.style.cssText = v ? fontVars(v, effective(c.volume_id)) : ''; });

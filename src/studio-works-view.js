@@ -13,6 +13,7 @@ export function createStudioWorksToolbar({state,TLS,esc,can}) {
        <label>Vista<select id="s2-work-view"><option value="cards">Tarjetas</option><option value="table">Tabla compacta</option></select></label>
        <span class="mono" id="s2-work-count" role="status"></span>
        ${can('create')||can('import')?'<a class="btn ghost s2-work-create" href="/estudio/nueva">＋ Nueva obra</a>':''}
+       ${can('edit')?'<button type="button" class="btn ghost" id="s2-work-colors" title="Calcula el color de cada obra a partir de su portada. No cambia los colores elegidos a mano.">Colores desde portadas</button>':''}
      </div>`;
   return toolbar;
 }

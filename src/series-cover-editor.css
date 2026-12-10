@@ -16,3 +16,11 @@
 .wk-series-cover-grid img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
 .wk-series-cover-grid span{font-size:11px;line-height:1.4;overflow-wrap:anywhere}
 @media(max-width:520px){.wk-series-cover-content{grid-template-columns:1fr;gap:12px}.wk-series-cover-preview{width:140px}.wk-series-cover-actions :is(button,.wk-series-cover-upload){flex:1 1 140px}}
+
+/* Color de la obra (series.theme.color) */
+.wk-series-color{display:grid;gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid #2f2a20}
+.wk-series-color h3{margin:0;font-size:15px}
+.wk-series-color-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.wk-sc-swatch{width:36px;height:36px;border:1px solid #675e51;flex:none}
+.wk-sc-pick{position:relative;cursor:pointer}
+.wk-sc-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}

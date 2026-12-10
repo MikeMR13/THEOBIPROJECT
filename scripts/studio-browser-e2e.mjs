@@ -19,6 +19,7 @@ const whitelist = new Map([
  ['/prelaunch-views.js','src/prelaunch-views.js'],
  ['/prelaunch-funnel.js','src/prelaunch-funnel.js'],
  ['/studio-cover-image.js','src/studio-cover-image.js'],
+ ['/cover-color.js','src/cover-color.js'],
  ['/obi-dialog.js','src/obi-dialog.js'],
  ['/studio-team-permissions.js','src/studio-team-permissions.js'],
  ['/studio-diffusion.js','src/studio-diffusion.js'],
