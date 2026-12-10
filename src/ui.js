@@ -1674,12 +1674,16 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     const lockScroll = () => {
       if (locks++ > 0) return;
       lockY = scrollY;
+      // Con tema de temporada, #app es un contexto de apilado (z-index 1) y encerraría la hoja
+      // debajo de la cabecera y la barra inferior; mientras haya una hoja abierta, #app sube.
+      document.body.classList.add('obi-overlay-open');
       Object.assign(document.body.style, { position: 'fixed', top: -lockY + 'px', left: '0', right: '0', width: '100%' });
     };
     const unlockScroll = () => {
       if (!locks || --locks > 0) return;
       const y = lockY || 0; lockY = null;
       Object.assign(document.body.style, { position: '', top: '', left: '', right: '', width: '' });
+      document.body.classList.remove('obi-overlay-open');
       scrollTo(0, y);
     };
     const trapFocus = (box, e) => {

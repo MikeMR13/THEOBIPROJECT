@@ -1730,3 +1730,10 @@ p.imp-sepnote{margin:0 0 12px}
   .ui-cat-advanced.is-sheet .ui-cat-sheet-foot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;position:sticky;bottom:0;z-index:2;margin-top:12px;padding:10px 0 max(12px,env(safe-area-inset-bottom));background:#16140f;border-top:1px solid #2f2a20}
   .ui-cat-sheet-foot .btn{min-height:48px;justify-content:center;text-align:center}
 }
+
+/* Hojas del catálogo (vista rápida y filtros) con tema de temporada: season.js deja #app en
+   z-index:1 y las hojas quedaban bajo la cabecera (z 5) y la barra inferior (z 80). */
+body.obi-overlay-open #app{position:relative;z-index:95}
+/* Vista rápida: las etiquetas de estado y género no son botones; sin alto táctil de 44 px ni texto pegado arriba. */
+.ui-qvc .ui-chips{align-items:center}
+.ui-qvc .ui-chips>span.ui-chip{min-height:0;min-width:0;padding:5px 10px;display:inline-flex;align-items:center}
