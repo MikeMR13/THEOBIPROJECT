@@ -1733,7 +1733,9 @@ p.imp-sepnote{margin:0 0 12px}
 
 /* Hojas del catálogo (vista rápida y filtros) con tema de temporada: season.js deja #app en
    z-index:1 y las hojas quedaban bajo la cabecera (z 5) y la barra inferior (z 80). */
-body.obi-overlay-open #app{position:relative;z-index:95}
+/* Debe ganarle a «html[data-season] #app» (misma especificidad e inyectada después por season.js):
+   por eso se antepone «html:root» (especificidad 1,2,2 contra 1,1,1). */
+html:root body.obi-overlay-open #app{position:relative;z-index:95}
 /* Vista rápida: las etiquetas de estado y género no son botones; sin alto táctil de 44 px ni texto pegado arriba. */
 .ui-qvc .ui-chips{align-items:center}
 .ui-qvc .ui-chips>span.ui-chip{min-height:0;min-width:0;padding:5px 10px;display:inline-flex;align-items:center}
