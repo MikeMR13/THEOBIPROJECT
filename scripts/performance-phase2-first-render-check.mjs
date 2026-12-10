@@ -40,7 +40,7 @@ assert.match(cat, /publicCredits: publicRows\[i\]\.publicCredits, teams: publicR
   'Las copias del conteo deben preservar créditos de colaboración');
 assert.match(cat, /let upcoming = \[\];/,
   'Próximamente no debe detener el primer render');
-assert(at(cat, 'const paintUpcoming = () =>') < at(cat, 'const draw = () =>'),
+assert(at(cat, 'const paintUpcoming = () =>') < at(cat, 'const draw = ('),
   'Se debe aislar el pintado de próximos estrenos');
 assert(at(cat, 'loadPublicUpcoming(sb).then(') > at(cat, "    draw();\n    // Mostrar primero las obras"),
   'Los estrenos deben consultarse después de dibujar las tarjetas');

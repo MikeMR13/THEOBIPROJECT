@@ -15,6 +15,8 @@ mock = mock.replace('neq(){return q},gt(){return q}', 'neq(){return q},ilike(){r
 // Respuestas con retraso: el ranking semanal llega después del primer dibujo, como en producción.
 mock = mock.replace('then(ok,bad){return Promise.resolve(q.result()).then(ok,bad)}',
   'then(ok,bad){const d=(Q.delay&&Q.delay[name])||0;return new Promise(r=>setTimeout(()=>r(q.result()),d)).then(ok,bad)}');
+// Contador de consultas a «series» para comprobar la caché de sesión.
+mock = mock.replace('function table(name){', "function table(name){if(name==='series')window.__seriesCalls=(window.__seriesCalls||0)+1;");
 mock += '\nexport { fakeCreateClient as createClient };\n';
 
 const G = ['Fantasía', 'Romance', 'Acción', 'Isekai', 'Comedia', 'Drama', 'Misterio', 'Escolar'];
@@ -54,7 +56,13 @@ try {
   browser = await engine.launch({ headless: true });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: process.env.OBI_BROWSER === 'chromium' ? true : undefined, serviceWorkers: 'block' });
   const page = await ctx.newPage();
-  await page.addInitScript(d => { window.OBI_FIXTURE = d; }, fixture);
+  await page.addInitScript(d => {
+    window.OBI_FIXTURE = d; window.__gridPaints = 0;
+    // Cuenta los repintados completos de la lista (reemplazo de las tarjetas).
+    document.addEventListener('DOMContentLoaded', () => new MutationObserver(ms => {
+      if (ms.some(m => m.target.id === 'cat-grid' && m.addedNodes.length)) window.__gridPaints++;
+    }).observe(document.body, { childList: true, subtree: true }));
+  }, fixture);
   await page.route('https://**/*', r => r.abort());
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const titlesOnScreen = () => page.$$eval('#cat-grid .ui-fc .t', els => els.filter(e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }).map(e => e.textContent.trim()));
@@ -62,6 +70,10 @@ try {
   await page.goto(origin + '/catalogo');
   await page.waitForSelector('#cat-grid .ui-fc');
   await page.waitForTimeout(1200);
+
+  // 0. Un dibujo inicial y uno con los datos secundarios, no seis.
+  const paints = await page.evaluate(() => window.__gridPaints);
+  assert(paints <= 2, `La lista se pintó ${paints} veces al cargar; deben ser 2 como máximo`);
 
   // 1. Sin zoom de iOS: búsqueda y orden con letra de 16 px o más.
   for (const sel of ['#cat-q', '#cat-quick-sort']) {
@@ -139,9 +151,51 @@ try {
   assert.equal(await page.evaluate(() => history.state?.obiQv || ''), '', 'Tras cerrar con × no debe quedar la hoja en el historial actual');
   assert.equal(await page.evaluate(() => history.length), depth, 'El historial no debe crecer al cerrar');
 
+  // 9. Bloqueo de scroll real (iOS): la página queda fija bajo la vista rápida y vuelve al mismo punto.
+  await tile.scrollIntoViewIfNeeded();
+  const yOpen = await page.evaluate(() => scrollY);
+  await tile.tap(); await page.waitForSelector('.ui-qv:not([hidden]) .ui-qvc');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).position), 'fixed', 'La vista rápida debe fijar la página');
+  await page.locator('.ui-qx').tap(); await page.waitForTimeout(300);
+  { const yNow = await page.evaluate(() => scrollY); assert(Math.abs(yNow - yOpen) <= 6, `Al cerrar la vista rápida debe volver al mismo punto (${yOpen} → ${yNow})`); }
+
+  // 10. Filtros como hoja inferior: ✓ visible, «Ver N obras», Atrás la cierra y filtros activos sobre la lista.
+  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(200);
+  await page.locator('#cat-quick-filters').tap(); await page.waitForTimeout(300);
+  const sheet = await page.$eval('.ui-cat-advanced', e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { pos: cs.position, bottom: Math.round(r.bottom), z: +cs.zIndex }; });
+  assert.equal(sheet.pos, 'fixed', 'En el teléfono, Filtros debe abrirse como hoja');
+  assert(sheet.bottom <= 844 && sheet.z > 80, 'La hoja debe quedar completa y por encima de la barra inferior: ' + JSON.stringify(sheet));
+  const genre = page.locator('#cat-filters [data-g]').first();
+  await genre.tap();
+  assert.equal(await genre.evaluate(e => getComputedStyle(e, '::before').content), '"✓ "', 'Un género incluido debe mostrar ✓');
+  const applyTxt = await page.$eval('#cat-apply', e => e.textContent);
+  assert.match(applyTxt, /^Ver \d+ obras?$/, 'El botón de la hoja debe decir «Ver N obras»: ' + applyTxt);
+  await page.goBack(); await page.waitForTimeout(400);
+  assert.equal(new URL(page.url()).pathname, '/catalogo', 'Atrás con Filtros abiertos salió del catálogo');
+  assert(!(await page.$eval('#cat-filters', d => d.open)), 'Atrás debe cerrar la hoja de filtros');
+  assert(await page.locator('#cat-active [data-act]').count() >= 1, 'Los filtros activos deben verse sobre la lista');
+  await page.locator('#cat-quick-filters').tap(); await page.waitForTimeout(300);
+  await page.locator('#cat-apply').tap(); await page.waitForTimeout(500);
+  assert(!(await page.$eval('#cat-filters', d => d.open)), '«Ver N obras» debe cerrar la hoja');
+  const gridTop = await page.$eval('#cat-active', e => e.getBoundingClientRect().top);
+  const barBottom = await page.$eval('.ui-cat-quickbar', e => e.getBoundingClientRect().bottom);
+  assert(gridTop >= barBottom - 2, `Los filtros activos quedaron bajo la barra fija (y=${Math.round(gridTop)}, barra=${Math.round(barBottom)})`);
+  assert(gridTop >= 0 && gridTop < 400, `Tras «Ver N obras» los filtros activos y resultados deben quedar a la vista (y=${Math.round(gridTop)})`);
+  await page.locator('#cat-active [data-act]').first().tap(); await page.waitForTimeout(300);
+  assert.equal(await page.locator('#cat-active [data-act]').count(), 0, 'Tocar un filtro activo debe quitarlo');
+
+  // 11. Caché de sesión: volver al catálogo no vuelve a pedir la lista completa.
+  assert(await page.evaluate(() => { try { return JSON.parse(sessionStorage.getItem('obi-cat-v1:anon')).rows.length; } catch { return 0; } }) === series.length, 'Falta la caché de sesión del catálogo');
+  await page.locator('nav.ob-tab a[href="/"]').tap(); await page.waitForTimeout(800);
+  const before = await page.evaluate(() => window.__seriesCalls || 0);
+  await page.locator('nav.ob-tab a[href="/catalogo"]').tap();
+  await page.waitForSelector('#cat-grid .ui-fc'); await page.waitForTimeout(300);
+  const listCalls = (await page.evaluate(() => window.__seriesCalls || 0)) - before;
+  assert(listCalls === 0, `Volver al catálogo hizo ${listCalls} consulta(s) a series; debe usar la caché`);
+
   assert.equal(errors.length, 0, 'Errores JavaScript: ' + errors.join(' | '));
   await ctx.close();
-  console.log(`✓ Catálogo móvil (${process.env.OBI_BROWSER || 'webkit'}): vista rápida visible, Atrás la cierra, página en la URL, sin zoom de iOS, Top 10 al día`);
+  console.log(`✓ Catálogo móvil (${process.env.OBI_BROWSER || 'webkit'}): vista rápida visible, Atrás la cierra, página en la URL, sin zoom de iOS, Top 10 al día, filtros en hoja, un solo repintado, caché de sesión`);
 } finally {
   await browser?.close();
   server.close();

@@ -1512,9 +1512,13 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       // timeouts SQL y respuestas 500. Los conteos públicos llegan después.
       const catalogFields = SERIES.replace(',chapters(count),volumes(count)', '');
       if (catalogFields === SERIES) throw new Error('Campos del catálogo no actualizados');
-      const listAll = import('/paging.js?v=1').then(({ readPages }) =>
+      // Caché de sesión (5 min, por usuario): volver al catálogo no descarga otra vez todas las obras.
+      const cacheKey = 'obi-cat-v1:' + (u?.id || 'anon');
+      const cached = (() => { try { const c = JSON.parse(sessionStorage.getItem(cacheKey) || 'null'); return c && Date.now() - c.at < 300000 && Array.isArray(c.rows) ? c.rows : null; } catch { return null; } })();
+      const listAll = cached ? Promise.resolve({ data: cached }) : import('/paging.js?v=1').then(({ readPages }) =>
         readPages((from, to) => sb.from('series').select(catalogFields)
-          .eq('published', true).order('id').range(from, to), { size: 250 }));
+          .eq('published', true).order('id').range(from, to), { size: 250 }))
+        .then(r => { if (Array.isArray(r?.data)) { try { sessionStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), rows: r.data })); } catch {} } return r; });
       let timer;
       try {
         ({ data } = await Promise.race([
@@ -1545,7 +1549,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       if (p) return ['Leyendo' + (p.pct > 0.02 && p.pct < 0.98 ? ' · ' + Math.round(p.pct * 100) + ' %' : ''), 'reading'];
       if (fol.has(s.id)) return ['Siguiendo', 'follow'];
       return null; };
-    const SORT = { popular: ['Más leídas', (a, b) => (b.views || 0) - (a.views || 0)], visitas: ['Más visitadas', (a,b) => (VISITS[b.id] || 0) - (VISITS[a.id] || 0) || a.title.localeCompare(b.title,'es')], ranking: ['Ranking ' + rkLbl, (a, b) => (RK[a.id] ?? 1e9) - (RK[b.id] ?? 1e9) || (b.views || 0) - (a.views || 0)], recent: ['Actualizadas', (a, b) => new Date(last[b.id]?.publish_at || 0) - new Date(last[a.id]?.publish_at || 0)], az: ['Título A–Z', (a, b) => a.title.localeCompare(b.title, 'es')], chapters: ['Más secciones', (a, b) => nCh(b) - nCh(a)] };
+    const SORT = { popular: ['Más leídas', (a, b) => (b.views || 0) - (a.views || 0)], visitas: ['Más visitadas de la semana', (a,b) => (VISITS[b.id] || 0) - (VISITS[a.id] || 0) || (b.views || 0) - (a.views || 0) || a.title.localeCompare(b.title,'es')], ranking: ['Ranking ' + rkLbl, (a, b) => (RK[a.id] ?? 1e9) - (RK[b.id] ?? 1e9) || (b.views || 0) - (a.views || 0)], recent: ['Actualizadas', (a, b) => new Date(last[b.id]?.publish_at || 0) - new Date(last[a.id]?.publish_at || 0)], az: ['Título A–Z', (a, b) => a.title.localeCompare(b.title, 'es')], chapters: ['Más secciones', (a, b) => nCh(b) - nCh(a)] };
     const genres = [...new Set(all.flatMap(s => s.genres || []))].sort((a, b) => a.localeCompare(b, 'es'));
     const types = [...new Set(all.map(s => s.work_type || 'Novela ligera'))].sort();
     const origs = Object.keys(OR).filter(k => all.some(s => s.original_status === k));
@@ -1562,7 +1566,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         <span id="cat-quick-count" class="ui-cat-quick-count" aria-live="polite"></span>
       </div>
       <div class="ui-filters ui-cat-advanced">
-        <details class="ui-fdet" id="cat-filters"><summary>Filtros <b id="cat-nf" hidden></b><span class="ui-filter-chevron" aria-hidden="true">▾</span></summary><div class="ui-fbody">
+        <details class="ui-fdet" id="cat-filters"><summary>Filtros <b id="cat-nf" hidden></b><span class="ui-filter-chevron" aria-hidden="true">▾</span></summary><div class="ui-cat-sheet-head"><b id="cat-sheet-title">Filtros</b><button type="button" class="ui-cat-sheet-x" id="cat-sheet-close" aria-label="Cerrar filtros">×</button></div><div class="ui-fbody">
           <div class="ui-fcols">
             ${col('Traducción', 'tl', ['active', 'paused', 'completed'].map(k => [k, TL[k][0]]))}
             ${origs.length ? col('Obra original', 'orig', origs.map(k => [k, OR[k]])) : ''}
@@ -1570,11 +1574,14 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
             ${col('Extensión', 'len', Object.entries(LEN).map(([k, [l]]) => [k, l]))}
             <div class="ui-fcol"><span class="ui-lbl">Ordenar por</span><div class="ui-chips">${Object.entries(SORT).map(([k, [l]]) => `<button class="ui-chip" data-sort="${k}">${l}</button>`).join('')}</div></div>
           </div>
-          <div class="ui-fcol"><span class="ui-lbl">Géneros · un toque incluye, dos excluyen</span><div class="ui-chips">${genres.map(g => `<button class="ui-chip" data-g="${esc(g)}" title="Toca para incluir · otra vez para excluir · otra más para quitar">${esc(g)}</button>`).join('') || '<span class="mono">Sin géneros</span>'}</div></div>
+          <div class="ui-fcol"><span class="ui-lbl">Géneros · un toque incluye ✓ · dos excluyen ✕ · tres quitan</span><div class="ui-chips">${genres.map(g => `<button class="ui-chip" data-g="${esc(g)}" title="Toca para incluir · otra vez para excluir · otra más para quitar" aria-label="${esc(g)}">${esc(g)}</button>`).join('') || '<span class="mono">Sin géneros</span>'}</div></div>
         </div></details>
         <div class="ui-fend"><span style="display:flex;gap:8px 18px;flex-wrap:wrap"><label class="ui-tog"><input type="checkbox" id="cat-adult" ${F.adult ? '' : 'checked'}> Ocultar series +18</label><label class="ui-tog"><input type="checkbox" id="cat-top" ${F.top ? 'checked' : ''}> <span id="cat-top-lbl">Solo Top 10 ${rkLbl}</span></label></span>
           <div class="r"><span class="ui-chips" role="group" aria-label="Vista"><button class="ui-chip" data-view="fichero">Fichero</button><button class="ui-chip" data-view="portadas">Portadas</button></span><span class="cnt" id="cat-count"></span><button class="ui-lnk" id="cat-clear" hidden>Limpiar filtros</button></div></div>
+        <div class="ui-cat-sheet-foot"><button type="button" class="btn ghost" id="cat-sheet-clear">Limpiar</button><button type="button" class="btn" id="cat-apply">Ver obras</button></div>
       </div>
+      <div class="ui-cat-backdrop" id="cat-backdrop" hidden></div>
+      <div class="ui-cat-active" id="cat-active" aria-label="Filtros activos" hidden></div>
       <div id="cat-grid"></div>
       <nav id="cat-pages" aria-label="Paginación del catálogo" style="display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:22px 0"></nav>
       <div class="ui-qv" hidden></div>`;
@@ -1595,6 +1602,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       ...(F.top ? [['solo Top 10', f => { f.top = false; }]] : [])];
     const clone = () => ({ ...F, gin: [...F.gin], gout: [...F.gout] });
     const PAGE_SIZE = 24;
+    let hydrated = false;
     // La página sale de la URL; solo vuelve a la 1 si cambian filtros u orden (no al cambiar de vista).
     let currentPage = readPage(), lastFilterKey = JSON.stringify(F);
     const paintUpcoming = () => {
@@ -1604,7 +1612,20 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       preBox.hidden = !visibleUpcoming.length;
       preBox.innerHTML = visibleUpcoming.length ? `<div class="ui-pre-head"><div><span class="ui-lbl">PRÓXIMO ESTRENO · PRIMER VISTAZO</span><h2 id="cat-upcoming-title">Próximamente</h2><p>Conoce las obras anunciadas; sus capítulos permanecen bloqueados hasta el estreno.</p></div><a href="/calendario">Calendario de lanzamientos →</a></div><div class="ui-pre-list">${visibleUpcoming.map(x => `<a class="ui-pre-work" href="/serie/${encodeURIComponent(x.slug)}"><span class="ui-pre-cover" style="${x.cover_thumb_path || x.cover_path ? `background-image:url('${esc(media(x.cover_thumb_path || x.cover_path))}')` : ''}" aria-hidden="true"></span><span class="ui-pre-copy"><small>PRIMER VISTAZO · VOL. ${esc(x.vnum ?? '')}</small><b>${esc(x.title)}</b><span>${esc(x.team_name || '')}</span><time datetime="${esc(x.at)}">${esc(new Date(x.at).toLocaleString('es-MX', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Monterrey' }))} · Monterrey</time><em>Ver ficha →</em></span></a>`).join('')}</div>` : '';
     };
-    const draw = () => {
+    // Filtros activos como fichas que se quitan con un toque (la búsqueda se edita en su campo).
+    const paintActive = act => {
+      const box = $('#cat-active'); if (!box) return;
+      const items = act.map((a, i) => [a[0], i]).filter(([l]) => !l.startsWith('la búsqueda'));
+      box.hidden = !items.length;
+      box.innerHTML = items.map(([l, i]) => `<button type="button" class="ui-chip" data-act="${i}" aria-label="Quitar filtro: ${esc(l)}">${esc(l)} <span aria-hidden="true">×</span></button>`).join('')
+        + (items.length > 1 ? '<button type="button" class="ui-lnk" data-act="all">Quitar todos</button>' : '');
+      box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+        if (b.dataset.act === 'all') return $('#cat-clear').click();
+        act[+b.dataset.act][1](F); $('#cat-adult').checked = !F.adult; $('#cat-top').checked = F.top; draw();
+      });
+    };
+    // fromData: repintado por datos que llegaron (sin animación, sin mover el foco).
+    const draw = (fromData = false) => {
       paintUpcoming();
       const filterKey = JSON.stringify(F);
       if (filterKey !== lastFilterKey) { currentPage = 1; lastFilterKey = filterKey; }
@@ -1612,7 +1633,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       const pageTotal = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
       currentPage = Math.min(currentPage, pageTotal);
       const pageStart = (currentPage - 1) * PAGE_SIZE;
-      const grid = $('#cat-grid'); grid.className = view === 'fichero' ? 'ui-fich' : 'ui-grid ob-anim';
+      const grid = $('#cat-grid'); grid.className = (view === 'fichero' ? 'ui-fich' : 'ui-grid' + (fromData ? '' : ' ob-anim')) + (fromData ? ' no-anim' : '');
       document.querySelectorAll('[data-view]').forEach(b => { b.classList.toggle('on', b.dataset.view === view); b.setAttribute('aria-pressed', b.dataset.view === view); });
       if (list.length) grid.innerHTML = list.slice(pageStart, pageStart + PAGE_SIZE).map((s, i) => `<div class="obi-work-tile">${view === 'fichero' ? ficha(s, status(s), last[s.id], pageStart + i, prog[s.id]) : card(s, status(s), last[s.id], prog[s.id])}${(s.chapters?.[0]?.count || 0) ? offlineButton({slug:s.slug,scope:'series'}) : ''}</div>`).join('');
       else {
@@ -1631,7 +1652,11 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         grid?.querySelector('a.ui-fc, a.ui-card')?.focus({ preventScroll: true });
       });
       $('#cat-count').textContent = `${list.length} de ${all.length} obras`;
-      $('#cat-quick-count').textContent = `${list.length} obras`;
+      // Mientras falten los datos del orden elegido, avisar en lugar de mostrar un orden provisional.
+      const sorting = !hydrated && ['recent', 'ranking', 'visitas'].includes(F.sort);
+      $('#cat-quick-count').textContent = sorting ? 'Ordenando…' : `${list.length} obras`;
+      const apply = $('#cat-apply'); if (apply) apply.textContent = list.length ? `Ver ${list.length} ${list.length === 1 ? 'obra' : 'obras'}` : 'Sin resultados';
+      paintActive(act);
       $('#cat-quick-sort').value = F.sort;
       document.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', F[b.dataset.f] === b.dataset.v));
       document.querySelectorAll('[data-sort]').forEach(b => b.classList.toggle('on', F.sort === b.dataset.sort));
@@ -1643,12 +1668,33 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       writeF(F, currentPage);
     };
     // vista rápida
+    // Bloqueo de desplazamiento que también respeta iOS Safari (overflow:hidden no basta):
+    // se fija el body en su posición y al soltarlo se vuelve exactamente al mismo punto.
+    let lockY = null, locks = 0;
+    const lockScroll = () => {
+      if (locks++ > 0) return;
+      lockY = scrollY;
+      Object.assign(document.body.style, { position: 'fixed', top: -lockY + 'px', left: '0', right: '0', width: '100%' });
+    };
+    const unlockScroll = () => {
+      if (!locks || --locks > 0) return;
+      const y = lockY || 0; lockY = null;
+      Object.assign(document.body.style, { position: '', top: '', left: '', right: '', width: '' });
+      scrollTo(0, y);
+    };
+    const trapFocus = (box, e) => {
+      const items = [...box.querySelectorAll('a[href],button:not([disabled]),input,select')].filter(x => x.getClientRects().length);
+      if (!items.length) return;
+      const first = items[0], lastItem = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !box.contains(document.activeElement))) { e.preventDefault(); lastItem.focus(); }
+      else if (!e.shiftKey && (document.activeElement === lastItem || !box.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+    };
     // La hoja agrega una entrada al historial: el botón o gesto Atrás del teléfono
     // la cierra en lugar de salir del catálogo (app.js avisa con «obi-overlay-pop»).
     let qvFrom = null, qvId = '';
     const hideQV = (restoreFocus = true) => {
       const qv = $('.ui-qv'); if (!qv || qv.hidden) return;
-      qv.hidden = true; document.body.style.overflow = '';
+      qv.hidden = true; unlockScroll();
       const from = qvFrom?.isConnected ? qvFrom : [...($('#cat-grid')?.querySelectorAll('[data-id]') || [])].find(a => a.dataset.id === qvId);
       qvId = '';
       if (restoreFocus) from?.focus({ preventScroll: true });
@@ -1682,10 +1728,10 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
           const r = on ? await sb.from('follows').delete().eq('user_id', getUser().id).eq('series_id', s.id) : await sb.from('follows').upsert({ series_id: s.id, user_id: getUser().id });
           b.disabled = false; if (r.error) return toast(r.error.message);
           on ? fol.delete(s.id) : fol.add(s.id); toast(on ? 'Ya no sigues esta serie' : 'Siguiendo · te avisaremos de cada volumen');
-          paint(first, !on); draw();
+          paint(first, !on); draw(true);
         };
       };
-      paint(null, fol.has(s.id)); qv.hidden = false; document.body.style.overflow = 'hidden'; qv.querySelector('.ui-qx').focus({ preventScroll: true });
+      paint(null, fol.has(s.id)); if (qv.hidden) lockScroll(); qv.hidden = false; qv.querySelector('.ui-qx').focus({ preventScroll: true });
       if (!p) { const first = await publicReadingStart(s); if (!qv.hidden) { paint(first?.num || null, fol.has(s.id)); qv.querySelector('.ui-qx').focus({ preventScroll: true }); } }
     }
     $('#cat-grid').addEventListener('click', e => { const a = e.target.closest('a.ui-card, a.ui-fc'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return; e.preventDefault(); e.stopPropagation(); openQV(a.dataset.id, a); });
@@ -1694,13 +1740,50 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       quickFilters.setAttribute('aria-expanded', String(det.open));
       quickFilters.classList.toggle('on', det.open);
     };
+    // En el teléfono, Filtros se abre como hoja inferior sobre la lista, con «Ver N obras».
+    const mobile = () => matchMedia('(max-width:760px)').matches;
+    const advanced = $('.ui-cat-advanced'), backdrop = $('#cat-backdrop');
+    let sheetOn = false, toResults = false;
+    const sheetOpen = () => sheetOn;
+    const closeSheet = (results = false) => {
+      if (!det.open) return;
+      toResults = results;
+      if (history.state?.obiFilters) history.back(); else det.open = false;
+    };
     quickFilters.onclick = () => {
       const opening = !det.open;
       det.open = opening;
       // Al abrir filtros desde una posición baja, llevar el panel al área visible.
-      if (opening) requestAnimationFrame(() => det.scrollIntoView({ block: 'start', behavior: 'auto' }));
+      if (opening && !mobile()) requestAnimationFrame(() => det.scrollIntoView({ block: 'start', behavior: 'auto' }));
     };
     det.addEventListener('toggle', () => { syncQuickFilters(); compactBar(); });
+    det.addEventListener('toggle', () => {
+      const on = det.open && mobile();
+      if (on === sheetOn) return;
+      sheetOn = on;
+      advanced.classList.toggle('is-sheet', on);
+      backdrop.hidden = !on;
+      if (on) {
+        lockScroll();
+        if (!history.state?.obiFilters) history.pushState({ ...(history.state || {}), obiFilters: 1 }, '');
+        $('#cat-sheet-close').focus({ preventScroll: true });
+      } else {
+        unlockScroll();
+        if (history.state?.obiFilters) history.back();
+        // «Ver N obras» lleva al inicio de los resultados.
+        if (toResults) { toResults = false; const chips = $('#cat-active'); const target = chips && !chips.hidden ? chips : $('#cat-grid'); target?.scrollIntoView({ block: 'start', behavior: 'auto' }); compactBar(); target?.scrollIntoView({ block: 'start', behavior: 'auto' }); /* la barra compacta cambia de alto: se recalcula */ }
+        quickFilters.focus({ preventScroll: true });
+      }
+    });
+    $('#cat-sheet-close').onclick = () => closeSheet();
+    backdrop.onclick = () => closeSheet();
+    $('#cat-apply').onclick = () => closeSheet(true);
+    $('#cat-sheet-clear').onclick = () => $('#cat-clear').click();
+    advanced.addEventListener('keydown', e => {
+      if (!sheetOn) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeSheet(); }
+      else if (e.key === 'Tab') trapFocus(advanced, e);
+    });
     // La búsqueda queda visible; en móviles el orden se repliega al avanzar
     // por las obras. Los filtros continúan siendo alcanzables con un toque.
     const quickbar = $('.ui-cat-quickbar'), catalogueTitle = $('.ui-cath');
@@ -1710,6 +1793,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         removeEventListener('resize', onCatalogueScroll);
         return;
       }
+      if (locks) return; // con la página fija (hoja abierta) no cambiar el alto de la barra
       const compact = matchMedia('(max-width:760px)').matches
         && catalogueTitle.getBoundingClientRect().bottom < 12
         && !det.open;
@@ -1733,17 +1817,15 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       if (qvBox.hidden) return;
       if (e.key === 'Escape') return closeQV();
       // Trampa de foco: Tab no sale de la hoja hacia la página del fondo.
-      if (e.key !== 'Tab') return;
-      const items = [...qvBox.querySelectorAll('a[href],button:not([disabled])')].filter(x => x.getClientRects().length);
-      if (!items.length) return;
-      const first = items[0], lastItem = items[items.length - 1];
-      if (e.shiftKey && (document.activeElement === first || !qvBox.contains(document.activeElement))) { e.preventDefault(); lastItem.focus(); }
-      else if (!e.shiftKey && (document.activeElement === lastItem || !qvBox.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+      if (e.key === 'Tab') trapFocus(qvBox, e);
     };
     addEventListener('keydown', onKey);
     const onOverlayPop = e => {
       if (!live() || !document.body.contains(qvBox)) return removeEventListener('obi-overlay-pop', onOverlayPop);
       if (location.pathname !== '/catalogo') return;
+      // Hoja de filtros (móvil): Atrás la cierra.
+      if (sheetOpen() && !history.state?.obiFilters) { e.preventDefault(); det.open = false; return; }
+      if (history.state?.obiFilters && !det.open) { e.preventDefault(); return; }
       const want = history.state?.obiQv || '';
       if (want === qvId) return;
       e.preventDefault();
@@ -1765,7 +1847,14 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     draw();
     // Mostrar primero las obras: progreso, ranking, créditos y conteos no
     // pueden bloquear el catálogo ni imponer una espera a Safari móvil.
-    const refresh = () => { if (live() && app.querySelector('#cat-grid')) draw(); };
+    // Un solo repintado con los datos secundarios: se espera a que lleguen todos
+    // (máx. 1,2 s); lo que llegue más tarde se agrupa en repintados de 150 ms.
+    let refreshTimer = 0;
+    const refresh = () => {
+      if (!hydrated) return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { if (live() && app.querySelector('#cat-grid')) draw(true); }, 150);
+    };
     let visitsRequest = null;
     const loadVisits = () => visitsRequest ||= profileVisitRanking(sb, { period: 'semana', limit: 100 }).then(({ data, error }) => {
       if (!live() || error) return;
@@ -1774,7 +1863,16 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     }).catch(() => {});
     if (F.sort === 'visitas') void loadVisits();
     // Al volver desde una ficha abierta en la vista rápida, la hoja reaparece; Atrás otra vez la cierra.
-    if (history.state?.obiQv && all.some(x => x.id === history.state.obiQv)) void openQV(history.state.obiQv, null, false);
+    if (history.state?.obiQv && all.some(x => x.id === history.state.obiQv)) {
+      // Esperar a que nav-memory restaure el scroll antes de fijar la página bajo la hoja.
+      const st = history.state, y = Number(st.obiY) || 0, t0 = Date.now();
+      const reopen = () => {
+        if (!live() || history.state?.obiQv !== st.obiQv || !qvBox.hidden) return;
+        if (Math.abs(scrollY - y) <= 3 || Date.now() - t0 > 1500) return void openQV(st.obiQv, null, false);
+        setTimeout(reopen, 80);
+      };
+      reopen();
+    }
     const extra = [
       catalogRecent().then(({ data: latest }) => {
         if (!live()) return;
@@ -1820,6 +1918,10 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       })()
     ];
     extra.forEach(p => Promise.resolve(p).catch(e => console.warn('Datos adicionales del catálogo', e)));
+    Promise.race([Promise.allSettled(extra), new Promise(r => setTimeout(r, 1200))]).then(() => {
+      hydrated = true;
+      if (live() && app.querySelector('#cat-grid')) draw(true);
+    });
     // El primer vistazo se hidrata en su propio nodo, sin volver a dibujar las
     // tarjetas, reiniciar la paginación ni interrumpir una vista rápida abierta.
     const upcomingSlot = app.querySelector('#cat-upcoming');
