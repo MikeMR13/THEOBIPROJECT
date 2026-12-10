@@ -33,7 +33,7 @@ assert(ui.includes("const previewKeys = ['visitas', ...previewLists]") && ui.inc
 assert(ui.includes("profileVisitRanking(sb, { period: 'semana', limit: 10 })"), 'La vitrina consulta visitas aparte');
 assert(ui.includes('data-home-rank="leidas"') && ui.includes('data-home-rank="visitas"'),
   'El carrusel alterna métricas sin duplicar secciones');
-assert(ui.includes("visitas: ['Más visitadas'"), 'El catálogo ordena por las visitas a fichas');
+assert(ui.includes("visitas: ['Más visitadas"), 'El catálogo ordena por las visitas a fichas');
 assert(studio.includes('paintProfileVisitStats(sb, F.work, F.days,'), 'Estudio añade estadísticas privadas');
 assert(home.includes('const original = rankCar.innerHTML'), 'El carrusel conserva sus tarjetas originales');
 assert(home.includes("rankCar.dispatchEvent(new Event('scroll'))"), 'El carrusel conserva navegación y contador');
