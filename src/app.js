@@ -452,7 +452,7 @@ const LB_CSS = `
 .lb-download-shortcut-copy small{font:12px/1.5 'IBM Plex Sans',sans-serif;color:#d1c3a7}
 .lb-download-go{margin-left:auto;flex:none;color:var(--gold);font:700 12px 'IBM Plex Sans',sans-serif}
 @media(max-width:390px){.lb-download-shortcut{gap:10px;padding:12px}.lb-download-go{font-size:11px}}
-.lb-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,205px);gap:12px;align-items:end;margin:0 0 16px;max-width:950px}
+.lb-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,205px) minmax(120px,150px);gap:12px;align-items:end;margin:0 0 16px;max-width:1100px}
 .lb-toolbar label{display:grid;gap:7px;font-size:12px;font-weight:600;color:var(--mute);min-width:0}
 .lb-toolbar input,.lb-toolbar select{width:100%;min-height:45px;min-width:0;background:#16140f;border:1px solid #5f4e32;color:var(--paper);padding:9px 12px;border-radius:4px;font:inherit;font-size:14px}
 .lb-toolbar :is(input,select):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -740,6 +740,18 @@ async function library(){
       : `<span class="lb-cover-fallback" style="--c:${esc(c)}">${esc(w.s.short || w.s.title)}</span>`;
   };
   let offlineIndex = null; // índice de descargas leído una vez por repintado
+  // Opción 9: datos del lomo (mismos cálculos que la tarjeta).
+  const spine = (w,k) => {
+    const chapter=k==='pendientes' ? w.nextU : w.resume;
+    const href=chapter ? '/leer/'+encodeURIComponent(w.s.slug)+'/'+chapter.num : '/serie/'+encodeURIComponent(w.s.slug);
+    const done=k==='terminadas', pending=k==='pendientes';
+    const pct=w.tot ? Math.min(100,Math.max(0,Math.round(w.nr/w.tot*100))):0;
+    const label=k==='enpausa' ? 'En pausa' : k==='abandonadas' ? 'Abandonada' : done ? 'Leída' : pending ? (w.unread===1 ? '1 capítulo pendiente' : w.unread+' capítulos pendientes') : 'En progreso';
+    const path=w.s.cover_thumb_path || w.s.cover_path;
+    return { id:w.s.id, title:w.s.title, slug:w.s.slug, href, label, pct, nr:w.nr, tot:w.tot,
+      cta: done ? 'Ver la obra' : pending ? 'Leer siguiente capítulo' : 'Continuar leyendo',
+      color:w.s.theme?.color||'', colorFixed:/^(auto|manual)$/.test(w.s.theme?.color_source||''), cover:path ? MED(path) : '' };
+  };
   const card = (w,k) => {
     const chapter=k==='pendientes' ? w.nextU : w.resume;
     const href=chapter ? '/leer/'+encodeURIComponent(w.s.slug)+'/'+chapter.num : '/serie/'+encodeURIComponent(w.s.slug);
@@ -908,17 +920,29 @@ async function library(){
     if(L[tab]){
       const defaultOrder=tab==='terminadas'?'titulo':'recientes';
       box.innerHTML=`<div class="lb-toolbar"><label>Buscar en esta sección<input id="lb-search" type="search" placeholder="Título u organización" autocomplete="off" aria-controls="lb-results"></label>
-        <label>Ordenar por<select id="lb-order" aria-controls="lb-results"><option value="recientes">Actividad reciente</option><option value="titulo">Título (A–Z)</option><option value="progreso">Progreso leído</option><option value="nuevos">Más capítulos pendientes</option></select></label></div>
+        <label>Ordenar por<select id="lb-order" aria-controls="lb-results"><option value="recientes">Actividad reciente</option><option value="titulo">Título (A–Z)</option><option value="progreso">Progreso leído</option><option value="nuevos">Más capítulos pendientes</option></select></label>
+        <label>Vista<select id="lb-view" aria-controls="lb-results"><option value="tarjetas">Tarjetas</option><option value="lomos">Lomos</option></select></label></div>
         <p class="lb-match-count" id="lb-match-count" role="status"></p><div id="lb-results"></div>`;
-      const input=box.querySelector('#lb-search'), sort=box.querySelector('#lb-order'), results=box.querySelector('#lb-results');
+      const input=box.querySelector('#lb-search'), sort=box.querySelector('#lb-order'), results=box.querySelector('#lb-results'), viewSel=box.querySelector('#lb-view');
       sort.value=defaultOrder;
+      let lbView='tarjetas'; try { lbView=localStorage.getItem('obi-lb-view')==='lomos'?'lomos':'tarjetas'; } catch {}
+      viewSel.value=lbView;
       const repaint=()=>{
         const filtered=selectLibraryItems(L[tab],{query:input.value,order:sort.value,tab});
         offlineIndex=readOfflineIndex();
         box.querySelector('#lb-match-count').textContent=`${filtered.length} de ${L[tab].length} obras`;
-        results.innerHTML=filtered.length ? `<div class="lb-grid">${filtered.map(w=>card(w,tab)).join('')}</div>`
+        const asSpines=lbView==='lomos' && filtered.length>0;
+        results.innerHTML=asSpines ? '<div class="lb-shelf-wrap" aria-busy="true"><p class="mono">Acomodando el estante…</p></div>' : filtered.length ? `<div class="lb-grid">${filtered.map(w=>card(w,tab)).join('')}</div>`
           : `<div class="lb-empty"><span>${L[tab].length?'No hay resultados con esta búsqueda.':EMPTY[tab]}</span>${L[tab].length?'<button type="button" class="btn ghost" id="lb-reset">Limpiar búsqueda</button>':'<a class="btn ghost" href="/catalogo">Explorar el catálogo</a>'}</div>`;
         results.querySelector('#lb-reset')?.addEventListener('click',()=>{input.value='';repaint();input.focus();});
+        if(asSpines){
+          const wrap=results.querySelector('.lb-shelf-wrap'), data=filtered.map(w=>spine(w,tab));
+          import('/library-spines.js?v=1').then(m=>{ if(!live()||!wrap.isConnected)return;
+            m.mountShelf(wrap,data,{esc,onCards:slug=>{ setView('tarjetas'); repaint();
+              const link=[...results.querySelectorAll('.lb-card .lb-title')].find(x=>x.getAttribute('href')==='/serie/'+slug);
+              link?.closest('.lb-card')?.scrollIntoView({block:'center'}); link?.focus(); }}); })
+          .catch(()=>{ setView('tarjetas'); repaint(); });
+        }
         results.querySelectorAll('[data-read-work]').forEach(b=>b.onclick=()=>toggleWholeWork(b.dataset.readWork,b.dataset.readMark==='1'));
         results.querySelectorAll('[data-hide]').forEach(b=>b.onclick=async()=>{
           if(b.disabled)return; b.disabled=true;const id=b.dataset.hide,on=!HID.has(id);
@@ -938,6 +962,8 @@ async function library(){
       // Esperar a que se deje de teclear; el contador y las tarjetas se pintan una sola vez.
       let typing=0;
       input.oninput=e=>{clearTimeout(typing);if(!e.isTrusted)return repaint();typing=setTimeout(()=>{if(live()&&input.isConnected)repaint();},120);};
+      const setView=v=>{ lbView=v==='lomos'?'lomos':'tarjetas'; viewSel.value=lbView; try{localStorage.setItem('obi-lb-view',lbView);}catch{} };
+      viewSel.onchange=()=>{ setView(viewSel.value); repaint(); };
       sort.onchange=repaint;repaint();
     } else if(tab==='estanterias'||tab==='listas'){
       try { await (await cl()).libraryTab(CTX(), tab==='listas'?'list':'shelf', box); }

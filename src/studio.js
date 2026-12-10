@@ -520,6 +520,21 @@ export function createStudio(ctx){
     if (!live()) return;
     app.innerHTML = shell('Mis obras', body, path); bindPicker(works);
     const refreshWorks = bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,toast,works,newChapter,featuredSeriesId,copyPrelaunch});
+    // Opción 2: calcular el color de cada obra desde su portada (en este navegador, sin servicios). Respeta los elegidos a mano.
+    app.querySelector('#s2-work-colors')?.addEventListener('click', e => busy(e.currentTarget, async () => {
+      const { colorFromImage, saveWorkColor, followsCover } = await import('./cover-color.js?v=1');
+      const todo = list.filter(w => (w.cover_thumb_path || w.cover_path) && followsCover(w.theme));
+      if (!todo.length) return toast('No hay obras con portada para calcular');
+      let done = 0, failed = 0;
+      for (const w of todo) {
+        const color = await colorFromImage(media(w.cover_thumb_path || w.cover_path));
+        if (!color) { failed++; continue; }
+        try { w.theme = await saveWorkColor({ sb, seriesId: w.id, teamId: T.team.id, color, source: 'auto' }); done++; }
+        catch { failed++; }
+      }
+      toast(`Colores actualizados: ${done} de ${todo.length}${failed ? ' · ' + failed + ' sin cambio (no se pudo leer la portada o guardar)' : ''}`);
+      refreshWorks?.();
+    }));
     void metricsRequest.then(([metrics, views]) => {
       if (!live()) return;
       prelaunchMetrics = metrics; prelaunchViews = views;

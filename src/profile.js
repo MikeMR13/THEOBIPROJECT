@@ -647,6 +647,7 @@ export async function preferences(C){
     const set = (k, v) => { G[k] = v; R.global = { ...R.global, [k]: v }; persist(); draw(); };
     const seg = (k, l, o) => `<div style="display:grid;gap:8px"><span style="font-size:13px;font-weight:600;color:#e3dccb">${l}</span><div class="lc-tabs" style="justify-self:start">${o.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" class="${String(G[k]) === v ? 'on' : ''}" aria-pressed="${String(G[k]) === v}" style="--ac:var(--gold)">${t}</button>`).join('')}</div></div>`;
     const TH = { claro: ['#f6f1e5', '#1e1b15', '#e3dccb'], sepia: ['#efe2c6', '#3b2f1e', '#d8c7a2'], oscuro: ['#16140f', '#e9e1cd', '#2a2519'] };
+    { const h = new Date().getHours(); TH.hora = h >= 22 || h < 7 ? ['#1a140d', '#d8c3a0', '#3a2e1f'] : h >= 19 ? TH.sepia : TH.claro; }
     const FF = { original: 'Literata, serif', Literata: 'Literata, serif', serif: "Georgia, 'Times New Roman', serif", sans: "'IBM Plex Sans', sans-serif" };
     const sumV = v => [v.theme, v.font && v.font !== 'original' ? v.font : '', v.size ? v.size + ' px' : '', v.align === 'justificada' ? 'justificada' : ''].filter(Boolean).join(' · ').toUpperCase() || 'AJUSTES PROPIOS';
     const draw = () => {
@@ -656,7 +657,7 @@ export async function preferences(C){
         <div style="flex:1 1 340px;display:grid;gap:30px;min-width:0">
           <div style="display:grid;gap:6px"><h2>Lectura</h2><p class="pf-note">Tus ajustes se aplican a todas las obras, aunque el grupo haya definido otro estilo. Se guardan al momento en este dispositivo y se sincronizan con tu cuenta.</p><p id="lc-sync" class="pf-note" role="status" aria-live="polite">${esc(syncStatus)}</p></div>
           <div style="display:grid;gap:14px"><h3>Texto</h3>
-            ${seg('theme', 'Tema', [['claro', 'Claro'], ['sepia', 'Sepia'], ['oscuro', 'Oscuro']])}
+            ${seg('theme', 'Tema', [['claro', 'Claro'], ['sepia', 'Sepia'], ['oscuro', 'Oscuro'], ['hora', 'Automático por hora']])}${G.theme === 'hora' ? '<p class="pf-note">Claro de 7:00 a 18:59, Sepia de 19:00 a 21:59 y Noche cálida de 22:00 a 6:59, según la hora de tu dispositivo.</p>' : ''}
             ${seg('font', 'Tipografía', [['original', 'Original del EPUB'], ['Literata', 'Literata'], ['serif', 'Serif'], ['sans', 'Sans']])}
             ${seg('width', 'Ancho', [['estrecho', 'Estrecho'], ['normal', 'Normal'], ['amplio', 'Amplio']])}
             ${seg('lh', 'Interlineado', [['compacto', 'Compacto'], ['comodo', 'Cómodo'], ['amplio', 'Amplio']])}

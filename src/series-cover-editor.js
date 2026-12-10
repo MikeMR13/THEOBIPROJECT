@@ -1,6 +1,7 @@
 // Portada principal de una obra: se edita sin modificar las portadas de sus volúmenes.
 import { galleryCoverPaths } from './volume-cover-gallery.js?v=1';
 import { optimizeStudioCover } from './studio-cover-image.js?v=1';
+import { colorFromImage, saveWorkColor, followsCover, DEFAULT_WORK_COLOR } from './cover-color.js?v=1';
 
 export const SERIES_COVER_TYPES = Object.freeze({
   'image/jpeg':'jpg','image/png':'png','image/webp':'webp'
@@ -89,8 +90,35 @@ export function mountSeriesCoverEditor({sb,series,teamId,root,canEdit,media,esc,
       '<button type="button" class="lnk danger" id="wk-sc-remove">Quitar portada</button></div>':
       '<span class="mono">Necesitas permiso de edición para cambiarla.</span>')+
     '<span class="mono" id="wk-sc-status" role="status" aria-live="polite"></span></div></div>'+
-    '<div class="wk-series-cover-gallery" id="wk-sc-choices" aria-label="Portadas disponibles en Multimedia" hidden></div>';
+    '<div class="wk-series-cover-gallery" id="wk-sc-choices" aria-label="Portadas disponibles en Multimedia" hidden></div>'+
+    '<div class="wk-series-color"><h3>Color de la obra</h3>'+
+    '<p class="mono">Se usa en la ficha pública, la biblioteca, el carnet y las colecciones. Se toma de la portada salvo que elijas uno a mano.</p>'+
+    '<div class="wk-series-color-row"><span class="wk-sc-swatch" id="wk-sc-swatch" aria-hidden="true"></span><span class="mono" id="wk-sc-cinfo"></span>'+
+    (canEdit?'<button type="button" class="btn ghost sm" id="wk-sc-auto">Tomar de la portada</button>'+
+      '<label class="btn ghost sm wk-sc-pick">Elegir color<input type="color" id="wk-sc-color"></label>':'')+
+    '</div><span class="mono" id="wk-sc-cstatus" role="status" aria-live="polite"></span></div>';
   const status=root.querySelector('#wk-sc-status'),preview=root.querySelector('#wk-series-cover-preview');
+  // ---- Color de la obra (series.theme.color) ----
+  const cStatus=root.querySelector('#wk-sc-cstatus'),swatch=root.querySelector('#wk-sc-swatch');
+  const syncColor=()=>{
+    const c=series.theme?.color||DEFAULT_WORK_COLOR,manual=!followsCover(series.theme);
+    swatch.style.background=c;
+    root.querySelector('#wk-sc-cinfo').textContent=c.toUpperCase()+(manual?' · elegido a mano':series.theme?.color_source==='auto'?' · tomado de la portada':' · predeterminado');
+    const input=root.querySelector('#wk-sc-color');if(input)input.value=c;
+  };
+  const storeColor=async(color,source)=>{
+    series.theme=await saveWorkColor({sb,seriesId:series.id,teamId,color,source});
+    syncColor();
+  };
+  // Al cambiar la portada, el color la sigue (si no se eligió a mano). Nunca bloquea el guardado de la portada.
+  const colorFromCover=async({force=false}={})=>{
+    if(!canEdit||!path||(!force&&!followsCover(series.theme)))return null;
+    cStatus.textContent='Calculando el color de la portada…';
+    const color=await colorFromImage(media(path));
+    if(!color){cStatus.textContent='No se pudo leer el color de esta portada; se conserva el actual.';return null;}
+    try{await storeColor(color,'auto');cStatus.textContent='✓ Color tomado de la portada';return color;}
+    catch(error){cStatus.textContent='No se pudo guardar el color: '+(error?.message||error);return null;}
+  };
   const selectButton=root.querySelector('#wk-sc-gallery'),panel=root.querySelector('#wk-sc-choices');
   const sync=()=>{
     preview.innerHTML=path?'<img alt="Portada actual de '+esc(series.title||'la novela')+'" src="'+safePath(path)+'" decoding="async">':
@@ -111,6 +139,7 @@ export function mountSeriesCoverEditor({sb,series,teamId,root,canEdit,media,esc,
     try{
       await saveSeriesCover({sb,seriesId:series.id,teamId,path:newPath});
       path=newPath;series.cover_path=newPath;
+      if(newPath)colorFromCover();
       toast(newPath?'Portada de la novela actualizada':'Portada principal quitada');
       status.textContent=newPath?'✓ Portada guardada':'Portada quitada';
     }catch(error){
@@ -155,6 +184,7 @@ export function mountSeriesCoverEditor({sb,series,teamId,root,canEdit,media,esc,
         try{
           const next=await uploadSeriesCover({sb,seriesId:series.id,teamId,slug:series.slug,file});
           path=next;series.cover_path=next;
+          colorFromCover();
           toast('Portada principal de la novela actualizada');
           status.textContent='✓ Portada guardada';
         }catch(error){
@@ -163,10 +193,22 @@ export function mountSeriesCoverEditor({sb,series,teamId,root,canEdit,media,esc,
         }finally{working=false;sync();}
       });
     };
+    root.querySelector('#wk-sc-auto').onclick=e=>busy(e.currentTarget,async()=>{
+      if(!path){cStatus.textContent='Primero sube o elige una portada.';return;}
+      await colorFromCover({force:true});
+    });
+    root.querySelector('#wk-sc-color').onchange=e=>{
+      const value=e.target.value;
+      busy(null,async()=>{
+        cStatus.textContent='Guardando color…';
+        try{await storeColor(value,'manual');cStatus.textContent='✓ Color guardado. Ya no cambiará con la portada.';toast('Color de la obra guardado');}
+        catch(error){cStatus.textContent='No se pudo guardar el color: '+(error?.message||error);syncColor();throw error;}
+      });
+    };
     root.querySelector('#wk-sc-remove').onclick=e=>busy(e.currentTarget,async()=>{
       if(!path||!await confirmObi('¿Quitar la portada principal de la novela? No se borrará el archivo de Multimedia.'))return;
       await change(null);
     });
   }
-  sync();
+  sync();syncColor();
 }

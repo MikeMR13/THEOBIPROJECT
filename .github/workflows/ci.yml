@@ -78,6 +78,8 @@ jobs:
         run: node scripts/seo-noindex-layout-browser.mjs
       - name: Obras — portada principal en Datos, multimedia y permisos (sin backend)
         run: node scripts/series-cover-editor-check.mjs
+      - name: Mejoras visuales — color de la obra, láminas, barra del volumen, tema por hora y lomos (sin backend)
+        run: node scripts/mejoras-visuales-check.mjs
       - name: Importador EPUB/DOCX/PDF — numeración, multimedia y seguridad de portada
         run: node scripts/importer-safety-check.mjs
       - name: Volúmenes decimales 4.5 — Studio, importador y contrato SQL (sin backend)
