@@ -337,3 +337,5 @@ jobs:
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.56.1 && npx playwright install --with-deps webkit
       - name: Safari móvil · carga, reintento y navegación con backend ficticio
         run: node --check scripts/catalogo-safari-webkit-check.mjs && node scripts/catalogo-safari-webkit-check.mjs
+      - name: Safari móvil · catálogo (vista rápida, Atrás, página en la URL, sin zoom)
+        run: node --check scripts/catalogo-movil-check.mjs && node scripts/catalogo-movil-check.mjs

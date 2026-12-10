@@ -252,7 +252,13 @@ const navMemory = createNavMemory();
 let oauthReturn = '', firstRender = true;
 export function go(path){ navMemory.beforeNavigate(path); history.pushState({}, '', path); void render(); }
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="/"]'); if (a && !a.target) { e.preventDefault(); go(a.getAttribute('href')); } });
-addEventListener('popstate', render);
+// Las hojas superpuestas (vista rápida del catálogo) agregan una entrada al historial.
+// Si una de ellas atiende el Atrás/Adelante, no se vuelve a pintar la ruta.
+addEventListener('popstate', () => {
+  const overlay = new CustomEvent('obi-overlay-pop', { cancelable: true });
+  if (!dispatchEvent(overlay)) return;
+  void render();
+});
 document.addEventListener('click', e => { document.querySelectorAll('.ob-user[open],.ob-bell[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
 let PS = null; const seasons = async () => PS ||= await import('/season.js?v=5');
 addEventListener('obi-season', () => { afterRender(); });

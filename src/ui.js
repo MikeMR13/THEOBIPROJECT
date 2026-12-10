@@ -190,7 +190,11 @@ const LEN = { short: ['Cortas · menos de 20 cap.', n => n < 20], long: ['Largas
 const FK = [['tl', 'tl'], ['orig', 'original'], ['type', 'tipo'], ['len', 'largo']];
 const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const readF = () => { const u = new URLSearchParams(location.search), l = k => (u.get(k) || '').split(',').map(decodeURIComponent).filter(Boolean); const f = { q: u.get('q') || '', gin: l('g'), gout: l('sin'), adult: u.get('adulto') !== '0', sort: u.get('orden') || 'popular', top: u.get('top') === '1' }; FK.forEach(([k, p]) => f[k] = u.get(p) || ''); return f; };
-const writeF = f => { const u = new URLSearchParams(); if (f.q.trim()) u.set('q', f.q.trim()); if (f.gin.length) u.set('g', f.gin.join(',')); if (f.gout.length) u.set('sin', f.gout.join(',')); FK.forEach(([k, p]) => f[k] && u.set(p, f[k])); if (!f.adult) u.set('adulto', '0'); if (f.top) u.set('top', '1'); if (f.sort !== 'popular') u.set('orden', f.sort); const qs = u.toString(); history.replaceState({}, '', '/catalogo' + (qs ? '?' + qs : '')); };
+const writeF = (f, page = 1) => { const u = new URLSearchParams(); if (f.q.trim()) u.set('q', f.q.trim()); if (f.gin.length) u.set('g', f.gin.join(',')); if (f.gout.length) u.set('sin', f.gout.join(',')); FK.forEach(([k, p]) => f[k] && u.set(p, f[k])); if (!f.adult) u.set('adulto', '0'); if (f.top) u.set('top', '1'); if (f.sort !== 'popular') u.set('orden', f.sort); if (page > 1) u.set('p', String(page)); const qs = u.toString(), url = '/catalogo' + (qs ? '?' + qs : '');
+  // Conservar history.state: guarda el scroll (nav-memory) y la vista rápida abierta.
+  if (location.pathname + location.search !== url) history.replaceState(history.state && typeof history.state === 'object' ? history.state : {}, '', url); };
+// Página del catálogo en la URL (?p=3): al volver de una ficha se llega a la misma página.
+const readPage = () => { const n = parseInt(new URLSearchParams(location.search).get('p') || '1', 10); return Number.isFinite(n) && n > 0 ? n : 1; };
 const TL = { active: ['En traducción', '#a9d18e'], paused: ['En pausa', '#f2c230'], completed: ['Traducción completa', '#8cc3f2'], abandoned: ['Abandonada', '#f59e7a'], withdrawn: ['Retirada', '#f59e7a'] };
 const OR = { publishing: 'En publicación', completed: 'Completada', paused: 'En pausa', cancelled: 'Cancelada' };
 const SQ = { waiting: 'En espera de secuela', none: 'Sin secuela confirmada', announced: 'Secuela anunciada', publishing: 'Secuela en publicación', completed: 'Secuela completada' };
@@ -1567,7 +1571,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
           </div>
           <div class="ui-fcol"><span class="ui-lbl">Géneros · un toque incluye, dos excluyen</span><div class="ui-chips">${genres.map(g => `<button class="ui-chip" data-g="${esc(g)}" title="Toca para incluir · otra vez para excluir · otra más para quitar">${esc(g)}</button>`).join('') || '<span class="mono">Sin géneros</span>'}</div></div>
         </div></details>
-        <div class="ui-fend"><span style="display:flex;gap:8px 18px;flex-wrap:wrap"><label class="ui-tog"><input type="checkbox" id="cat-adult" ${F.adult ? '' : 'checked'}> Ocultar series +18</label><label class="ui-tog"><input type="checkbox" id="cat-top" ${F.top ? 'checked' : ''}> Solo Top 10 ${rkLbl}</label></span>
+        <div class="ui-fend"><span style="display:flex;gap:8px 18px;flex-wrap:wrap"><label class="ui-tog"><input type="checkbox" id="cat-adult" ${F.adult ? '' : 'checked'}> Ocultar series +18</label><label class="ui-tog"><input type="checkbox" id="cat-top" ${F.top ? 'checked' : ''}> <span id="cat-top-lbl">Solo Top 10 ${rkLbl}</span></label></span>
           <div class="r"><span class="ui-chips" role="group" aria-label="Vista"><button class="ui-chip" data-view="fichero">Fichero</button><button class="ui-chip" data-view="portadas">Portadas</button></span><span class="cnt" id="cat-count"></span><button class="ui-lnk" id="cat-clear" hidden>Limpiar filtros</button></div></div>
       </div>
       <div id="cat-grid"></div>
@@ -1590,7 +1594,8 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       ...(F.top ? [['solo Top 10', f => { f.top = false; }]] : [])];
     const clone = () => ({ ...F, gin: [...F.gin], gout: [...F.gout] });
     const PAGE_SIZE = 24;
-    let currentPage = 1, lastFilterKey = '';
+    // La página sale de la URL; solo vuelve a la 1 si cambian filtros u orden (no al cambiar de vista).
+    let currentPage = readPage(), lastFilterKey = JSON.stringify(F);
     const paintUpcoming = () => {
       // La vitrina de primer vistazo no altera filtros, orden ni conteos de obras publicadas.
       const visibleUpcoming = upcoming.filter(x => !F.q.trim() || norm([x.title, x.short].join(' ')).includes(norm(F.q.trim()))).slice(0, 6);
@@ -1600,7 +1605,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     };
     const draw = () => {
       paintUpcoming();
-      const filterKey = JSON.stringify({ F, view });
+      const filterKey = JSON.stringify(F);
       if (filterKey !== lastFilterKey) { currentPage = 1; lastFilterKey = filterKey; }
       const list = all.filter(pass(F)).sort((SORT[F.sort] || SORT.popular)[1]), act = actives();
       const pageTotal = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
@@ -1612,14 +1617,17 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       else {
         const tips = act.map(([label, undo], i) => { const f = clone(); undo(f); return { i, label, n: all.filter(pass(f)).length }; }).filter(t => t.n).sort((x, y) => y.n - x.n).slice(0, 4);
         $('#cat-grid').innerHTML = `<div class="ui-empty"><p><strong>Ninguna obra coincide con estos filtros.</strong></p>${tips.length ? `<div class="ui-chips">${tips.map(t => `<button class="ui-chip" data-undo="${t.i}">Quitar ${esc(t.label)} · ${t.n} ${t.n === 1 ? 'obra' : 'obras'}</button>`).join('')}</div>` : '<p class="mono">Prueba con otra búsqueda.</p>'}<button class="ui-chip" data-undo="all" style="justify-self:start">Limpiar todos los filtros</button></div>`;
-        $('#cat-grid').querySelectorAll('[data-undo]').forEach(btn => btn.onclick = () => { if (btn.dataset.undo === 'all') return $('#cat-clear').click(); act[+btn.dataset.undo][1](F); if (!F.q) $('#cat-q').value = ''; $('#cat-adult').checked = !F.adult; draw(); });
+        $('#cat-grid').querySelectorAll('[data-undo]').forEach(btn => btn.onclick = () => { if (btn.dataset.undo === 'all') return $('#cat-clear').click(); act[+btn.dataset.undo][1](F); if (!F.q) $('#cat-q').value = ''; $('#cat-adult').checked = !F.adult; $('#cat-top').checked = F.top; draw(); });
       }
       const nav = $('#cat-pages');
       nav.innerHTML = pageTotal > 1 ? `<button type="button" class="ui-chip" data-page="prev" ${currentPage === 1 ? 'disabled' : ''}>← Anterior</button><span class="mono" aria-live="polite">Página ${currentPage} de ${pageTotal}</span><button type="button" class="ui-chip" data-page="next" ${currentPage === pageTotal ? 'disabled' : ''}>Siguiente →</button>` : '';
       nav.querySelectorAll('[data-page]').forEach(b => b.onclick = () => {
         currentPage += b.dataset.page === 'prev' ? -1 : 1;
         draw();
-        document.getElementById('cat-grid')?.scrollIntoView({ block: 'start', behavior: 'auto' });
+        const grid = document.getElementById('cat-grid');
+        grid?.scrollIntoView({ block: 'start', behavior: 'auto' });
+        // Lectores de pantalla y teclado continúan en el primer resultado de la nueva página.
+        grid?.querySelector('a.ui-fc, a.ui-card')?.focus({ preventScroll: true });
       });
       $('#cat-count').textContent = `${list.length} de ${all.length} obras`;
       $('#cat-quick-count').textContent = `${list.length} obras`;
@@ -1631,13 +1639,26 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       $('#cat-nf').hidden = !nf; $('#cat-nf').textContent = nf;
       $('#cat-quick-filter-count').hidden = !nf; $('#cat-quick-filter-count').textContent = nf;
       $('#cat-clear').hidden = !act.length;
-      writeF(F);
+      writeF(F, currentPage);
     };
     // vista rápida
-    let qvFrom = null;
-    const closeQV = () => { const qv = $('.ui-qv'); if (!qv || qv.hidden) return; qv.hidden = true; document.body.style.overflow = ''; qvFrom?.focus({ preventScroll: true }); };
-    async function openQV(id, from){
-      const s = all.find(x => x.id === id); if (!s) return; qvFrom = from;
+    // La hoja agrega una entrada al historial: el botón o gesto Atrás del teléfono
+    // la cierra en lugar de salir del catálogo (app.js avisa con «obi-overlay-pop»).
+    let qvFrom = null, qvId = '';
+    const hideQV = (restoreFocus = true) => {
+      const qv = $('.ui-qv'); if (!qv || qv.hidden) return;
+      qv.hidden = true; document.body.style.overflow = '';
+      const from = qvFrom?.isConnected ? qvFrom : [...($('#cat-grid')?.querySelectorAll('[data-id]') || [])].find(a => a.dataset.id === qvId);
+      qvId = '';
+      if (restoreFocus) from?.focus({ preventScroll: true });
+    };
+    const closeQV = () => { if (qvId && history.state?.obiQv === qvId) history.back(); else hideQV(); };
+    async function openQV(id, from, push = true){
+      const s = all.find(x => x.id === id); if (!s) return; qvFrom = from; qvId = id;
+      if (push && history.state?.obiQv !== id) {
+        const st = history.state && typeof history.state === 'object' ? history.state : {};
+        history.pushState({ ...st, obiQv: id }, '');
+      }
       const qv = $('.ui-qv'), p = prog[s.id], lc = last[s.id], st = status(s);
       const paint = (first, following) => {
         const n = p?.chapter_num || first;
@@ -1652,9 +1673,10 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
             <div class="acts">${n ? `<a class="btn" href="/leer/${s.slug}/${n}">${p ? 'Continuar lectura' : 'Leer desde el inicio'}</a>` : ''}<button class="btn ghost" id="qv-follow">${following ? '✓ Siguiendo' : 'Seguir serie'}</button><a class="btn ghost" href="/serie/${s.slug}">Ver ficha completa</a></div>
           </div></div>`;
         qv.querySelector('.ui-qx').onclick = closeQV;
-        qv.querySelectorAll('.ui-qvc a').forEach(a => a.addEventListener('click', () => { qv.hidden = true; document.body.style.overflow = ''; }));
+        // Al seguir un enlace, la entrada de la hoja se conserva: Atrás desde la ficha la vuelve a abrir.
+        qv.querySelectorAll('.ui-qvc a').forEach(a => a.addEventListener('click', () => hideQV(false)));
         qv.querySelector('#qv-follow').onclick = async e => {
-          if (!getUser()) { closeQV(); return go('/entrar'); }
+          if (!getUser()) { hideQV(false); return go('/entrar'); }
           const b = e.currentTarget; b.disabled = true; const on = fol.has(s.id);
           const r = on ? await sb.from('follows').delete().eq('user_id', getUser().id).eq('series_id', s.id) : await sb.from('follows').upsert({ series_id: s.id, user_id: getUser().id });
           b.disabled = false; if (r.error) return toast(r.error.message);
@@ -1704,8 +1726,31 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
     $('#cat-quick-sort').onchange = e => { F.sort = e.target.value; draw(); if (F.sort === 'visitas') void loadVisits(); };
     document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; localStorage.setItem('obi-cat-view', view); draw(); });
     $('.ui-qv').addEventListener('click', e => { if (e.target.classList.contains('ui-qv')) closeQV(); });
-    const onKey = e => { if (!document.body.contains($('.ui-qv'))) return removeEventListener('keydown', onKey); if (e.key === 'Escape') closeQV(); };
+    const qvBox = $('.ui-qv');
+    const onKey = e => {
+      if (!document.body.contains(qvBox)) return removeEventListener('keydown', onKey);
+      if (qvBox.hidden) return;
+      if (e.key === 'Escape') return closeQV();
+      // Trampa de foco: Tab no sale de la hoja hacia la página del fondo.
+      if (e.key !== 'Tab') return;
+      const items = [...qvBox.querySelectorAll('a[href],button:not([disabled])')].filter(x => x.getClientRects().length);
+      if (!items.length) return;
+      const first = items[0], lastItem = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !qvBox.contains(document.activeElement))) { e.preventDefault(); lastItem.focus(); }
+      else if (!e.shiftKey && (document.activeElement === lastItem || !qvBox.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+    };
     addEventListener('keydown', onKey);
+    const onOverlayPop = e => {
+      if (!live() || !document.body.contains(qvBox)) return removeEventListener('obi-overlay-pop', onOverlayPop);
+      if (location.pathname !== '/catalogo') return;
+      const want = history.state?.obiQv || '';
+      if (want === qvId) return;
+      e.preventDefault();
+      if (!want) return hideQV();
+      if (all.some(x => x.id === want)) void openQV(want, null, false);
+      else hideQV();
+    };
+    addEventListener('obi-overlay-pop', onOverlayPop);
     let qt; $('#cat-q').oninput = e => { F.q = e.target.value; clearTimeout(qt); qt = setTimeout(draw, 150); };
     $('#cat-adult').onchange = e => { F.adult = !e.target.checked; draw(); };
     $('#cat-top').onchange = e => { F.top = e.target.checked; if (F.top && F.sort === 'popular') F.sort = 'ranking'; draw(); };
@@ -1727,6 +1772,8 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       if (F.sort === 'visitas') refresh();
     }).catch(() => {});
     if (F.sort === 'visitas') void loadVisits();
+    // Al volver desde una ficha abierta en la vista rápida, la hoja reaparece; Atrás otra vez la cierra.
+    if (history.state?.obiQv && all.some(x => x.id === history.state.obiQv)) void openQV(history.state.obiQv, null, false);
     const extra = [
       catalogRecent().then(({ data: latest }) => {
         if (!live()) return;
@@ -1753,6 +1800,9 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         SORT.ranking[0] = 'Ranking ' + rkLbl;
         const opt = $('#cat-quick-sort option[value="ranking"]');
         if (opt) opt.textContent = SORT.ranking[0];
+        const topLbl = $('#cat-top-lbl'), sortChip = app.querySelector('[data-sort="ranking"]');
+        if (topLbl) topLbl.textContent = 'Solo Top 10 ' + rkLbl;
+        if (sortChip) sortChip.textContent = SORT.ranking[0];
         refresh();
       }),
       (async () => {
