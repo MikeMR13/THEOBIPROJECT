@@ -1643,3 +1643,63 @@ p.imp-sepnote{margin:0 0 12px}
   /* 16 px evita el zoom automático de iOS Safari al enfocar la búsqueda o el orden. */
   .ui-cat-quickbar :is(input,select){font-size:16px}
 }
+
+/* Catálogo móvil · Fase 2 (auditoría 9 dic 2026): más obras por pantalla. */
+.ui-cat-quick-view{display:none}
+@media(max-width:760px){
+  /* Cabecera de una línea: la primera obra queda en la primera pantalla. */
+  main:has(>.ui-cat-quickbar){padding-top:18px}
+  .ui-cath:has(~ .ui-cat-quickbar){margin-bottom:10px}
+  .ui-cath:has(~ .ui-cat-quickbar) h1{font-size:30px;margin:0}
+  .ui-cath:has(~ .ui-cat-quickbar) p,.ui-cath:has(~ .ui-cat-quickbar) .kj{display:none}
+  /* Barra: [búsqueda][Filtros] · [orden][vista][conteo]. */
+  .ui-cat-quickbar{grid-template-columns:minmax(0,1fr) auto auto;row-gap:8px}
+  .ui-cat-quickbar .ui-cat-quick-search{grid-column:1/3;grid-row:1}
+  .ui-cat-quickbar .ui-cat-quick-filter{grid-column:3;grid-row:1}
+  .ui-cat-quickbar .ui-cat-quick-order{grid-column:1;grid-row:2}
+  .ui-cat-quickbar .ui-cat-quick-order>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .ui-cat-quickbar .ui-cat-quick-view{grid-column:2;grid-row:2;display:inline-flex;gap:4px}
+  .ui-cat-quickbar .ui-cat-quick-count{grid-column:3;grid-row:2;text-align:center}
+  .ui-cat-quick-view .ui-chip{box-sizing:border-box;width:44px;min-height:44px;padding:0;display:inline-grid;place-items:center;font-size:18px;line-height:1}
+  .ui-cat-quickbar.is-compact .ui-cat-quick-view{display:none}
+  .ui-cat-quickbar.is-compact .ui-cat-quick-search{grid-column:1/3}
+  .ui-cat-quickbar.is-compact .ui-cat-quick-filter{grid-column:3}
+  /* +18, Top 10, vista y «Limpiar» viven dentro de Filtros: sin caja vacía al estar cerrado. */
+  .ui-cat-advanced:has(#cat-filters:not([open])){padding:0;border:0;margin:0 0 6px;background:none;box-shadow:none}
+  .ui-cat-advanced:has(#cat-filters:not([open])) .ui-fend{display:none}
+  /* Ficha compacta (~170 px): portada, título en 2 líneas, una línea de datos. */
+  #cat-grid .ui-fc{grid-template-columns:64px minmax(0,1fr);gap:6px 12px;padding:12px;min-height:170px;box-sizing:border-box;margin-top:0!important}
+  #cat-grid .ui-fc .cv{align-self:start}
+  #cat-grid .ui-fc .bd{gap:4px}
+  #cat-grid .ui-fc .t{font-size:18px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #cat-grid .ui-fc .o{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cat-grid .ui-fc .sy,#cat-grid .ui-fc .obi-credits,#cat-grid .ui-fc .jp{display:none}
+  #cat-grid .ui-fc .m{font-size:12px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #cat-grid .ui-fc .side{grid-column:2;flex-direction:row;justify-content:flex-start;align-items:center;gap:8px}
+  #cat-grid .ui-fc .side:not(:has(.ui-seal)){display:none}
+  /* «Guardar sin conexión» pasa a un botón redondo de 44 px; el nombre accesible no cambia. */
+  #cat-grid .obi-work-tile{position:relative}
+  #cat-grid .obi-work-tile>.obi-offline-btn{position:absolute;z-index:2;box-sizing:border-box;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;font-size:0;line-height:0;display:grid;place-items:center;background:rgba(13,12,10,.86);border:1px solid #a18037}
+  #cat-grid .obi-work-tile>.obi-offline-btn::before{content:'↓';font-size:20px;line-height:1;color:var(--gold)}
+  #cat-grid .obi-work-tile>.obi-offline-btn[data-saved="1"]::before{content:'✓';color:#c9e7b4}
+  #cat-grid .obi-work-tile>.obi-offline-btn:disabled::before{content:'…'}
+  /* En la ficha, debajo de la portada (6 px de filete + 12 px + portada de 85 px + 10 px). */
+  #cat-grid.ui-fich .obi-work-tile>.obi-offline-btn{left:22px;top:114px}
+  /* En portadas, sobre la esquina superior derecha de la portada. */
+  #cat-grid.ui-grid .obi-work-tile>.obi-offline-btn{right:6px;top:6px}
+}
+@media(max-width:600px){
+  /* Portadas: 2 columnas en el teléfono, no una portada por pantalla. */
+  #cat-grid.ui-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr));gap:22px 12px}
+  #cat-grid.ui-grid .ui-card{gap:6px}
+  #cat-grid.ui-grid .ui-card h3{font-size:15px;line-height:1.3}
+  #cat-grid.ui-grid .ui-card .obi-credits{display:none}
+  #cat-grid.ui-grid .ui-card .meta{font-size:11px;gap:4px}
+  #cat-grid.ui-grid .ui-card .last{font-size:11px}
+}
+@media(max-width:370px){
+  /* A 320 px el orden necesita el espacio: el conteo sigue dentro de Filtros. */
+  .ui-cat-quickbar .ui-cat-quick-count{display:none}
+  .ui-cat-quickbar .ui-cat-quick-order{grid-column:1/3}
+  .ui-cat-quickbar .ui-cat-quick-view{grid-column:3}
+}

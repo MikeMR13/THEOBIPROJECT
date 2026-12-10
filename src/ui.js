@@ -1558,6 +1558,7 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         <label class="ui-cat-quick-search"><span class="sr">Buscar en el catálogo</span><input id="cat-q" type="search" placeholder="Título, autor, género o etiqueta" value="${esc(F.q)}"></label>
         <label class="ui-cat-quick-order"><span>Ordenar</span><select id="cat-quick-sort" aria-label="Ordenar catálogo">${Object.entries(SORT).map(([k, [l]]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
         <button type="button" id="cat-quick-filters" class="ui-cat-quick-filter" aria-controls="cat-filters" aria-expanded="false">Filtros <b id="cat-quick-filter-count" hidden></b><span aria-hidden="true">▾</span></button>
+        <span class="ui-cat-quick-view" role="group" aria-label="Vista"><button type="button" class="ui-chip" data-view="fichero" aria-label="Vista de fichero" title="Fichero"><span aria-hidden="true">☰</span></button><button type="button" class="ui-chip" data-view="portadas" aria-label="Vista de portadas" title="Portadas"><span aria-hidden="true">▦</span></button></span>
         <span id="cat-quick-count" class="ui-cat-quick-count" aria-live="polite"></span>
       </div>
       <div class="ui-filters ui-cat-advanced">
