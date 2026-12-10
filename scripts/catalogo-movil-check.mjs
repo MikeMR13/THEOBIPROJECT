@@ -71,10 +71,28 @@ try {
   // 2. La etiqueta del Top 10 sigue al ranking que se cargó (semanal).
   assert.match(await page.$eval('#cat-top-lbl', e => e.textContent), /de la semana/, 'La casilla Top 10 debe decir «de la semana»');
 
+  // 2b. Pantalla útil: la primera obra arriba de y=300, fichas compactas y sin caja vacía de filtros.
+  const firstTop = await page.$eval('#cat-grid .ui-fc', e => e.getBoundingClientRect().top);
+  assert(firstTop < 300, `La primera obra empieza en y=${Math.round(firstTop)}; debe quedar arriba de 300`);
+  const tileH = await page.$$eval('#cat-grid .obi-work-tile', els => Math.max(...els.slice(0, 6).map(e => e.getBoundingClientRect().height)));
+  assert(tileH <= 200, `Ficha de ${Math.round(tileH)} px; en móvil debe medir 200 px o menos`);
+  const off = page.locator('#cat-grid .obi-offline-btn').first();
+  assert.match(await off.getAttribute('aria-label'), /Guardar obra/, 'El botón redondo conserva su nombre accesible');
+  // Portadas en 2 columnas incluso a 320 px.
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.click('.ui-cat-quick-view [data-view=portadas]'); await page.waitForTimeout(200);
+  const cols = (await page.$eval('#cat-grid', e => getComputedStyle(e).gridTemplateColumns)).split(' ').length;
+  assert(cols >= 2, `Portadas a 320 px muestra ${cols} columna(s)`);
+  await page.click('.ui-cat-quick-view [data-view=fichero]');
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200);
+
   // 3. Página en la URL; cambiar de vista no la reinicia.
-  await page.click('#cat-pages [data-page=next]'); await page.click('#cat-pages [data-page=next]');
+  // Clic directo: la paginación queda al final de la página, junto a la barra inferior fija.
+  const nextPage = () => page.locator('#cat-pages [data-page=next]').evaluate(b => b.click());
+  await nextPage(); await nextPage();
   assert.equal(new URL(page.url()).searchParams.get('p'), '3', 'La página 3 debe quedar en la URL');
-  await page.click('[data-view=portadas]'); await page.click('[data-view=fichero]');
+  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(200); // la barra compacta oculta la vista al desplazarse
+  await page.click('.ui-cat-quick-view [data-view=portadas]'); await page.click('.ui-cat-quick-view [data-view=fichero]');
   assert.equal(new URL(page.url()).searchParams.get('p'), '3', 'Cambiar de vista no debe volver a la página 1');
 
   // 4. Vista rápida por encima de la barra inferior y con sus acciones visibles.
