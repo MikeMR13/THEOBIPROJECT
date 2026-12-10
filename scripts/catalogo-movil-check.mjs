@@ -67,9 +67,17 @@ try {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const titlesOnScreen = () => page.$$eval('#cat-grid .ui-fc .t', els => els.filter(e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }).map(e => e.textContent.trim()));
 
+  // Con tema de temporada (en producción en diciembre), season.js aplica
+  // «html[data-season] #app{position:relative;z-index:1}»: #app pasa a ser un contexto de apilado
+  // y las hojas deben seguir por encima de la cabecera y la barra inferior. Se reproduce esa regla
+  // desde el inicio (con ?temporada= el tema no se aplica porque el catálogo reescribe la URL).
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    const st = document.createElement('style'); st.textContent = '#app{position:relative;z-index:1}'; document.head.appendChild(st);
+  }));
   await page.goto(origin + '/catalogo');
   await page.waitForSelector('#cat-grid .ui-fc');
   await page.waitForTimeout(1200);
+  assert.equal(await page.$eval('#app', e => getComputedStyle(e).zIndex), '1', 'La prueba debe correr con #app en z-index 1, como con temporada');
 
   // 0. Un dibujo inicial y uno con los datos secundarios, no seis.
   const paints = await page.evaluate(() => window.__gridPaints);
@@ -119,6 +127,8 @@ try {
     return { t: e.textContent.trim(), ok: !!hit && e.contains(hit) && r.bottom <= innerHeight };
   }));
   assert(covered.length && covered.every(x => x.ok), 'Acciones tapadas en la vista rápida: ' + JSON.stringify(covered));
+  const topHit = await page.evaluate(() => { const c = document.querySelector('.ui-qvc'), r = c.getBoundingClientRect(), y = Math.max(r.top + 8, 8); const hit = document.elementFromPoint(innerWidth / 2, y); return !!hit && (c.contains(hit) || hit.classList.contains('ui-qv')); });
+  assert(topHit, 'La cabecera tapa la parte superior de la vista rápida');
 
   // 5. Tab no sale de la hoja.
   for (let i = 0; i < 10; i++) await page.keyboard.press('Tab');
@@ -165,6 +175,8 @@ try {
   const sheet = await page.$eval('.ui-cat-advanced', e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { pos: cs.position, bottom: Math.round(r.bottom), z: +cs.zIndex }; });
   assert.equal(sheet.pos, 'fixed', 'En el teléfono, Filtros debe abrirse como hoja');
   assert(sheet.bottom <= 844 && sheet.z > 80, 'La hoja debe quedar completa y por encima de la barra inferior: ' + JSON.stringify(sheet));
+  const sheetHits = await page.evaluate(() => { const sh = document.querySelector('.ui-cat-advanced'), r = sh.getBoundingClientRect(); return [r.top + 10, r.bottom - 10].map(y => { const h = document.elementFromPoint(innerWidth / 2, y); return !!h && sh.contains(h); }); });
+  assert(sheetHits.every(Boolean), 'La hoja de filtros queda tapada por la cabecera o la barra inferior');
   const genre = page.locator('#cat-filters [data-g]').first();
   await genre.tap();
   assert.equal(await genre.evaluate(e => getComputedStyle(e, '::before').content), '"✓ "', 'Un género incluido debe mostrar ✓');
