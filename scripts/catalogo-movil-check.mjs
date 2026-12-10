@@ -67,17 +67,22 @@ try {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const titlesOnScreen = () => page.$$eval('#cat-grid .ui-fc .t', els => els.filter(e => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }).map(e => e.textContent.trim()));
 
-  // Con tema de temporada (en producción en diciembre), season.js aplica
-  // «html[data-season] #app{position:relative;z-index:1}»: #app pasa a ser un contexto de apilado
-  // y las hojas deben seguir por encima de la cabecera y la barra inferior. Se reproduce esa regla
-  // desde el inicio (con ?temporada= el tema no se aplica porque el catálogo reescribe la URL).
-  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
-    const st = document.createElement('style'); st.textContent = '#app{position:relative;z-index:1}'; document.head.appendChild(st);
-  }));
+  // Con tema de temporada (en producción en diciembre), season.js inyecta en <head>, después de
+  // styles.css, «html[data-season] #app{position:relative;z-index:1}». Se toma la regla exacta de
+  // season.js y se inyecta igual (al final de <head>, con data-season en <html>), para que la prueba
+  // falle si el arreglo pierde contra ella por especificidad u orden.
+  const seasonSrc = readFileSync('src/season.js', 'utf8');
+  const seasonRule = (seasonSrc.match(/html\[data-season\] #app[^{]*\{[^}]*\}/) || [])[0];
+  assert(seasonRule && /z-index:1\b/.test(seasonRule), 'No se encontró la regla de temporada de #app en season.js');
+  await page.addInitScript(rule => document.addEventListener('DOMContentLoaded', () => {
+    document.documentElement.dataset.season = 'invierno';
+    setTimeout(() => { const st = document.createElement('style'); st.id = 'obi-sea-css-test'; st.textContent = rule; document.head.appendChild(st); }, 0);
+  }), seasonRule);
   await page.goto(origin + '/catalogo');
   await page.waitForSelector('#cat-grid .ui-fc');
   await page.waitForTimeout(1200);
   assert.equal(await page.$eval('#app', e => getComputedStyle(e).zIndex), '1', 'La prueba debe correr con #app en z-index 1, como con temporada');
+  assert(await page.evaluate(() => document.head.lastElementChild?.id === 'obi-sea-css-test' || !!document.getElementById('obi-sea-css-test')), 'Falta la regla de temporada inyectada');
 
   // 0. Un dibujo inicial y uno con los datos secundarios, no seis.
   const paints = await page.evaluate(() => window.__gridPaints);
