@@ -19,6 +19,12 @@
   let voices = [], segments = [], index = 0, playing = false;
   let current = null, generation = 0, panel = null, reader = null;
   let turnTimer = 0, turnDeadline = 0, turnTick = null, pendingPath = '';
+  // Temporizador para dormir: no se guarda entre sesiones para que nunca detenga la voz por sorpresa.
+  // 'chapter' pausa al terminar el capítulo; los números son minutos de reloj real.
+  const SLEEP_STEPS = [0, 15, 30, 60, 'chapter'];
+  // Ícono propio: el símbolo Unicode de «dormir» no existe en muchas fuentes de Android.
+  const MOON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M14.5 3.2a8.8 8.8 0 1 0 6.3 14.9A7.4 7.4 0 0 1 14.5 3.2z"/></svg>';
+  let sleepMode = 0, sleepDeadline = 0, sleepTimer = 0, endPending = false;
   const CURSOR_KEY = 'obi-tts-cursor-v1';
   // La barra abierta inhibe el paginado visual para que no interrumpa la narración.
   window.__obiTTS = { isActive: () => !!pendingPath || !!(panel && !panel.hidden) };
@@ -41,6 +47,9 @@
     .tts-bar button:focus-visible,.tts-bar select:focus-visible,
     .rd [data-tts]:focus-visible{outline:3px solid #f2c230;outline-offset:2px}
     .tts-bar .tts-main{background:#f2c230;color:#1b1916;font-weight:700}
+    .tts-bar [data-t="sleep"]{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+    .tts-bar [data-t="sleep"] span:empty{display:none}
+    .tts-bar [data-t="sleep"][aria-pressed="true"]{border-color:#f2c230;color:#f2c230}
     .tts-bar select{max-width:min(175px,48vw)}
     .tts-bar .tts-status{width:100%;text-align:center;font-size:12px;color:#e9d9b3}
     .tts-on{background:rgba(201,162,39,.2);border-radius:4px;
@@ -108,6 +117,7 @@
     if (!panel) return;
     panel.querySelector('[data-t="toggle"]').textContent = playing ? 'Pausar' : 'Reanudar';
     panel.querySelector('[data-t="rate"]').textContent = state.rate + '×';
+    paintSleep();
     panel.querySelector('.tts-status').textContent = message || (playing ? 'Leyendo en voz alta' : 'Lectura pausada');
     reader?.querySelectorAll('[data-tts]').forEach(b => b.setAttribute('aria-pressed', String(playing)));
   }
@@ -166,8 +176,56 @@
         s.block === b.block && s.partIndex === b.partIndex && s.text === b.text);
     } catch { return -1; }
   }
+  function sleepLabel() {
+    if (sleepMode === 'chapter') return ['Fin del cap.', 'Temporizador: pausar al terminar el capítulo'];
+    if (!sleepMode) return ['', 'Temporizador para dormir: apagado'];
+    const left = Math.max(1, Math.ceil((sleepDeadline - Date.now()) / 60000));
+    return [`${left} min`, `Temporizador: se pausará en ${left} ${left === 1 ? 'minuto' : 'minutos'}`];
+  }
+  function paintSleep() {
+    const b = panel?.querySelector('[data-t="sleep"]');
+    if (!b) return;
+    const [text, label] = sleepLabel();
+    b.querySelector('span').textContent = text; b.setAttribute('aria-label', label); b.title = label;
+    b.setAttribute('aria-pressed', String(!!sleepMode));
+  }
+  function clearSleep() { clearTimeout(sleepTimer); sleepTimer = 0; sleepMode = 0; sleepDeadline = 0; paintSleep(); }
+  function sleepTick() {
+    clearTimeout(sleepTimer); sleepTimer = 0;
+    if (typeof sleepMode !== 'number' || !sleepMode) return;
+    const left = sleepDeadline - Date.now();
+    if (left <= 0) return fallAsleep();
+    paintSleep();
+    if (left <= 60000 && playing) setStatus(`Se pausará en ${Math.ceil(left / 1000)} s`);
+    // Reloj absoluto: si el navegador duerme la pestaña, al volver se compara contra la hora real.
+    sleepTimer = setTimeout(sleepTick, left <= 60000 ? Math.min(1000, left) : Math.min(15000, left - 59000));
+  }
+  function cycleSleep() {
+    const at = SLEEP_STEPS.indexOf(sleepMode);
+    const nextMode = SLEEP_STEPS[(at + 1) % SLEEP_STEPS.length];
+    clearSleep();
+    sleepMode = nextMode;
+    if (typeof sleepMode === 'number' && sleepMode) { sleepDeadline = Date.now() + sleepMode * 60000; sleepTick(); }
+    paintSleep();
+    const [, label] = sleepLabel();
+    setStatus(label);
+  }
+  // Pausa como el botón: guarda la posición y suelta la pantalla encendida para que el teléfono se apague.
+  function fallAsleep(message = 'Temporizador: lectura pausada. Que descanses.') {
+    clearSleep();
+    if (playing || turnTimer) pause();
+    setStatus(message);
+    try { window.__obiReaderTTS?.sleep?.(); } catch {}
+  }
+  const chapterOf = entry => String(entry?.el?.closest('.rd-ch')?.dataset.ch ?? '');
   function clearTurn() { clearTimeout(turnTimer); turnTimer = 0; turnDeadline = 0; turnTick = null; }
   function finishedChapter() {
+    if (sleepMode === 'chapter') {
+      // Al retomar se sigue con el capítulo siguiente (resume → finishedChapter), sin repetir el final.
+      fallAsleep('Temporizador: capítulo terminado, lectura pausada.');
+      endPending = true;
+      return;
+    }
     const info = infoFor();
     if (!info?.next || (!info.canContinue && !info.autonext)) return stop(true);
     const changeChapter = () => {
@@ -208,6 +266,7 @@
     if (completed) forgetCursor();
     else if (!turnTimer) saveCursor();
     clearTurn();
+    clearSleep(); endPending = false;
     pendingPath = '';
     playing = false;
     cancelSpeech();
@@ -247,7 +306,19 @@
     utterance.rate = state.rate;
     utterance.onend = () => {
       if (generation !== id || !playing) return;
-      if (next() < 0) finishedChapter(); else speak();
+      if (typeof sleepMode === 'number' && sleepMode && Date.now() >= sleepDeadline) {
+        // Retomar en el fragmento que sigue, no repetir el que acaba de terminar.
+        if (next() >= 0) { current = segments[index]; highlight(current.el); }
+        return fallAsleep();
+      }
+      const was = chapterOf(entry);
+      if (next() < 0) return finishedChapter();
+      // En lectura continua el capítulo siguiente ya está en la página: pausar justo al cruzar.
+      if (sleepMode === 'chapter' && chapterOf(segments[index]) !== was) {
+        current = segments[index]; highlight(current.el);
+        return fallAsleep('Temporizador: capítulo terminado, lectura pausada.');
+      }
+      speak();
     };
     utterance.onerror = e => {
       if (generation !== id || !playing) return;
@@ -259,7 +330,7 @@
     catch { playing = false; cancelSpeech(); setStatus('La voz no está disponible en este navegador.'); clearMediaSession(); }
   }
   function start(fromVisible = true, useBookmark = false) {
-    clearTurn();
+    clearTurn(); endPending = false;
     segments = collect();
     if (!segments.length) { playing = false; setStatus('No hay texto disponible para leer.'); return; }
     const previous = useBookmark ? savedIndex() : -1;
@@ -272,6 +343,7 @@
   function resume() {
     if (!reader?.isConnected || !panel || panel.hidden) return;
     clearTurn();
+    if (endPending) { endPending = false; playing = true; setStatus(); updateMediaSession(); return finishedChapter(); }
     // El DOM pudo cambiar mientras estaba en pausa (navegación/lectura continua).
     const old = segments[index];
     segments = collect();
@@ -284,6 +356,7 @@
   }
   function skip(amount) {
     if (!reader?.isConnected || !panel || panel.hidden) return;
+    endPending = false;
     const old = segments[index];
     segments = collect();
     if (!segments.length) return stop();
@@ -310,6 +383,7 @@
         <button type="button" class="tts-main" data-t="toggle">Pausar</button>
         <button type="button" data-t="next" aria-label="Fragmento siguiente">››</button>
         <button type="button" data-t="rate" aria-label="Cambiar velocidad">${state.rate}×</button>
+        <button type="button" data-t="sleep" aria-pressed="false" aria-label="Temporizador para dormir: apagado" title="Temporizador para dormir: apagado">${MOON}<span></span></button>
         <select aria-label="Elegir voz en español"></select>
         <button type="button" data-t="here">Desde aquí</button>
         <button type="button" data-t="close" aria-label="Cerrar lectura en voz alta">✕</button>
@@ -324,6 +398,7 @@
         else if (action === 'next') skip(1);
         else if (action === 'here') start();
         else if (action === 'close') stop();
+        else if (action === 'sleep') cycleSleep();
         else if (action === 'rate') {
           state.rate = speeds[(speeds.indexOf(state.rate) + 1) % speeds.length];
           persist(); setStatus(); if (playing) speak(true);
@@ -384,6 +459,7 @@
   // Ocultar la página no cancela la voz: el navegador decide si permite TTS en segundo plano.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && !turnTimer) saveCursor();
+    if (document.visibilityState === 'visible' && typeof sleepMode === 'number' && sleepMode) sleepTick();
     if (document.visibilityState === 'visible' && turnTimer && Date.now() >= turnDeadline) {
       // Al despertar la pestaña, el reloj absoluto mantiene la espera real.
       clearTimeout(turnTimer);
