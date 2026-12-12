@@ -3,7 +3,7 @@
 
 Uso (una vez, fuera de Vercel):
   mkdir /tmp/fs && cd /tmp/fs && npm init -y && npm i @fontsource/ibm-plex-sans @fontsource/ibm-plex-mono \
-      @fontsource/literata @fontsource/shippori-mincho-b1 @fontsource/klee-one @expo-google-fonts/shippori-mincho-b1
+      @fontsource/literata @fontsource/shippori-mincho-b1 @fontsource/klee-one @fontsource/atkinson-hyperlegible-next@5.3.1 @expo-google-fonts/shippori-mincho-b1
   pip install fonttools brotli
   FS=/tmp/fs/node_modules python3 scripts/fonts/vendor.py
 
@@ -28,6 +28,8 @@ FAMILIES = [
     ('literata', 'Literata', [(400, 'normal'), (400, 'italic'), (500, 'normal'), (500, 'italic')]),
     ('shippori-mincho-b1', 'Shippori Mincho B1', [(500, 'normal'), (800, 'normal')]),
     ('klee-one', 'Klee One', [(400, 'normal'), (600, 'normal')]),
+    # Solo se descarga si el lector elige «Alta legibilidad» (el navegador no baja @font-face sin uso).
+    ('atkinson-hyperlegible-next', 'Atkinson Hyperlegible Next', [(400, 'normal'), (400, 'italic'), (700, 'normal'), (700, 'italic')]),
 ]
 SHIPPORI_TTF = {500: '500Medium/ShipporiMinchoB1_500Medium.ttf', 800: '800ExtraBold/ShipporiMinchoB1_800ExtraBold.ttf'}
 

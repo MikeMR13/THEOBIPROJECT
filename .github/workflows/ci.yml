@@ -195,6 +195,10 @@ jobs:
         run: node scripts/visual-integration-preferences.mjs
       - name: TTS — paginado por voz, espera, segundo plano y restauración (Chromium)
         run: node scripts/tts-continuity-check.mjs
+      - name: TTS — temporizador para dormir (minutos, fin de capítulo, lectura continua) (Chromium)
+        run: node scripts/tts-sleep-timer-check.mjs
+      - name: Fuente «Alta legibilidad» — opción, archivos y descarga solo al elegirla (Chromium)
+        run: node scripts/fuente-alta-legibilidad-check.mjs
       - name: Chromium accesible (normal y movimiento reducido)
         run: node scripts/visual-phase5-browser.mjs
       - name: Invitaciones · mostrar únicamente los campos del modo seleccionado

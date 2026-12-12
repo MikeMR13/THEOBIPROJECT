@@ -444,7 +444,8 @@ export function createReader(ctx){
     if (!inf?.next || inf.next.num !== chapterNum || !location.pathname.startsWith(`/leer/${inf.slug}/`) || !S.mounted.some(c => String(c.id) === String(chapterId))) return false;
     go(`/leer/${inf.slug}/${chapterNum}`); return true;
   }
-  window.__obiReaderTTS = { info: ttsInfo, nextChapter: ttsNextChapter };
+  // sleep: el temporizador de la voz terminó; soltar ya la pantalla encendida en lugar de esperar 5 min.
+  window.__obiReaderTTS = { info: ttsInfo, nextChapter: ttsNextChapter, sleep: () => { clearTimeout(wlT); wl?.release(); } };
   addEventListener('obi-tts-state', () => { if (S.active && $('.rd')) footer(); });
 
   // ---------- vista ----------
@@ -1041,7 +1042,7 @@ export function createReader(ctx){
       ${opt('controls', { label: 'Controles del lector', o: [['deslizable','Menú deslizable'],['fijo','Barra siempre visible']] })}
       ${opt('theme', { label: 'Tema', o: [['auto','Como el sistema'],[HOUR_THEME,HOUR_THEME_LABEL],['claro','Claro'],['sepia','Sepia'],['noche','Noche cálida'],['oscuro','Oscuro'],['negro','Negro (OLED)']] })}
       <div class="rd-opt"><span class="mono">Tamaño · <b data-size-l>${p.size}px</b></span><input type="range" min="14" max="30" value="${p.size}" data-k="size"></div>
-      ${opt('font', { label: 'Tipografía', o: [['original','Original del EPUB'],['Literata','Literata'],['serif','Serif'],['sans','Sans']] })}
+      ${opt('font', { label: 'Tipografía', o: [['original','Original del EPUB'],['Literata','Literata'],['serif','Serif'],['sans','Sans'],['atkinson','Alta legibilidad']] })}
       ${opt('width', { label: 'Ancho', o: [['estrecho','Estrecho'],['normal','Normal'],['amplio','Amplio']] })}
       ${opt('lh', { label: 'Interlineado', o: [['compacto','Compacto'],['comodo','Cómodo'],['amplio','Amplio']] })}
       ${opt('align', { label: 'Alineación', o: [['izquierda','Izquierda'],['justificada','Justificada']] })}

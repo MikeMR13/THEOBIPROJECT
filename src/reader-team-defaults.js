@@ -2,7 +2,7 @@
 // Lista explícita: jamás persistir propiedades desconocidas ni sobrescribir preferencias de usuarios.
 export const READER_TEAM_OPTIONS = Object.freeze({
   theme: [['auto','Como el sistema'],['hora','Automático por hora'],['claro','Claro'],['sepia','Sepia'],['noche','Noche cálida'],['oscuro','Oscuro'],['negro','Negro (OLED)']],
-  font: [['original','Original del EPUB'],['Literata','Literata'],['serif','Serif'],['sans','Sans']],
+  font: [['original','Original del EPUB'],['Literata','Literata'],['serif','Serif'],['sans','Sans'],['atkinson','Alta legibilidad']],
   width: [['estrecho','Estrecho'],['normal','Normal'],['amplio','Amplio']],
   lh: [['compacto','Compacto'],['comodo','Cómodo'],['amplio','Amplio']],
   align: [['izquierda','Izquierda'],['justificada','Justificada']],

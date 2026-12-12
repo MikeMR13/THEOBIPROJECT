@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 const tts=readFileSync('src/tts.js','utf8');
 const reader=readFileSync('src/reader.js','utf8');
-assert(reader.includes('window.__obiReaderTTS = { info: ttsInfo, nextChapter: ttsNextChapter }'));
+assert(reader.includes('window.__obiReaderTTS = { info: ttsInfo, nextChapter: ttsNextChapter, sleep:'));
 assert(reader.includes("!window.__obiTTS?.isActive?.()"),'El paginado visual no debe interrumpir TTS');
 assert(reader.includes('data-k="autosecs"'),'Segundos ajustables desde Aa');
 assert(tts.includes("document.addEventListener('visibilitychange'"),'Guardar estado al ocultar');

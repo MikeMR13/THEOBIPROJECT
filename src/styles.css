@@ -57,7 +57,7 @@ body.rd-zen .rd-zen-x{display:block;position:fixed;right:14px;bottom:14px;z-inde
 .rd[data-width="estrecho"] .rd-ch{max-width:56ch}.rd[data-width="amplio"] .rd-ch{max-width:84ch}
 .rd[data-lh="compacto"] .rd-ch{line-height:1.55}.rd[data-lh="amplio"] .rd-ch{line-height:2.05}
 .rd[data-align="justificada"] .rd-body p{text-align:justify;hyphens:auto}
-.rd[data-font="serif"] .rd-ch{font-family:Georgia,'Times New Roman',serif}.rd[data-font="sans"] .rd-ch{font-family:'IBM Plex Sans',system-ui,sans-serif}
+.rd[data-font="serif"] .rd-ch{font-family:Georgia,'Times New Roman',serif}.rd[data-font="sans"] .rd-ch{font-family:'IBM Plex Sans',system-ui,sans-serif}.rd[data-font="atkinson"] .rd-ch{font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif}
 .rd-head{margin-bottom:28px;padding-bottom:14px;border-bottom:1px solid var(--ln)}.rd-head h2{margin:10px 0 0;font-size:clamp(1.9em,5vw,2.4em);line-height:1.15;font-weight:700;text-wrap:balance;letter-spacing:-.01em}.rd .mono{color:var(--mt)}
 .rd-team{display:flex;justify-content:center;align-items:center;width:max-content;max-width:100%;margin:0 auto 22px;text-decoration:none}.rd-team.has-logo{padding:0;background:none;border:0}.rd-team img{display:block;max-width:min(220px,60vw);max-height:64px;width:auto;height:auto;object-fit:contain}.rd-team .mono{font-size:11px;letter-spacing:.14em;text-transform:uppercase}a.rd-team:hover .mono{color:var(--fg)}a.rd-team:hover img{opacity:.85}a.rd-team:focus-visible{outline:2px solid var(--gold,#f2c230);outline-offset:4px}
 .rd-body p{margin:0 0 .9em;text-wrap:pretty}
