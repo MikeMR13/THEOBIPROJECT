@@ -44,7 +44,7 @@ assert(shell.includes('createMobileNavigation()') && shell.includes('bindMobileN
 assert(shell.includes('siteChromeCss()') && shell.includes('id = \'sr-css\''),
   'Faltan estilos del menú y del buscador sin la UI pública');
 const boot = source('src/boot.js');
-assert(boot.includes("ui.href = '/ui.js?v=62'"), 'Falta precarga selectiva de UI en rutas públicas');
+assert(boot.includes("ui.href = '/ui.js?v=63'"), 'Falta precarga selectiva de UI en rutas públicas');
 assert(boot.includes("path === '/catalogo'") && boot.includes("path === '/'"), 'Inicio y Catálogo deben mantener precarga de UI');
 assert(!boot.includes("path === '/estudio'"), 'Estudio no debe precargar UI');
 const ui = source('src/ui.js');

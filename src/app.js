@@ -47,7 +47,7 @@ const rd = () => R ? Promise.resolve(R) :
 let U, uiModuleRequest;
 // No evaluar el módulo público al arrancar rutas privadas.
 // La PWA conserva ui.js versionado en el precaché para uso offline.
-const uiModule = () => uiModuleRequest ||= import('/ui.js?v=62')
+const uiModule = () => uiModuleRequest ||= import('/ui.js?v=63')
   .catch(error => { uiModuleRequest = null; throw error; });
 const ui = async () => U ||= (await uiModule()).createUI(CTX());
 const publicView = async (path, method, ...args) => {

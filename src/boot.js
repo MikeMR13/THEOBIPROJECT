@@ -8,7 +8,7 @@
       /^\/(?:serie|equipo)\/[\w-]+$/.test(path)) {
     var ui = document.createElement('link');
     ui.rel = 'modulepreload';
-    ui.href = '/ui.js?v=62';
+    ui.href = '/ui.js?v=63';
     document.head.appendChild(ui);
   }
   // Entrada directa a un capítulo (enlace compartido, marcador): el lector se pide ya, en paralelo con app.js.
