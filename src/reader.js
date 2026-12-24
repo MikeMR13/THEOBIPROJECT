@@ -71,7 +71,9 @@ export function createReader(ctx){
 
   // ---------- datos ----------
   // Ficha de la obra (serie + lista de capítulos + volúmenes). Antes eran 2 viajes encadenados (serie → capítulos);
-  // ahora los tres van juntos filtrando por el slug, y la última copia queda guardada para abrir al instante la próxima vez.
+  // serie y volúmenes van juntos por slug; los capítulos esperan el id de la obra. Filtrarlos por «series.slug» obligaba
+  // a la base a evaluar los permisos de TODOS los capítulos del sitio y superaba el límite de 3 s sin cuenta.
+  // La última copia queda guardada para abrir al instante la próxima vez.
   const META_KEY = slug => 'obi-meta-' + slug;
   const CH_COLS = 'id,num,vol,title,section_type,volume_id,status,publish_at,content_warnings,teaser,teaser_on,updated_at';
   // Una precarga de enlace y la apertura pueden solicitar la misma ficha simultáneamente.
@@ -80,9 +82,10 @@ export function createReader(ctx){
   function fetchMeta(slug){
     const inflight = metaFlights.get(slug);
     if (inflight) return inflight;
+    const serie = Promise.resolve(sb.from('series').select('id,slug,title,published,team_id,cover_path,teams(name,slug,status,avatar_path,settings,reader_defaults,color)').eq('slug', slug).maybeSingle());
     const request = Promise.all([
-      sb.from('series').select('id,slug,title,published,team_id,cover_path,teams(name,slug,status,avatar_path,settings,reader_defaults,color)').eq('slug', slug).maybeSingle(),
-      sb.from('chapters').select(CH_COLS + ',series!inner(slug)').eq('series.slug', slug).is('deleted_at', null).order('num'),
+      serie,
+      serie.then(r => r.error || !r.data ? { data: [], error: null } : sb.from('chapters').select(CH_COLS).eq('series_id', r.data.id).is('deleted_at', null).order('num')),
       sb.from('volumes').select('id,num,title,status,published_at,epub_fonts,cover_path,series!inner(slug)').eq('series.slug', slug).is('deleted_at', null).order('num')
     ]).then(([a, b, c]) => { const e = a.error || b.error || c.error; if (e) throw e; if (!a.data) return null;
       const strip = l => (l || []).map(({ series, ...x }) => x);
@@ -122,6 +125,7 @@ export function createReader(ctx){
       S.extras = Promise.resolve();
       return true;
     }
+    S.loadFailed = false;
     let m = null, offGl = null; const hit = cachedMeta(slug);
     const hasHit = !!(hit?.series && hit.series.published != null &&
       Array.isArray(hit.chapters) && hit.chapters.every(c => c.status != null) &&
@@ -134,7 +138,7 @@ export function createReader(ctx){
     if (hasHit) m = hit;
     else {
       try { m = await fetchMeta(slug); }
-      catch { const o = await offlineMeta(slug); if (o) { m = { series: o.series, chapters: o.chapters, vols: o.vols }; offGl = o.gloss || null; } }
+      catch { const o = await offlineMeta(slug); if (o) { m = { series: o.series, chapters: o.chapters, vols: o.vols }; offGl = o.gloss || null; } else S.loadFailed = true; }
     }
     if (!stillCurrent() || !m?.series) return false;
     setSeries(m);
@@ -454,6 +458,11 @@ export function createReader(ctx){
     const m = S.series?.slug === slug ? { chapters: S.chapters } : cachedMeta(slug), ch = m?.chapters?.find(c => c.num === num);
     if (ch) { if (S.bodies.has(ch.id) && S.bodyVersions.get(ch.id) === (ch.updated_at || null) || await cacheGet(ch)) return; const d = await bodyBySlug(slug, num); if (d?.body && d.id === ch.id) cachePut(ch, d.body); return; }
     bodyBySlug(slug, num); fetchMeta(slug).catch(() => {}); }
+  // Una consulta fallida o cancelada no significa que la obra no exista: ofrecer reintentar.
+  function loadError(title, retry){
+    app.innerHTML = `<h1>${esc(title)}</h1><p role="alert">Hubo un problema temporal al cargar la obra. Inténtalo de nuevo en unos segundos.</p><p style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-retry>Reintentar</button><a href="/catalogo">Ir al catálogo</a></p>`;
+    app.querySelector('[data-retry]').onclick = () => { void retry(); };
+  }
   async function open(slug, num){
     const openingUser = getUser()?.id || null, openingId = (S.openId || 0) + 1;
     S.openId = openingId;
@@ -468,7 +477,7 @@ export function createReader(ctx){
     const prefsUid = getUser()?.id || null;
     if (S.prefsOwner !== prefsUid) { clearTimeout(prefT); S.remote=null; }
     const prefsP = S.remote ? null : loadPrefs();
-    if (!(await loadSeries(slug, num, stillOpening))) { if (!stillOpening()) return; app.innerHTML = '<h1>Serie no encontrada</h1><p><a href="/catalogo">Ir al catálogo</a></p>'; return; }
+    if (!(await loadSeries(slug, num, stillOpening))) { if (!stillOpening()) return; if (S.loadFailed) return loadError('No se pudo abrir el capítulo', () => open(slug, num)); app.innerHTML = '<h1>Serie no encontrada</h1><p><a href="/catalogo">Ir al catálogo</a></p>'; return; }
     if (!stillOpening()) return;
     const ch = S.chapters.find(c => c.num === num);
     if (!ch) { const { data: L } = navigator.onLine ? await sb.rpc('lock_info', { p_slug: slug, p_num: num }).then(x => x, () => ({ data: null })) : { data: null }; if (!stillOpening()) return; if (L) { const P = await import('/patreon.js?v=1'); if (!stillOpening()) return; app.innerHTML = P.lockHTML(L, esc, slug); app.querySelector('#lk-link')?.addEventListener('click', () => P.start(sb, url, 'link', null, toast)); return; } app.innerHTML = '<h1>Capítulo no disponible</h1><p>Puede que aún no se publique. <a href="/serie/' + esc(slug) + '">Volver a la obra</a></p>'; return; }
@@ -1416,7 +1425,7 @@ export function createReader(ctx){
 
   async function annotationsPage(slug){
     const user = getUser(); if (!user) return go('/entrar');
-    if (!(await loadSeries(slug))) { app.innerHTML = '<h1>Serie no encontrada</h1>'; return; }
+    if (!(await loadSeries(slug))) { if (S.loadFailed) return loadError('No se pudieron cargar tus anotaciones', () => annotationsPage(slug)); app.innerHTML = '<h1>Serie no encontrada</h1>'; return; }
     S.annots = await fetchAnnots(S.chapters.map(c => c.id));
     const byCh = S.chapters.map(c => [c, S.annots.filter(a => a.chapter_id === c.id).sort((x, y) => x.block - y.block || x.start_at - y.start_at)]).filter(([, l]) => l.length);
     app.innerHTML = `<h1>Mis anotaciones</h1><p class="mono">${esc(S.series.title)} · ${S.annots.length} anotaciones</p>

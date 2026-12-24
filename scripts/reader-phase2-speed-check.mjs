@@ -15,12 +15,12 @@ const blocks = [{type:'paragraph',text:'Contenido del capítulo'}];
 
 // Precargar y abrir simultáneamente una novela solicita una sola ficha (3 consultas).
 {
-  const pending = Promise.withResolvers(), calls = [];
+  const pending = Promise.withResolvers(), calls = [], filters = [];
   const sb = {from(table) {
     calls.push(table);
     return {
       select() { return this; },
-      eq() { return this; },
+      eq(key,value) { filters.push([table,key,value]); return this; },
       is() { return this; },
       order() { return Promise.resolve({data: table === 'chapters' ? [{id:'c1',num:1}] : [{id:'v1',num:1}], error:null}); },
       maybeSingle() { return pending.promise.then(() => ({data:{id:'s1',slug:'demo',title:'Demo'},error:null})); }
@@ -32,13 +32,30 @@ const blocks = [{type:'paragraph',text:'Contenido del capítulo'}];
   const api = vm.runInNewContext('(()=>{' + snippet + 'return {fetchMeta,metaFlights}})()',ctx);
   const a=api.fetchMeta('demo'), b=api.fetchMeta('demo');
   assert.equal(a,b,'Las aperturas simultáneas reutilizan exactamente la misma promesa');
-  assert.equal(calls.length,3,'No repetir consultas de series, capítulos y volúmenes');
+  assert.deepEqual(calls,['series','volumes'],'Los capítulos esperan el id de la obra');
   pending.resolve();
   const [ma,mb] = await Promise.all([a,b]);
   assert.equal(ma,mb);
+  assert.deepEqual([...calls].sort(),['chapters','series','volumes'],'No repetir consultas de series, capítulos y volúmenes');
+  assert.deepEqual(filters.filter(f=>f[0]==='chapters'),[['chapters','series_id','s1']],
+    'Pedir solo los capítulos de la obra: filtrar por series.slug recorre todo el sitio y agota el límite sin cuenta');
+  assert.equal(ma.chapters.length,1);
   await delay(0);
   assert.equal(api.metaFlights.size,0,'Liberar la promesa al finalizar');
   assert.equal(stored.length,1,'Metadatos guardados una sola vez');
+}
+
+// Falla temporal ≠ obra inexistente.
+{
+  const run=async fetchMeta=>{
+    const S={series:null,chapters:[],vols:[],bodies:new Map()};
+    const fn=vm.runInNewContext('(()=>{'+section('  async function loadSeries(','  const early = new Map();')+'return loadSeries})()',
+      {S,navigator:{onLine:true},cachedMeta:()=>null,fetchMeta,offlineMeta:async()=>null,Date,Map,Promise});
+    return [await fn('demo',1),S.loadFailed];
+  };
+  assert.deepEqual(await run(async()=>{throw Error('timeout')}),[false,true],'Una consulta cancelada debe ofrecer Reintentar');
+  assert.deepEqual(await run(async()=>null),[false,false],'Una obra inexistente conserva «Serie no encontrada»');
+  assert(reader.includes("if (S.loadFailed) return loadError(")&&reader.includes('data-retry'),'Falta Reintentar en el lector');
 }
 
 // Una descarga iniciada con hover puede ganar a Cache Storage sin esperar al disco.
