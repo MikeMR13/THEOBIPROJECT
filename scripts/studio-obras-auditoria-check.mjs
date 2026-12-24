@@ -30,7 +30,7 @@ assert.equal(ids({sort:'activity'}),'a,b,c');
 assert.equal(importWorkUrl('id con espacios'),'/estudio/importar?obra=id%20con%20espacios');
 const file={type:'image/jpeg',size:1024};
 assert.equal(await optimizeStudioCover(file),file,'Sin API de imagen, conservar archivo original');
-const st=read('src/studio.js')+read('src/studio-new-work.js'),imp=read('src/studio-importer.js'),css=read('src/studio.css')+'\n'+read('src/studio-obras.css');
+const st=read('src/studio.js')+read('src/studio-new-work.js')+read('src/studio-team-base.js'),imp=read('src/studio-importer.js'),css=read('src/studio.css')+'\n'+read('src/studio-obras.css');
 const pub=read('src/studio-series-publication.js'),cover=read('src/series-cover-editor.js'),view=read('src/studio-works-view.js');
 const requires=(source,checks,name)=>checks.forEach(s=>assert(source.includes(s),name+': '+s));
 requires(st,[
@@ -40,7 +40,7 @@ requires(st,[
 
 
 
-"const volumesRequest = studioBounded(readPages(",
+"bounded(readPages((from, to) => sb.from('volumes')",
 "select('id,series_id,deleted_at').in('series_id', ids)",
 "cover_thumb_path",
 
@@ -90,8 +90,8 @@ assert(st.includes('/studio-obras.css?v=7'),'CSS Obras debe cargarse de forma ve
 assert(read('src/app.js').includes("/studio.js?v=64"));
 assert(read('src/index.html').includes('/app.js?v=56'));
 // Contrato: los paneles nunca confunden respuestas omitidas con 0 obras/erratas.
-const studioSource=read('src/studio.js'), appSource=read('src/app.js');
-assert.match(studioSource, /if \(error\) throw new Error\('No se pudieron recuperar las obras:/,
+const studioSource=read('src/studio.js'), baseSource=read('src/studio-team-base.js'), appSource=read('src/app.js');
+assert.match(baseSource, /if \(error\) throw new Error\('No se pudieron recuperar las obras:/,
   'Un error al consultar series no equivale a una estantería vacía');
 assert.match(studioSource, /if \(error\) throw new Error\('No se pudieron verificar los equipos:/,
   'Una membresía no comprobada no concede acceso a Studio');
@@ -105,13 +105,13 @@ assert.match(studioSource, /const viewsRequest = Promise\.resolve\(sb\.rpc\('tea
   'Las estadísticas deben consultarse independientemente del primer dibujo');
 assert.match(studioSource, /void viewsRequest\.then\(/,
   'Las vistas tardías deben hidratar solo su propio panel');
-assert.match(studioSource, /const volumesRequest = studioBounded\(readPages\(/,
+assert.match(baseSource, /bounded\(readPages\(\(from, to\) => sb\.from\('volumes'\)/,
   'Los volúmenes deben paginarse para evitar conteos anidados o truncamiento');
-assert.match(studioSource, /select\('id,series_id,deleted_at'\)\.in\('series_id', ids\)/,
+assert.match(baseSource, /select\('id,series_id,deleted_at'\)\.in\('series_id', ids\)/,
   'Solo consultar identificadores de volúmenes necesarios para los conteos');
-assert.doesNotMatch(studioSource, /theme,volumes\(id,deleted_at\)/,
+assert.doesNotMatch(baseSource, /theme,volumes\(id,deleted_at\)/,
   'Nunca volver a incluir volúmenes anidados en la consulta de series de Estudio');
-assert.match(studioSource, /const refreshWorks = bindStudioWorksControls\(/);
+assert.match(studioSource, /refreshWorks = bindStudioWorksControls\(/);
 assert.match(view, /return renderResults;/, 'Los filtros deben conservarse al actualizar métricas de preestreno');
 assert.match(studioSource, /No se pudieron recuperar los volúmenes|No se pudieron recuperar la ficha/,
   'La ficha debe exponer errores recuperables');
