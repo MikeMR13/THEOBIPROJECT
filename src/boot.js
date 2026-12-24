@@ -12,7 +12,7 @@
     document.head.appendChild(ui);
   }
   // Entrada directa a un capítulo (enlace compartido, marcador): el lector se pide ya, en paralelo con app.js.
-  if (/^\/leer\//.test(path)) { var rd = document.createElement('link'); rd.rel = 'modulepreload'; rd.href = '/reader.js?v=26'; document.head.appendChild(rd); }
+  if (/^\/leer\//.test(path)) { var rd = document.createElement('link'); rd.rel = 'modulepreload'; rd.href = '/reader.js?v=27'; document.head.appendChild(rd); }
   // 4. Portadas diferidas: los elementos con data-bg reciben su background-image al acercarse a la pantalla
   //    (el catálogo ya no descarga decenas de portadas que nadie ve).
   (function(){

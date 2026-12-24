@@ -41,7 +41,7 @@ let R, readerRequest;
 // Compartir la misma importación entre navegación, historial y precargas.
 // Si falla una descarga puntual, permitir reintento en la próxima navegación.
 const rd = () => R ? Promise.resolve(R) :
-  readerRequest ||= import('/reader.js?v=26')
+  readerRequest ||= import('/reader.js?v=27')
     .then(({ createReader }) => R = createReader(CTX()))
     .catch(error => { readerRequest = null; throw error; });
 let U, uiModuleRequest;

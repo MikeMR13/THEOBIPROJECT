@@ -18,7 +18,7 @@ for (const module of ['reader.js','blocks.js']) {
 }
 assert(!/^\s*import\s*\{\s*createReader\s*\}\s*from\s*['"]/m.test(app),
   'reader.js sigue como dependencia estática del arranque');
-assert(app.includes("import('/reader.js?v=26')"),
+assert(app.includes("import('/reader.js?v=27')"),
   'Falta importación dinámica del lector');
 assert(swBuild.includes("'reader.js', 'blocks.js'"),
   'El lector debe mantenerse en el shell PWA incluso si no se precarga en HTML');
@@ -37,12 +37,12 @@ const start = app.indexOf('let R, readerRequest;');
 const end = app.indexOf('let U, uiModuleRequest;',start);
 assert(start>=0 && end>start,'Falta bloque de loader del lector');
 const original=app.slice(start,end);
-assert(original.includes("import('/reader.js?v=26')"));
-const source=original.replace("import('/reader.js?v=26')","fakeImport('/reader.js?v=26')");
+assert(original.includes("import('/reader.js?v=27')"));
+const source=original.replace("import('/reader.js?v=27')","fakeImport('/reader.js?v=27')");
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return {promise,resolve,reject};};
 let request=deferred(),calls=0,constructed=0;
 const context={CTX:()=>({testContext:true}),fakeImport:spec=>{
-  assert.equal(spec,'/reader.js?v=26');calls++;return request.promise;
+  assert.equal(spec,'/reader.js?v=27');calls++;return request.promise;
 }};
 const loader=vm.runInNewContext('(()=>{\n'+source+'\nreturn {rd};})()',context);
 const first=loader.rd(),second=loader.rd();
