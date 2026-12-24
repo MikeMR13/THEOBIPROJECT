@@ -67,12 +67,12 @@ try {
   assert.match(read('src/studio.js'),/r\.team_slug === T\.team\.slug/,'No mostrar preestrenos de equipos ajenos');
   assert.match(read('src/studio.js'),/prelaunchById\.has\(w\.id\)/,'Revalidación local antes de copiar');
   assert.match(read('src/share.js'),/\.ui-series-page \.ui-series-actions/,'Reutilizar menú unificado, no compartir borradores');
-  assert.match(read('src/app.js'),/\/ui\.js\?v=62/);
+  assert.match(read('src/app.js'),/\/ui\.js\?v=63/);
   assert.match(read('src/app.js'),/\/studio\.js\?v=64/);
   assert.match(read('src/ui.js'),/\.\/prelaunch\.js\?v=4/);
   assert.match(read('src/index.html'),/\/app\.js\?v=56/);
   assert.doesNotMatch(read('src/index.html'), /rel="modulepreload" href="\/ui\.js/, 'UI pública no debe precargarse en rutas privadas');
-  assert.match(read('src/app.js'), /import\('\/ui\.js\?v=62'\)/, 'La vista pública importa su UI versionada bajo demanda');
+  assert.match(read('src/app.js'), /import\('\/ui\.js\?v=63'\)/, 'La vista pública importa su UI versionada bajo demanda');
   const cssVersion = Number(read('src/index.html').match(/\/styles\.css\?v=(\d+)/)?.[1] || 0);
   assert(cssVersion >= 33, 'La hoja de estilos nueva debe invalidar la caché anterior');
   console.log('✓ Fase 2: seguimiento reversible, compartir público y Estudio sin enlaces a borradores.');

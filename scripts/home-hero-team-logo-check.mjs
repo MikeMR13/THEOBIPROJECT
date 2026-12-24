@@ -22,7 +22,8 @@ assert(ui.includes('class="ob-hero-team-logo${hasTeamImage') && ui.includes('hre
  'Imagen y texto deben enlazar al mismo perfil del equipo');
 assert(ui.includes('.ob-hero-team-logo.is-text span{') && !ui.includes('.ob-hero-team-logo span{display:none}'),
  'El texto debe ser visible incluso en 320 píxeles');
-assert(ui.includes('const teamLogo = ') && ui.includes('${teamLogo}</div>'),
+assert(ui.includes('const teamLogo = ') && ui.includes('${teamColumn}</div>') &&
+ ui.includes('<div class="ob-hero-teams">${teamLogo}${partners}</div>'),
  'Presentar el logo dentro de la cabecera en todas las categorías');
 assert(ui.includes('class="ob-hero-meta"') && ui.includes('class="ob-hero-head"'),
  'Avisos y logo deben ocupar columnas independientes');

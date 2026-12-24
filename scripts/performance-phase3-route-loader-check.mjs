@@ -10,7 +10,7 @@ const swBuild = readFileSync('scripts/build.mjs','utf8');
 const preloads = [...html.matchAll(/rel="modulepreload"\s+href="([^"]+)"/g)].map(m=>m[1]);
 assert(preloads.some(x=>x.startsWith('/app.js?')) && !preloads.some(x=>x.startsWith('/ui.js?')),
   'El shell carga app.js, pero no debe descargar UI en rutas privadas');
-assert(app.includes("import('/ui.js?v=62')"), 'UI pública debe importarse según la ruta');
+assert(app.includes("import('/ui.js?v=63')"), 'UI pública debe importarse según la ruta');
 assert(swBuild.includes("'ui.js', 'reader.js', 'blocks.js'"), 'No eliminar UI del precaché PWA');
 for (const module of ['reader.js','blocks.js']) {
   assert(!preloads.some(x=>x.startsWith('/'+module+'?')),
@@ -72,12 +72,12 @@ const uiStart = app.indexOf('let U, uiModuleRequest;');
 const uiEnd = app.indexOf('// La navegación global existe desde el inicio', uiStart);
 assert(uiStart >= 0 && uiEnd > uiStart, 'Falta loader diferido de UI');
 const uiSource = app.slice(uiStart, uiEnd)
-  .replace("import('/ui.js?v=62')", "fakeImport('/ui.js?v=62')");
+  .replace("import('/ui.js?v=63')", "fakeImport('/ui.js?v=63')");
 let uiRequest = deferred(), uiLoads = 0, uiConstructed = 0, uiHome = 0;
 const uiContext = {
   CTX: () => ({ testUI: true }),
   location: { pathname: '/' },
-  fakeImport: spec => { assert.equal(spec, '/ui.js?v=62'); uiLoads++; return uiRequest.promise; }
+  fakeImport: spec => { assert.equal(spec, '/ui.js?v=63'); uiLoads++; return uiRequest.promise; }
 };
 const uiLoader = vm.runInNewContext('(()=>{\n' + uiSource +
   '\nreturn { publicView, ui };})()', uiContext);

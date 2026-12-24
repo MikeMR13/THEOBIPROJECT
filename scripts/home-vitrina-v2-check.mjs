@@ -13,6 +13,12 @@ function browserCheck(){
   ok(s.dataset.vtKeys==='pub:1|pub:2|pre:3','Claves editoriales alteradas');
   ok(s.querySelector('.ob-hero-team-logo')?.getAttribute('href')==='/equipo/equipo','Identidad del equipo perdida');
   ok(!!s.querySelector('.ob-hero-partners'),'Colaboradores desaparecidos');
+  const lead=r('.ob-hero-team-logo'),mate=r('.ob-hero-partners .obi-credit img'),heading=r('.ob-txt h2');
+  ok(mate.top>=lead.bottom-1&&Math.abs((mate.left+mate.right)/2-(lead.left+lead.right)/2)<=2,'El colaborador no está debajo del grupo principal');
+  ok(heading.right<=Math.min(lead.left,mate.left)+1||mate.bottom<=heading.top+1,'Los logos invaden el título');
+  const syn=r('.ob-txt .ob-syn');
+  ok(syn.height<1||syn.top>=mate.bottom-1||syn.right<=mate.left+1,'El logo colaborador invade la sinopsis');
+  ok(mate.height>=22,'El logo colaborador es demasiado pequeño');
   ok(!!s.querySelector('.ob-hero-rank'),'Ranking desaparecido');
   ok(s.querySelector('.ob-acts .a2')?.getAttribute('href')==='/leer/obra/14','Progreso de lectura modificado');
   ok(!!s.querySelector('.ob-pager2 button[data-hp]'),'Pausa no disponible');
@@ -114,7 +120,7 @@ async function run(){
   assert(seasonCss,'Faltan estilos reales de temporada');
   const siteCss=readFileSync('src/styles.css','utf8')+'\n'+JSON.parse(cssMatch[1])+'\n'+seasonCss;
   for(const needle of [
-    "home-vitrina.js?v=9","enhanceHomeVitrina(el, feat, i,","activeNotice: currentNotice",
+    "home-vitrina.js?v=10","enhanceHomeVitrina(el, feat, i,","activeNotice: currentNotice",
     "el.dataset.vtKeys === feat.map(heroKey).join('|')","el.__vtStop?.()",
     "isFocused: el.contains(document.activeElement)","homeMetrics.shown(heroKey(s)","homeMetrics.clicked(s.slug",
     "prelaunch_calendar","creditsHTML({publicCredits:","heroClock.show({"
@@ -149,8 +155,7 @@ async function run(){
   <span class="ob-vk">新刊</span><div class="ob-cov"><div class="f"></div></div>
   <div class="ob-txt"><div class="ob-hero-copy"><div class="ob-hero-head"><div class="ob-hero-meta">
   <span class="ob-kick">第２巻 · 新刊</span><div class="ob-hero-flags"><span class="ob-badge">¡NUEVO VOLUMEN!</span></div><div class="ob-hero-rank"><a class="rk-bdg" href="/ranking">#2 Top de la semana</a></div></div>
-  <a class="ob-hero-team-logo" href="/equipo/equipo"><img alt="" src="/covers/team.svg"></a></div>
-  <div class="ob-hero-partners"><a href="/equipo/colaborador">Créditos de colaborador</a></div>
+  <div class="ob-hero-teams"><a class="ob-hero-team-logo" href="/equipo/equipo"><img alt="" src="/covers/team.svg"></a><span class="ob-hero-partners"><span class="obi-credits obi-credits--hero"><a class="obi-credit has-logo" href="/equipo/colaborador"><img alt="Colaborador" src="/covers/partner.svg"></a></span></span></div></div>
   <h2><a class="ob-h1a" href="/serie/obra">${long.repeat(2)}</a></h2>
   <p class="ob-syn">${long.repeat(3)}</p></div>
   <div class="ob-hero-footer"><div class="ob-acts"><a class="a1" href="/serie/obra">Ver volumen 2</a><a class="a2" href="/leer/obra/14">Continuar lectura</a></div></div></div>
