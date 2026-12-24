@@ -20,6 +20,7 @@ import { mountWorkRelationsEditor } from './studio-related-editor.js?v=2';
 import { bindVolumeCoverGallery } from './volume-cover-gallery.js?v=1';
 import { mountSeriesCoverEditor, uploadSeriesCover } from './series-cover-editor.js?v=3';
 import { optimizeStudioCover } from './studio-cover-image.js?v=1';
+import { createTeamBase } from './studio-team-base.js?v=1';
 import { selectStudioWorks, importWorkUrl } from './studio-works-utils.js?v=2';
 import { loadPublicUpcoming } from './prelaunch-discovery.js?v=1';
 import { loadTeamPrelaunchMetrics } from './prelaunch-metrics.js?v=1';
@@ -51,8 +52,6 @@ export function createStudio(ctx){
   ]);
   const studioLive = (path, teamId, userId) =>
     location.pathname === path && T.team?.id === teamId && getUser()?.id === userId;
-  let teamBaseCache = null;
-  const invalidateTeamBase = () => { teamBaseCache = null; };
   const TZS = [['America/Mexico_City','Ciudad de México'],['America/Monterrey','Monterrey'],['America/Tijuana','Tijuana'],['America/Bogota','Bogotá'],['America/Lima','Lima'],['America/Caracas','Caracas'],['America/Santiago','Santiago de Chile'],['America/Argentina/Buenos_Aires','Buenos Aires'],['America/Montevideo','Montevideo'],['America/Guatemala','Centroamérica'],['America/Santo_Domingo','Santo Domingo'],['America/New_York','Nueva York · Miami'],['America/Los_Angeles','Los Ángeles'],['Europe/Madrid','Madrid'],['Asia/Tokyo','Tokio'],['UTC','UTC']];
   const devTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const tzPick = () => localStorage.getItem('obi-tz-pick') || (localStorage.getItem('obi-tz-mode') === 'team' ? 'team' : 'device');
@@ -234,7 +233,7 @@ export function createStudio(ctx){
     const v = vols?.[0]; if (!v) { toast('Crea primero un volumen en la ficha de la obra'); return go('/estudio/obra/' + s.slug); }
     const num = (chs?.[0]?.num || 0) + 1;
     const { data, error } = await sb.from('chapters').insert({ series_id: s.id, volume_id: v.id, vol: v.num, num, title: 'Capítulo ' + num, body: [], status: 'draft', section_type: 'Capítulo' }).select('id').single();
-    if (error) throw error; go('/estudio/editar/' + data.id);
+    if (error) throw error; teamBase.invalidate(); go('/estudio/editar/' + data.id);
   }
   async function newChapterPicker(){
     const { data: w } = await sb.from('series').select('id,slug,title').eq('team_id', T.team.id).is('archived_at', null).order('title');
@@ -276,7 +275,7 @@ export function createStudio(ctx){
     const uid = getUser()?.id, team = T.teams.find(t => t.id === id) || T.teams[0];
     if (!uid || T.userId !== uid || !team) return false;
     T.team = team; T.perms = {}; T.permsTeamId = null; T.roleName = null; T.works = null;
-    invalidateTeamBase();
+    teamBase.invalidate();
     localStorage.setItem('obi-team', team.id);
     // Permisos son obligatorios; preferencia horaria y nombre de rol no lo son.
     const permsRequest = studioBounded(sb.rpc('my_team_permissions', { t: team.id }), 10000);
@@ -300,67 +299,13 @@ export function createStudio(ctx){
   const utagOn = t => !!(t && t.on && (t.text || '').trim() && (!t.until || new Date(t.until + 'T23:59:59') >= new Date()));
   const utagHTML = t => { const c0 = /^#[\da-f]{6}$/i.test(t.color || '') ? t.color : '#f2c230', c = t.season ? `var(--sea,${c0})` : c0, ink = t.season ? '#0d0c0a' : UTAG_INK(c0), solid = t.style !== 'outline'; return `<span class="ob-utag" style="display:inline-flex;align-items:center;margin-left:8px;padding:2px 8px;font:600 11px/1.5 'IBM Plex Mono',monospace;letter-spacing:.04em;text-transform:uppercase;vertical-align:2px;white-space:nowrap;${solid ? `background:${c};color:${ink};border:1px solid ${c}` : `background:transparent;color:${c};border:1px solid ${c}`}">${esc(t.text.trim().slice(0, 24))}</span>`; };
 
-  // Compartir solo las lecturas comunes de Resumen/Obras. La promesa se
-  // descarta pronto para que publicaciones y ediciones no queden obsoletas.
-  async function teamBaseData(onWorks){
-    const teamId = T.team.id, uid = getUser()?.id;
-    if (teamBaseCache?.teamId === teamId && teamBaseCache?.uid === uid &&
-        Date.now() < teamBaseCache.expires) {
-      if (onWorks) {
-        if (teamBaseCache.previewWorks) onWorks(teamBaseCache.previewWorks);
-        else teamBaseCache.listeners.push(onWorks);
-      }
-      return teamBaseCache.promise;
-    }
-    const entry = { teamId, uid, expires: Date.now() + 4000, promise: null,
-      previewWorks: null, listeners: onWorks ? [onWorks] : [] };
-    teamBaseCache = entry;
-    const promise = (async () => {
-      const { data: works, error } = await studioBounded(sb.from('series')
-        .select('id,slug,title,short,synopsis,genres,cover_path,cover_thumb_path,translation_status,published,views,theme')
-        .eq('team_id', teamId).is('archived_at', null).order('title'));
-      if (error) throw new Error('No se pudieron recuperar las obras: ' + errMsg(error));
-      if (!studioLive(location.pathname, teamId, uid)) {
-        // El llamador comprobará la ruta antes de pintar; aquí comprobamos
-        // únicamente la sesión/equipo, pues la cache se comparte entre rutas.
-        if (T.team?.id !== teamId || getUser()?.id !== uid) throw new Error('Equipo cambiado');
-      }
-      entry.previewWorks = works || [];
-      for (const listener of entry.listeners) {
-        try { listener(entry.previewWorks); } catch (error) { console.warn('Vista previa Obras', error); }
-      }
-      entry.listeners.length = 0;
-      const ids = (works || []).map(w => w.id);
-      if (!ids.length) return { works: [], chs: [], sched: [], scheduleOk: true };
-      const { readPages } = await import('/paging.js?v=1');
-      const now = new Date().toISOString();
-      const chaptersRequest = studioBounded(readPages((from, to) => sb.from('chapters')
-        .select('id,num,title,status,publish_at,updated_at,series_id,vol,review_status,stage,assigned_to')
-        .in('series_id', ids).is('deleted_at', null).order('id').range(from, to), { size: 250 }), 14000);
-      const scheduleRequest = studioOptional(sb.from('schedule').select('id,label,at,series_id')
-        .in('series_id', ids).gte('at', now).order('at').limit(20),
-        { data: [], error: { message: 'Programación no verificada' } }, 1250);
-      const volumesRequest = studioBounded(readPages((from, to) => sb.from('volumes')
-        .select('id,series_id,deleted_at').in('series_id', ids)
-        .order('id').range(from, to), { size: 250 }), 12000);
-      const [chapters, schedule, volumes] = await Promise.all([chaptersRequest, scheduleRequest, volumesRequest]);
-      if (schedule?.error) console.warn('Programación del equipo', schedule.error);
-      const bySeries = new Map();
-      for (const volume of volumes.data || []) {
-        if (!bySeries.has(volume.series_id)) bySeries.set(volume.series_id, []);
-        bySeries.get(volume.series_id).push({ id: volume.id, deleted_at: volume.deleted_at });
-      }
-      import('./thumbs.js?v=1').then(m => m.heal(sb, teamId, PUB)).catch(() => {});
-      return { works: (works || []).map(work => ({ ...work, volumes: bySeries.get(work.id) || [] })),
-        chs: chapters.data || [], sched: schedule?.data || [], scheduleOk: !schedule?.error };
-    })();
-    entry.promise = promise;
-    promise.catch(() => { if (teamBaseCache === entry) teamBaseCache = null; });
-    return promise;
-  }
+  // Lecturas comunes de Resumen y Obras, con una caché breve compartida.
+  const teamBase = createTeamBase({ sb, bounded: studioBounded, optional: studioOptional, errMsg: (...args) => errMsg(...args),
+    session: () => ({ teamId: T.team?.id, uid: getUser()?.id }),
+    afterLoad: teamId => { import('./thumbs.js?v=1').then(m => m.heal(sb, teamId, PUB)).catch(() => {}); } });
   async function teamData({ reports = false, onWorks = null } = {}){
     const teamId = T.team.id;
-    const coreRequest = teamBaseData(onWorks);
+    const coreRequest = teamBase.load(onWorks);
     const reportsRequest = reports ? studioOptional(sb.from('reports')
       .select('id,kind,quote,fix,created_at,chapter_id,chapters(num,title,series_id)')
       .eq('status', 'open').order('created_at', { ascending: false }).limit(100),
@@ -449,7 +394,7 @@ export function createStudio(ctx){
         if (label) node.textContent = label;
       });
     }).catch(error => console.warn('Nombres de borradores', error));
-    app.querySelectorAll('[data-fix],[data-dis]').forEach(b => b.onclick = () => busy(b, async () => { const fix = !!b.dataset.fix; const { error } = await sb.from('reports').update({ status: fix ? 'fixed' : 'dismissed' }).eq('id', b.dataset.fix || b.dataset.dis); if (error) throw error; invalidateTeamBase(); toast(fix ? 'Errata marcada como corregida' : 'Errata descartada'); home(); }));
+    app.querySelectorAll('[data-fix],[data-dis]').forEach(b => b.onclick = () => busy(b, async () => { const fix = !!b.dataset.fix; const { error } = await sb.from('reports').update({ status: fix ? 'fixed' : 'dismissed' }).eq('id', b.dataset.fix || b.dataset.dis); if (error) throw error; teamBase.invalidate(); toast(fix ? 'Errata marcada como corregida' : 'Errata descartada'); home(); }));
   }
   const emptyState = () => `<div class="s2-empty"><span>空</span><h2>Tu estudio está vacío</h2><p>Empieza importando un EPUB, DOCX o PDF: armamos la obra con su portada, índice e ilustraciones.</p>${can('create') || can('import') ? '<span style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><a class="btn" href="/estudio/nueva">＋ Crear mi primera obra</a></span>' : '<p class="mono">Pide a tu propietario permiso para crear obras.</p>'}</div>`;
 
@@ -458,52 +403,38 @@ export function createStudio(ctx){
   const newWork = createNewWork({ sb, app, $, esc, toast, go, getUser, T, can, ensure, shell, bindPicker, errMsg: (...args) => errMsg(...args), busy, LIMITS, slugify });
 
   // ---------- obras ----------
+  // Se pinta por partes: las tarjetas en cuanto llegan las obras y, después, los
+  // conteos y las métricas. Al volver a entrar se muestra lo último cargado y se
+  // actualiza por detrás.
   async function works(){
     const path = '/estudio/obras';
     if (!(await ensure())) return;
     const teamId = T.team.id, uid = getUser()?.id;
     const routeUrl = location.pathname + location.search;
-    const live = () => studioLive(path, teamId, uid) && location.pathname + location.search === routeUrl;
+    const run = works.run = (works.run || 0) + 1;
+    const live = () => run === works.run && studioLive(path, teamId, uid) && location.pathname + location.search === routeUrl;
     if (!live()) return;
-    app.innerHTML = shell('Mis obras', '<div id="studio-works-preview" role="status">Cargando obras…</div>', path); bindPicker(works);
-    const baseRequest = studioBounded(teamData({ onWorks: list => {
-      const preview = app.querySelector('#studio-works-preview');
-      if (!live() || !preview) return;
-      preview.innerHTML = list.length
-        ? '<p class="mono">Obras encontradas. Preparando filtros y colaboraciones…</p><div class="s2-work-preview">' +
-          list.map(work => `<p><a href="/estudio/obra/${encodeURIComponent(work.slug)}">${esc(work.title)}</a></p>`).join('') + '</div>'
-        : '<p class="mono">Este equipo aún no tiene obras. Finalizando comprobaciones…</p>';
-    } }), 17000);
-    const [{ works: list, chs, sched, scheduleOk }, { data: inv }, { data: collab }, { data: selectedFeature }, announced] = await studioBounded(Promise.all([baseRequest,
-      sb.from('collaborations').select('id,status,series(title),inviter:teams!collaborations_inviter_team_fkey(name)').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.pending),
-      sb.from('collaborations').select('id,series(slug,title,published,teams(name))').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.active),
-      sb.from('team_featured_series').select('series_id,updated_at').eq('team_id', T.team.id).maybeSingle().then(r=>r,()=>({data:null})),
-      loadPublicUpcoming(sb)]), 17000);
-    if (!live()) return;
-    // La etiqueta «En preestreno» se basa SOLO en anuncios públicamente elegibles.
-    // Nunca se construye una URL pública a partir de borradores internos de volúmenes.
-    const prelaunchById = new Map(announced
-      .filter(r => r.team_slug === T.team.slug)
-      .map(r => [r.series_id, r]));
-    const prelaunchIds = new Set(prelaunchById.keys());
-    const metricsTeamId = teamId;
-    const noMetric = () => ({ available: false, counts: new Map() });
-    const metricsRequest = Promise.all([
-      loadTeamPrelaunchMetrics(sb, metricsTeamId, prelaunchIds),
-      loadTeamPrelaunchViews(sb, metricsTeamId, prelaunchIds)
-    ]);
-    let [prelaunchMetrics, prelaunchViews] = await studioOptional(metricsRequest, [noMetric(), noMetric()], 650);
-    if (!live()) return;
-    const featuredSeriesId=selectedFeature?.series_id||null;
-    const featuredExpiresAt=selectedFeature?.updated_at ? new Date(new Date(selectedFeature.updated_at).getTime()+7*864e5) : null;
+    const last = works.last, snap = last?.teamId === teamId && last.uid === uid && Date.now() - last.at < 10 * 60000 ? last : null;
+    let { list, chs, sched, scheduleOk, inv, collab, feature, announced, prelaunchMetrics, prelaunchViews } = snap ||
+      { list: null, chs: [], sched: [], scheduleOk: true, inv: [], collab: [], feature: null, announced: null, prelaunchMetrics: null, prelaunchViews: null };
+    let counts = snap ? 'ready' : 'loading', failed = '', painted = null, refreshWorks = null, prelaunchById, prelaunchIds;
+    const indexPrelaunch = () => {
+      // La etiqueta «En preestreno» se basa SOLO en anuncios públicamente elegibles.
+      // Nunca se construye una URL pública a partir de borradores internos de volúmenes.
+      prelaunchById = new Map((announced || []).filter(r => r.team_slug === T.team.slug).map(r => [r.series_id, r]));
+      prelaunchIds = new Set(prelaunchById.keys());
+    };
+    indexPrelaunch();
     const pick = new URLSearchParams(location.search).has('nuevo');
     let preferredView = 'cards';
     try { preferredView = localStorage.getItem('obi-studio-works-view') === 'table' ? 'table' : 'cards'; } catch {}
     const state = (works.filters ||= { q:'', status:'all', visibility:'all', release:'all', sort:'title', attention:false, view:preferredView });
     const chosen = () => selectStudioWorks(list, chs, sched, { ...state, prelaunchIds });
-    const toolbar = createStudioWorksToolbar({state,TLS,esc,can});
+    // Un filtro que depende de datos pendientes espera: nunca muestra un resultado falso.
+    const waiting = () => (counts !== 'ready' && (state.attention || ['activity', 'upcoming'].includes(state.sort))) || (!announced && state.release !== 'all')
+      ? (failed ? 'No se pudo aplicar este filtro: faltan datos de los capítulos.' : 'Cargando datos para aplicar este filtro…') : '';
     const card = (work, stats) => createStudioWorkCard({
-      chs,sched,prelaunchById,prelaunchMetrics,prelaunchViews,featuredSeriesId,TLS,wcolor,esc,media,until,ago,can
+      chs,sched,prelaunchById,prelaunchMetrics:prelaunchMetrics||undefined,prelaunchViews:prelaunchViews||undefined,featuredSeriesId:feature?.series_id||null,counts,TLS,wcolor,esc,media,until,ago,can
     })(work, stats);
     const copyPrelaunch = async slug => {
       if (!list.some(w => w.slug === slug && prelaunchById.has(w.id))) throw new Error('Este preestreno ya no tiene una ficha pública válida.');
@@ -511,49 +442,105 @@ export function createStudio(ctx){
       try { await navigator.clipboard.writeText(link); toast('Enlace público del primer vistazo copiado'); }
       catch { await inputObi('Copia el enlace público:', { title:'Primer vistazo', defaultValue:link }); }
     };
-    const body = `${scheduleOk ? '' : '<p role="status" class="mono">La programación no se pudo verificar; los próximos lanzamientos podrían estar incompletos. Recarga para reintentar.</p>'}${(inv || []).map(c => `<div class="st-card"><span>${esc(c.inviter?.name || 'Un equipo')} te invita a colaborar en <strong>${esc(c.series?.title || 'una obra aún no publicada')}</strong></span><span><button class="btn" data-acc="${c.id}">Aceptar</button> <button class="btn ghost" data-rej="${c.id}">Rechazar</button></span></div>`).join('')}
-      ${pick && list.length ? '<div class="st-card"><span>¿En qué obra va el nuevo capítulo? Toca «＋ Nuevo capítulo» en la obra.</span></div>' : ''}
-      ${list.length ? `<div id="studio-prelaunch-metrics">${createPrelaunchMetricsPanel(prelaunchIds, prelaunchMetrics, prelaunchViews)}${renderPrelaunchInterestFunnel(prelaunchIds, prelaunchMetrics, prelaunchViews, list)}</div>${toolbar}
-       <p class="mono s2-feature-note">${featuredSeriesId ? '★ Recomendación actual: ' + esc(list.find(w=>w.id===featuredSeriesId)?.title || 'Obra destacada') + (featuredExpiresAt ? ' · hasta '+esc(fmtTz(featuredExpiresAt,{dateStyle:'medium'})) : '') : 'Puedes destacar una obra publicada durante 7 días'} · una por equipo.</p>
+    // Solo toca el DOM si cambió: actualizar por detrás no interrumpe a quien usa la página.
+    const html = {};
+    const fill = (id, next) => { const box = app.querySelector('#' + id); if (!box || html[id] === next) return false; box.innerHTML = html[id] = next; return true; };
+    const notes = () => `${failed ? `<div class="st-card" role="status"><span>${esc(failed)}</span><button type="button" class="btn ghost" data-works-retry>Reintentar</button></div>` : ''}${scheduleOk ? '' : '<p role="status" class="mono">La programación no se pudo verificar; los próximos lanzamientos podrían estar incompletos. Recarga para reintentar.</p>'}${inv.map(c => `<div class="st-card"><span>${esc(c.inviter?.name || 'Un equipo')} te invita a colaborar en <strong>${esc(c.series?.title || 'una obra aún no publicada')}</strong></span><span><button class="btn" data-acc="${c.id}">Aceptar</button> <button class="btn ghost" data-rej="${c.id}">Rechazar</button></span></div>`).join('')}`;
+    const metricsHTML = () => !announced ? '' : !prelaunchMetrics ? createPrelaunchMetricsPanel(prelaunchIds, { loading: true })
+      : createPrelaunchMetricsPanel(prelaunchIds, prelaunchMetrics, prelaunchViews) + renderPrelaunchInterestFunnel(prelaunchIds, prelaunchMetrics, prelaunchViews, list);
+    const featureHTML = () => {
+      const featuredExpiresAt = feature?.updated_at ? new Date(new Date(feature.updated_at).getTime() + 7 * 864e5) : null;
+      return `${feature?.series_id ? '★ Recomendación actual: ' + esc(list.find(w=>w.id===feature.series_id)?.title || 'Obra destacada') + (featuredExpiresAt ? ' · hasta '+esc(fmtTz(featuredExpiresAt,{dateStyle:'medium'})) : '') : 'Puedes destacar una obra publicada durante 7 días'} · una por equipo.`;
+    };
+    const collabHTML = () => collab.length ? `<h2 class="s2-h2">Colaboraciones</h2><div class="s2-box">${collab.map(c => c.series?.slug ? `<p><a href="/serie/${esc(c.series.slug)}">${esc(c.series.title)}</a> <span class="mono">de ${esc(c.series.teams?.name || 'otro equipo')}${c.series.published === false ? ' · aún no publicada' : ''}</span>${can('edit') ? ` <button type="button" class="lnk danger" data-leave="${c.id}" data-leave-title="${esc(c.series.title)}">Dejar de colaborar</button>` : ''}</p>` : '<p class="mono">Obra en colaboración aún no visible</p>').join('')}</div>` : '';
+    const paint = () => {
+      painted = !!list.length; for (const k in html) delete html[k];
+      app.innerHTML = shell('Mis obras', `<div id="s2-works-notes"></div>
+      ${pick && painted ? '<div class="st-card"><span>¿En qué obra va el nuevo capítulo? Toca «＋ Nuevo capítulo» en la obra.</span></div>' : ''}
+      ${painted ? `<div id="studio-prelaunch-metrics"></div>${createStudioWorksToolbar({state,TLS,esc,can})}
+       <p class="mono s2-feature-note" id="s2-works-feature"></p>
        <div class="s2-works" id="s2-work-list" data-view="${state.view}"></div>` : emptyState()}
-      ${(collab || []).length ? `<h2 class="s2-h2">Colaboraciones</h2><div class="s2-box">${collab.map(c => c.series?.slug ? `<p><a href="/serie/${esc(c.series.slug)}">${esc(c.series.title)}</a> <span class="mono">de ${esc(c.series.teams?.name || 'otro equipo')}${c.series.published === false ? ' · aún no publicada' : ''}</span>${can('edit') ? ` <button type="button" class="lnk danger" data-leave="${c.id}" data-leave-title="${esc(c.series.title)}">Dejar de colaborar</button>` : ''}</p>` : '<p class="mono">Obra en colaboración aún no visible</p>').join('')}</div>` : ''}`;
-    if (!live()) return;
-    app.innerHTML = shell('Mis obras', body, path); bindPicker(works);
-    const refreshWorks = bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,toast,works,newChapter,featuredSeriesId,copyPrelaunch});
-    // Opción 2: calcular el color de cada obra desde su portada (en este navegador, sin servicios). Respeta los elegidos a mano.
-    app.querySelector('#s2-work-colors')?.addEventListener('click', e => busy(e.currentTarget, async () => {
-      const { colorFromImage, saveWorkColor, followsCover } = await import('./cover-color.js?v=1');
-      const todo = list.filter(w => (w.cover_thumb_path || w.cover_path) && followsCover(w.theme));
-      if (!todo.length) return toast('No hay obras con portada para calcular');
-      let done = 0, failed = 0;
-      for (const w of todo) {
-        const color = await colorFromImage(media(w.cover_thumb_path || w.cover_path));
-        if (!color) { failed++; continue; }
-        try { w.theme = await saveWorkColor({ sb, seriesId: w.id, teamId: T.team.id, color, source: 'auto' }); done++; }
-        catch { failed++; }
+      <div id="s2-works-collab"></div>`, path); bindPicker(works);
+      refreshWorks = null;
+      if (!painted) return;
+      refreshWorks = bindStudioWorksControls({app,$,state,chosen,card,waiting,busy,sb,T,toast,works,newChapter,copyPrelaunch,
+        data: { get list() { return list; }, get featuredSeriesId() { return feature?.series_id || null; } },
+        onFeatured: id => { if (works.last) works.last.feature = id ? { series_id: id, updated_at: new Date().toISOString() } : null; }});
+      // Opción 2: calcular el color de cada obra desde su portada (en este navegador, sin servicios). Respeta los elegidos a mano.
+      app.querySelector('#s2-work-colors')?.addEventListener('click', e => busy(e.currentTarget, async () => {
+        const { colorFromImage, saveWorkColor, followsCover } = await import('./cover-color.js?v=1');
+        const todo = list.filter(w => (w.cover_thumb_path || w.cover_path) && followsCover(w.theme));
+        if (!todo.length) return toast('No hay obras con portada para calcular');
+        let done = 0, bad = 0;
+        for (const w of todo) {
+          const color = await colorFromImage(media(w.cover_thumb_path || w.cover_path));
+          if (!color) { bad++; continue; }
+          try { w.theme = await saveWorkColor({ sb, seriesId: w.id, teamId: T.team.id, color, source: 'auto' }); done++; }
+          catch { bad++; }
+        }
+        toast(`Colores actualizados: ${done} de ${todo.length}${bad ? ' · ' + bad + ' sin cambio (no se pudo leer la portada o guardar)' : ''}`);
+        refreshWorks?.();
+      }));
+    };
+    const show = () => {
+      if (!list || !live()) return;
+      if (painted !== !!list.length) paint(); else refreshWorks?.();
+      fill('studio-prelaunch-metrics', metricsHTML());
+      fill('s2-works-feature', featureHTML());
+      if (fill('s2-works-notes', notes())) {
+        app.querySelector('[data-works-retry]')?.addEventListener('click', () => works());
+        app.querySelectorAll('[data-acc],[data-rej]').forEach(b => b.onclick = () => busy(b, async () => { const response = b.dataset.acc ? COLLABORATION_STATUS.active : COLLABORATION_STATUS.declined; const { data: updated, error } = await sb.from('collaborations').update({ status: response }).eq('id', b.dataset.acc || b.dataset.rej).eq('status', COLLABORATION_STATUS.pending).select('id').maybeSingle(); if (error) throw error; if (!updated) throw new Error('La invitación ya fue respondida o no tienes permiso para cambiarla'); works.last = null; teamBase.invalidate(); toast(b.dataset.acc ? 'Colaboración aceptada' : 'Invitación rechazada'); works(); }));
       }
-      toast(`Colores actualizados: ${done} de ${todo.length}${failed ? ' · ' + failed + ' sin cambio (no se pudo leer la portada o guardar)' : ''}`);
-      refreshWorks?.();
-    }));
-    void metricsRequest.then(([metrics, views]) => {
-      if (!live()) return;
-      prelaunchMetrics = metrics; prelaunchViews = views;
-      const panel = app.querySelector('#studio-prelaunch-metrics');
-      if (panel) panel.innerHTML = createPrelaunchMetricsPanel(prelaunchIds, metrics, views) +
-        renderPrelaunchInterestFunnel(prelaunchIds, metrics, views, list);
-      // No borrar lo que el publicador esté escribiendo en un filtro.
-      if (!app.querySelector('.s2-worktools')?.contains(document.activeElement)) refreshWorks?.();
-    }).catch(error => console.warn('Métricas de preestrenos', error));
-    app.querySelectorAll('[data-acc],[data-rej]').forEach(b => b.onclick = () => busy(b, async () => { const response = b.dataset.acc ? COLLABORATION_STATUS.active : COLLABORATION_STATUS.declined; const { data: updated, error } = await sb.from('collaborations').update({ status: response }).eq('id', b.dataset.acc || b.dataset.rej).eq('status', COLLABORATION_STATUS.pending).select('id').maybeSingle(); if (error) throw error; if (!updated) throw new Error('La invitación ya fue respondida o no tienes permiso para cambiarla'); invalidateTeamBase(); toast(b.dataset.acc ? 'Colaboración aceptada' : 'Invitación rechazada'); works(); }));
-    app.querySelectorAll('[data-leave]').forEach(b => b.onclick = () => busy(b, async () => {
-      if (!await confirmObi('¿Dejar de colaborar en «' + (b.dataset.leaveTitle || 'esta obra') + '»? Tu equipo dejará de aparecer en los créditos y perderá el acceso a sus volúmenes. El equipo dueño podrá volver a invitarte.', { title: 'Dejar de colaborar', acceptLabel: 'Dejar de colaborar', danger: true })) return;
-      const { data: left, error } = await sb.from('collaborations').update({ status: COLLABORATION_STATUS.declined }).eq('id', b.dataset.leave).eq('status', COLLABORATION_STATUS.active).select('id').maybeSingle();
-      if (error) throw error;
-      if (!left) throw new Error('No se pudo salir: la colaboración ya cambió o no tienes permiso');
-      invalidateTeamBase(); toast('Tu equipo dejó de colaborar en la obra'); works();
-    }));
-  }
+      if (fill('s2-works-collab', collabHTML())) app.querySelectorAll('[data-leave]').forEach(b => b.onclick = () => busy(b, async () => {
+        if (!await confirmObi('¿Dejar de colaborar en «' + (b.dataset.leaveTitle || 'esta obra') + '»? Tu equipo dejará de aparecer en los créditos y perderá el acceso a sus volúmenes. El equipo dueño podrá volver a invitarte.', { title: 'Dejar de colaborar', acceptLabel: 'Dejar de colaborar', danger: true })) return;
+        const { data: left, error } = await sb.from('collaborations').update({ status: COLLABORATION_STATUS.declined }).eq('id', b.dataset.leave).eq('status', COLLABORATION_STATUS.active).select('id').maybeSingle();
+        if (error) throw error;
+        if (!left) throw new Error('No se pudo salir: la colaboración ya cambió o no tienes permiso');
+        works.last = null; teamBase.invalidate(); toast('Tu equipo dejó de colaborar en la obra'); works();
+      }));
+    };
+    if (snap) show();
+    else { app.innerHTML = shell('Mis obras', '<div id="studio-works-preview" role="status">Cargando obras…</div>', path); bindPicker(works); }
 
+    // Invitaciones, colaboraciones, recomendación y anuncios: si fallan no bloquean las obras.
+    const extras = studioBounded(Promise.all([
+      sb.from('collaborations').select('id,status,series(title),inviter:teams!collaborations_inviter_team_fkey(name)').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.pending),
+      sb.from('collaborations').select('id,series(slug,title,published,teams(name))').eq('invited_team', T.team.id).eq('status', COLLABORATION_STATUS.active),
+      sb.from('team_featured_series').select('series_id,updated_at').eq('team_id', T.team.id).maybeSingle(),
+      loadPublicUpcoming(sb)]), 17000).then(([a, b, f, up]) => {
+      if (!a?.error) inv = a?.data || [];
+      if (!b?.error) collab = b?.data || [];
+      if (!f?.error) feature = f?.data || null;
+      announced = up || []; indexPrelaunch();
+    }).catch(error => { console.warn('Datos secundarios de Obras', error); announced ||= []; });
+    // Medio segundo de margen para pintar tarjetas y etiquetas a la vez; si tarda más, van primero las tarjetas.
+    const soon = studioOptional(extras, null, 500);
+    const core = studioBounded(teamData({ onWorks: fresh => {
+      if (snap) return; // ya hay tarjetas con conteos: esperar los datos completos
+      list = fresh; void soon.then(show);
+    } }), 17000).then(fresh => {
+      ({ works: list, chs, sched, scheduleOk } = fresh); counts = 'ready';
+    }, error => {
+      if (!list) throw error; // sin nada que mostrar: pantalla de error con «Reintentar»
+      console.warn('Obras: datos incompletos', error);
+      failed = snap ? 'No se pudieron actualizar las obras. Se muestran los últimos datos cargados.' : 'No se pudieron cargar los capítulos. Las obras se muestran sin sus conteos.';
+      if (!snap) counts = 'error';
+    });
+    await core;
+    await soon;
+    show();
+    await extras;
+    show();
+    if (!live()) return;
+    const metricsTeamId = teamId;
+    [prelaunchMetrics, prelaunchViews] = await Promise.all([
+      loadTeamPrelaunchMetrics(sb, metricsTeamId, prelaunchIds),
+      loadTeamPrelaunchViews(sb, metricsTeamId, prelaunchIds)
+    ]);
+    show();
+    if (counts === 'ready' && !failed && live())
+      works.last = { teamId, uid, at: Date.now(), list, chs, sched, scheduleOk, inv, collab, feature, announced, prelaunchMetrics, prelaunchViews };
+  }
 
   const GENRES = WORK_GENRES;
   const WTYPES = ['Novela ligera','Novela web','Obra original'];
@@ -566,7 +553,7 @@ export function createStudio(ctx){
     const routeUrl = location.pathname + location.search;
     const liveWork = () => studioLive(path, teamId, uid) && location.pathname + location.search === routeUrl;
     if (!liveWork()) return;
-    invalidateTeamBase();
+    teamBase.invalidate();
     work.relatedEditor?.destroy(); work.relatedEditor = null;
     app.innerHTML = shell('Ficha editorial', skel('Cargando ficha y capítulos…'), '/estudio/obra'); bindPicker(() => work(slug));
     const { data: s, error: seriesError } = await studioBounded(sb.from('series').select('*').eq('slug', slug).maybeSingle(), 12000);
@@ -1218,7 +1205,7 @@ export function createStudio(ctx){
       const leave = e => { if (dirty && document.body.contains($('#wk-savebtn'))) { e.preventDefault(); e.returnValue = ''; } else removeEventListener('beforeunload', leave); }; addEventListener('beforeunload', leave);
     }
     if (can('edit')) initCollaborationTeamPicker({ sb, input: $('#inv'), list: $('#wk-inv-results'), status: $('#wk-inv-state'), invite: $('#invite'), ownTeamId: T.team.id, seriesId: s.id, collaborations: cols || [], media, toast, busy, onSuccess: again });
-    on('[data-revoke]', async b => { if (!await confirmObi(b.textContent.trim() === 'Retirar' ? '¿Retirar la colaboración? El otro equipo dejará de aparecer en los créditos y perderá el acceso a los volúmenes. Recibirá un aviso.' : '¿Cancelar la invitación pendiente? El otro equipo recibirá un aviso.', { title: b.textContent.trim() === 'Retirar' ? 'Retirar colaboración' : 'Revocar invitación', acceptLabel: b.textContent.trim(), danger: true })) return; const { data: revoked, error } = await sb.from('collaborations').update({ status: COLLABORATION_STATUS.revoked }).eq('id', b.dataset.revoke).in('status', [COLLABORATION_STATUS.pending, COLLABORATION_STATUS.active]).select('id').maybeSingle(); if (error) throw error; if (!revoked) throw new Error('No se pudo revocar: la invitación ya cambió o no tienes permiso'); invalidateTeamBase(); toast('Invitación revocada'); again(); });
+    on('[data-revoke]', async b => { if (!await confirmObi(b.textContent.trim() === 'Retirar' ? '¿Retirar la colaboración? El otro equipo dejará de aparecer en los créditos y perderá el acceso a los volúmenes. Recibirá un aviso.' : '¿Cancelar la invitación pendiente? El otro equipo recibirá un aviso.', { title: b.textContent.trim() === 'Retirar' ? 'Retirar colaboración' : 'Revocar invitación', acceptLabel: b.textContent.trim(), danger: true })) return; const { data: revoked, error } = await sb.from('collaborations').update({ status: COLLABORATION_STATUS.revoked }).eq('id', b.dataset.revoke).in('status', [COLLABORATION_STATUS.pending, COLLABORATION_STATUS.active]).select('id').maybeSingle(); if (error) throw error; if (!revoked) throw new Error('No se pudo revocar: la invitación ya cambió o no tienes permiso'); teamBase.invalidate(); toast('Invitación revocada'); again(); });
     on('[data-reinvite]', async b => { const { data, error } = await sb.rpc('invite_series_collaboration', { p_series_id: s.id, p_invited_team: b.dataset.reinvite }); if (error) throw collaborationInviteError(error); toast('Invitación reenviada a ' + (b.dataset.reinviteName || 'el equipo')); again(); });
   }
 

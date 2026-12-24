@@ -21,6 +21,7 @@ export function createStudioWorksToolbar({state,TLS,esc,can}) {
 export function createPrelaunchMetricsPanel(ids, metrics, views = {available:false,counts:new Map()}) {
   const count = ids?.size || 0;
   if (!count) return '';
+  if (metrics?.loading) return '<section class="s2-pre-metrics" aria-label="Métricas editoriales de preestrenos"><div class="s2-pre-metrics-head"><h2>Primeros vistazos · seguimiento</h2><span class="mono">Solo tu equipo</span></div><p class="mono" role="status">Cargando métricas…</p></section>';
   const rows = metrics?.available ? [...ids].map(id => metrics.counts.get(id)) : [];
   const valid = metrics?.available && rows.length === count && rows.every(Boolean);
   const follows = valid ? rows.reduce((n,r)=>n+r.followers,0).toLocaleString('es-MX') : '—';
@@ -39,19 +40,21 @@ export function createPrelaunchMetricsPanel(ids, metrics, views = {available:fal
   </section>`;
 }
 
-export function createStudioWorkCard({chs,sched,prelaunchById=new Map(),prelaunchMetrics={available:false,counts:new Map()},prelaunchViews={available:false,counts:new Map()},featuredSeriesId,TLS,wcolor,esc,media,until,ago,can}) {
+export function createStudioWorkCard({chs,sched,prelaunchById=new Map(),prelaunchMetrics={available:false,counts:new Map()},prelaunchViews={available:false,counts:new Map()},featuredSeriesId,counts='ready',TLS,wcolor,esc,media,until,ago,can}) {
+    // counts: «loading» o «error» = aún no se sabe cuántos capítulos hay; nunca mostrar ceros inventados.
+    const known = counts === 'ready', gap = counts === 'error' ? '—' : '…';
     const card = (w,stats) => { const c = chs.filter(x => x.series_id === w.id), pub = c.filter(x => x.status === 'published'), dr = c.filter(x => x.status === 'draft').length;
       const nx = [...c.filter(x => x.status === 'scheduled' && new Date(x.publish_at) > Date.now()).map(x => ({ at: x.publish_at, l: 'Cap. ' + x.num })), ...sched.filter(e => e.series_id === w.id).map(e => ({ at: e.at, l: e.label }))].sort((a, b) => new Date(a.at) - new Date(b.at))[0];
       const last = pub.sort((a, b) => new Date(b.publish_at) - new Date(a.publish_at))[0], st = TLS[w.translation_status] || TLS.active;
       const announcement = prelaunchById.get(w.id);
       const preCount = announcement && prelaunchMetrics.available ? prelaunchMetrics.counts.get(w.id) : null;
       const viewCount = announcement && prelaunchViews.available ? prelaunchViews.counts.get(w.id) : null;
-      return `<article class="s2-work" style="--c:${wcolor(w)}"><a class="cv" href="/estudio/obra/${w.slug}" style="${w.cover_path ? `background-image:url('${esc(media(w.cover_thumb_path || w.cover_path))}')` : ''}">${w.cover_path ? '' : `<span>${esc(w.short || w.title)}</span>`}</a>
-        <div class="bd"><span class="tg"><span class="pl" style="--p:${st[1]}">${st[0]}</span>${announcement ? '<span class="s2-prelaunch-badge">◷ En preestreno</span>' : ''}<small>${(w.volumes||[]).filter(v=>!v.deleted_at).length} vol. · ${c.length} cap.${w.published ? '' : announcement ? ' · anunciado' : ' · privada'}</small></span>
-          ${stats?.attention ? `<span class="s2-work-alert">⚑ Necesita atención${stats.correction ? ' · Corrección' : stats.drafts ? ' · Borradores' : !w.cover_path ? ' · Sin portada' : !w.published ? ' · Privada' : ''}</span>` : ''}
+      return `<article class="s2-work" data-work="${esc(w.id)}" style="--c:${wcolor(w)}"><a class="cv" href="/estudio/obra/${w.slug}" style="${w.cover_path ? `background-image:url('${esc(media(w.cover_thumb_path || w.cover_path))}')` : ''}">${w.cover_path ? '' : `<span>${esc(w.short || w.title)}</span>`}</a>
+        <div class="bd"><span class="tg"><span class="pl" style="--p:${st[1]}">${st[0]}</span>${announcement ? '<span class="s2-prelaunch-badge">◷ En preestreno</span>' : ''}<small>${known ? `${(w.volumes||[]).filter(v=>!v.deleted_at).length} vol. · ${c.length} cap.` : counts === 'error' ? 'Sin conteo' : 'Contando…'}${w.published ? '' : announcement ? ' · anunciado' : ' · privada'}</small></span>
+          ${known && stats?.attention ? `<span class="s2-work-alert">⚑ Necesita atención${stats.correction ? ' · Corrección' : stats.drafts ? ' · Borradores' : !w.cover_path ? ' · Sin portada' : !w.published ? ' · Privada' : ''}</span>` : ''}
           <h2 title="${esc(w.title)}"><a href="/estudio/obra/${w.slug}">${esc(w.title)}</a></h2>${w.synopsis ? `<p>${esc(w.synopsis)}</p>` : ''}
           ${(w.genres || []).length ? `<span class="gn">${w.genres.slice(0, 5).map(g => `<span>${esc(g)}</span>`).join('')}</span>` : ''}
-          <dl>${nx ? `<div><dt>PRÓXIMO</dt><dd class="s2-next-set">${esc(nx.l) + ' · ' + until(nx.at)}</dd></div>` : ''}<div><dt>BORRADORES</dt><dd>${dr}</dd></div><div><dt>LECTURAS</dt><dd>${(w.views || 0).toLocaleString('es-MX')}</dd></div><div><dt>ÚLTIMO PUBLICADO</dt><dd>${last ? 'Cap. ' + last.num + ' · ' + ago(last.publish_at) : '—'}</dd></div>${announcement ? `<div><dt>SIGUEN ESTA OBRA</dt><dd>${preCount ? preCount.followers.toLocaleString('es-MX') : '—'}</dd></div><div><dt>AVISOS DE ESTRENO</dt><dd>${preCount ? preCount.reminders.toLocaleString('es-MX') : '—'}</dd></div><div><dt>APERTURAS · 30 DÍAS</dt><dd>${viewCount == null ? '—' : viewCount.toLocaleString('es-MX')}</dd></div>` : ''}</dl>
+          <dl>${nx ? `<div><dt>PRÓXIMO</dt><dd class="s2-next-set">${esc(nx.l) + ' · ' + until(nx.at)}</dd></div>` : ''}<div><dt>BORRADORES</dt><dd>${known ? dr : gap}</dd></div><div><dt>LECTURAS</dt><dd>${(w.views || 0).toLocaleString('es-MX')}</dd></div><div><dt>ÚLTIMO PUBLICADO</dt><dd>${last ? 'Cap. ' + last.num + ' · ' + ago(last.publish_at) : known ? '—' : gap}</dd></div>${announcement ? `<div><dt>SIGUEN ESTA OBRA</dt><dd>${preCount ? preCount.followers.toLocaleString('es-MX') : '—'}</dd></div><div><dt>AVISOS DE ESTRENO</dt><dd>${preCount ? preCount.reminders.toLocaleString('es-MX') : '—'}</dd></div><div><dt>APERTURAS · 30 DÍAS</dt><dd>${viewCount == null ? '—' : viewCount.toLocaleString('es-MX')}</dd></div>` : ''}</dl>
           <div class="s2-work-actions">
             <div class="s2-work-primary">
               ${can('create') ? `<button class="btn" data-new="${w.id}">＋ Nuevo capítulo</button>` : ''}
@@ -69,18 +72,30 @@ export function createStudioWorkCard({chs,sched,prelaunchById=new Map(),prelaunc
   return card;
 }
 
-export function bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,toast,works,newChapter,featuredSeriesId,copyPrelaunch}) {
+export function bindStudioWorksControls({app,$,state,chosen,card,waiting,data,busy,sb,T,toast,works,newChapter,copyPrelaunch,onFeatured}) {
     const results = $('#s2-work-list');
     if (results) {
       const qs = key => $('#s2-work-' + key);
       qs('status').value=state.status; qs('vis').value=state.visibility; qs('release').value=state.release||'all';
       qs('sort').value=state.sort; qs('view').value=state.view;
+      let drawn = null;
       const renderResults = () => {
-        const rows=chosen();
         results.dataset.view=state.view;
-        results.innerHTML=rows.length ? rows.map(({work,stats})=>card(work,stats)).join('') :
+        const wait=waiting?.()||'';
+        const rows=wait ? [] : chosen();
+        const html=wait ? '<p class="s2-work-none" role="status">'+wait+'</p>' :
+          rows.length ? rows.map(({work,stats})=>card(work,stats)).join('') :
           '<p class="s2-work-none" role="status">No hay obras que coincidan. Cambia los filtros para verlas.</p>';
-        qs('count').textContent=rows.length+' de '+list.length+' obras';
+        qs('count').textContent=wait ? '' : rows.length+' de '+data.list.length+' obras';
+        if(html===drawn)return;
+        // Al completar los conteos, conservar los menús abiertos y el foco.
+        const open=[...results.querySelectorAll('details[open]')].map(d=>d.closest('[data-work]')?.dataset.work);
+        const focus=results.contains(document.activeElement) ? document.activeElement : null;
+        const owner=focus?.closest('[data-work]'), at=owner ? [...owner.querySelectorAll('a,button,summary')].indexOf(focus) : -1;
+        results.innerHTML=drawn=html;
+        const find=id=>[...results.querySelectorAll('[data-work]')].find(a=>a.dataset.work===id);
+        for(const id of open) find(id)?.querySelector('details')?.setAttribute('open','');
+        if(at>=0) find(owner.dataset.work)?.querySelectorAll('a,button,summary')[at]?.focus({preventScroll:true});
       };
       renderResults();
       qs('q').oninput=e=>{ state.q=e.target.value; renderResults(); };
@@ -99,14 +114,15 @@ export function bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,
           if (typeof copyPrelaunch === 'function') busy(btn, () => copyPrelaunch(btn.dataset.preCopy));
         } else if(btn.dataset.feature){
           busy(btn,async()=>{
-            const teamId=T.team.id,seriesId=btn.dataset.feature,next=featuredSeriesId===seriesId?null:seriesId;
+            const teamId=T.team.id,seriesId=btn.dataset.feature,next=data.featuredSeriesId===seriesId?null:seriesId;
             const {error}=await sb.rpc('team_feature_set',{p_team_id:teamId,p_series_id:next});
             if(error)throw error;
             if(T.team?.id!==teamId)return;
             toast(next?'Obra destacada durante 7 días':'Recomendación retirada');
+            onFeatured?.(next);
             works();
           });
-        } else if(btn.dataset.new) busy(btn,()=>newChapter(list.find(w=>w.id===btn.dataset.new)));
+        } else if(btn.dataset.new) busy(btn,()=>newChapter(data.list.find(w=>w.id===btn.dataset.new)));
       });
       return renderResults;
     }
