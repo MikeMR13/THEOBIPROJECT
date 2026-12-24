@@ -63,8 +63,8 @@ assert(contA>=0&&contB>contA);
 const lookups=new Map();
 const button={
   hidden:false,href:'',title:'',attrs:{},setAttribute(k,v){this.attrs[k]=v},
-  querySelector(k){return k==='b'?this.bold:this.small},
-  bold:{textContent:''},small:{textContent:''}
+  querySelector(k){return k==='b'?this.bold:k==='small i'?this.pct:this.small},
+  bold:{textContent:''},small:{textContent:''},pct:{textContent:''}
 };
 // La prueba de guardar progreso dejó un capítulo nuevo de B sin metadatos de obra;
 // aislar ese registro para probar el orden de respuestas del servidor.
@@ -94,8 +94,13 @@ lookups.get('cuentaA')({data:[{series_id:'serieA',chapter_num:8,pct:0.6,updated_
 await first;
 assert.equal(button.href,'/leer/novela-b/3','Una consulta de la cuenta anterior sustituyó el botón Continuar');
 assert.equal(runtime.snapshot().u,'cuentaB');
-assert.equal(button.small.textContent,'Continuar · Sección · 50 %',
+assert.equal(button.small.textContent+button.pct.textContent,'Continuar · Sección · 50 %',
   'Sin metadatos offline se muestra Sección, nunca el num global');
+// La etiqueta larga se recorta dentro del botón y el porcentaje queda visible.
+const barCss=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
+assert(barCss.includes('.ob-cont .t{display:grid;grid-template-columns:minmax(0,1fr)') &&
+  barCss.includes('.ob-cont small span{min-width:0;overflow:hidden;text-overflow:ellipsis}'),
+  'El texto de Continuar no debe salirse sobre la campana');
 
 for(const [file,term,label] of [
   [reader,'S.prefsVersion=(S.prefsVersion || 0)+1;','edición invalida respuesta de preferencias remotas'],

@@ -131,7 +131,7 @@ const currentGroup = () => teamMemberships.find(t => t.id === localStorage.getIt
 function drawSession(){
 const pr = me?.platform_role || 'lector';
 const ini = esc((profile?.username || user?.email || '?')[0].toUpperCase());
-const cont = `<a class="ob-cont" id="ob-cont" href="/biblioteca" hidden><span class="k" aria-hidden="true">続</span><span class="t"><small>Continuar</small><b></b></span></a>`;
+const cont = `<a class="ob-cont" id="ob-cont" href="/biblioteca" hidden><span class="k" aria-hidden="true">続</span><span class="t"><small><span>Continuar</span><i></i></small><b></b></span></a>`;
 const h = cont + (user
 ? `<details class="ob-bell"><summary aria-label="Avisos"><span aria-hidden="true">鈴</span><em id="bell-n" hidden></em></summary><div class="ob-menu ob-nt" id="bell-list"><p class="mono">Cargando…</p></div></details><details class="ob-user"><summary aria-label="Menú de cuenta"><span class="ob-av">${profile?.avatar_url ? `<img src="${esc(profile.avatar_url)}" alt="">` : ini}</span></summary><div class="ob-menu"><div class="who2"><strong>${esc(profile?.username || user.email)}</strong><small>${RL[pr]}${profile?.donor_tier ? ' · 援 Donador' : ''}</small></div><a href="/perfil">Mi carnet</a>${teamMemberships.length ? '<a href="/mi-equipo">Mi grupo</a>' : ''}<a href="/biblioteca">Mi biblioteca</a><a href="/descargas">Mis descargas</a><a href="/preferencias">Preferencias</a><button type="button" data-install ${canInstall() ? '' : 'hidden'}>Instalar la app</button>${pr === 'bibliotecario' ? '<a href="/bibliotecario">Mostrador del Bibliotecario</a>' : ''}${pr !== 'lector' ? '<a href="/estudio">Estudio</a>' : '<a href="/solicitud">Crear mi grupo traductor</a>'}<button id="out">Salir</button></div></details>`
 : `<button class="btn" id="in">Entrar</button>`);
@@ -200,7 +200,7 @@ async function contBtn(force){
   mobileCont(b, editorialLabel);
   e.href = `/leer/${b.slug}/${b.num}`; e.title = `Continuar «${b.title}» · ${editorialLabel}`; e.setAttribute('aria-label', e.title);
   if (navigator.onLine && !navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => { void rd().then(reader => reader.warm(b.slug, b.num)).catch(() => {}); }); // «Continuar» ya listo antes del clic
-  e.querySelector('b').textContent = b.title; e.querySelector('small').textContent = 'Continuar · ' + editorialLabel + (b.pct > 0.02 && b.pct < 0.98 ? ' · ' + Math.round(b.pct * 100) + ' %' : ''); e.hidden = false;
+  e.querySelector('b').textContent = b.title; e.querySelector('small span').textContent = 'Continuar · ' + editorialLabel; e.querySelector('small i').textContent = b.pct > 0.02 && b.pct < 0.98 ? ' · ' + Math.round(b.pct * 100) + ' %' : ''; e.hidden = false;
 }
 // Fase 3 (móvil): en el celular el botón «Continuar» de la cabecera está oculto. Este aviso aparece
 // una vez por lectura y sesión sobre la barra inferior; se cierra al tocarlo, con × o a los 8 s.
