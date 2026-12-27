@@ -1191,7 +1191,9 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
         const art = x.vcover || v?.cover_path || editorial.cover_path || current.cover_path || x.cover_path;
         return {
           ...current, ...editorial, id: x.series_id, slug: x.slug, title: x.title,
-          cover_path: art, cover_thumb_path: null,
+          cover_path: art,
+          // La miniatura solo sirve si es de esta misma portada.
+          cover_thumb_path: art && art === editorial.cover_path ? editorial.cover_thumb_path || null : null,
           synopsis: editorial.synopsis || current.synopsis || '',
           teams: current.teams || { name: x.team_name, slug: x.team_slug },
           __prelaunch: { at: x.at, vnum: x.vnum, volume_id: x.volume_id, cover_path: art }
@@ -1467,8 +1469,13 @@ export function createUI({ sb, app, $, esc, toast, go, getUser, url, offlineButt
       heroClock = clock;
     }
     heroClock.show({
-      next: () => {
-        if (!document.body.contains(el)) return;
+      next: async () => {
+        // Esperar un momento a la portada siguiente; si el lector cambió de obra
+        // o pausó mientras tanto, este avance ya no corresponde.
+        const mounted = el.__vtStop;
+        await mounted?.nextReady?.();
+        if (!document.body.contains(el) || el.__vtStop !== mounted || heroPaused) return;
+        if (el.contains(document.activeElement)) return;
         const current = feat.findIndex(item => heroKey(item) === el.dataset.heroKey);
         heroSlide(feat, (Math.max(0, current) + 1) % feat.length,
           prog, lastCh, top, newsBySeries, featReasons);
