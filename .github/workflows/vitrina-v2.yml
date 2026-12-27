@@ -12,6 +12,7 @@ on:
       - 'src/prelaunch-access.js'
       - 'scripts/prelaunch-access-check.mjs'
       - 'scripts/home-vitrina-v2-check.mjs'
+      - 'scripts/home-vitrina-portada-continua-check.mjs'
       - 'scripts/home-without-ticker-check.mjs'
       - 'scripts/visual-phase3-check.mjs'
       - 'scripts/visual-phase4-check.mjs'
@@ -36,6 +37,7 @@ on:
       - 'src/prelaunch-access.js'
       - 'scripts/prelaunch-access-check.mjs'
       - 'scripts/home-vitrina-v2-check.mjs'
+      - 'scripts/home-vitrina-portada-continua-check.mjs'
       - 'scripts/home-without-ticker-check.mjs'
       - 'scripts/visual-phase3-check.mjs'
       - 'scripts/visual-phase4-check.mjs'
@@ -89,6 +91,8 @@ jobs:
           node scripts/visual-phase5-browser.mjs
       - name: Validar cinco tamaños en navegador
         run: node scripts/home-vitrina-v2-check.mjs
+      - name: Portada central sin huecos con imágenes lentas o rotas
+        run: node scripts/home-vitrina-portada-continua-check.mjs
       - name: Validar portadas reales públicas y capturas
         run: node scripts/home-vitrina-real-cover-check.mjs
       - name: Guardar capturas para revisión visual

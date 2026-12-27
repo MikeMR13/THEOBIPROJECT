@@ -55,7 +55,8 @@ export async function uploadImportAsset(bucket,nextPath,{subdir='',filename,blob
   for(let attempt=0;attempt<3;){
     const path=nextPath(subdir,filename);
     let error=null;
-    try{({error}=await bucket.upload(path,blob,{contentType,upsert:false}));}catch(e){error=e;}
+    // Cada ruta es única y nunca se sobrescribe: puede guardarse un año en caché.
+    try{({error}=await bucket.upload(path,blob,{contentType,cacheControl:'31536000',upsert:false}));}catch(e){error=e;}
     if(!error){uploaded.push(path);return path;}
     if(isImportStorageTransient(error)&&transient<3){transient++;await new Promise(r=>setTimeout(r,800*transient));continue;}
     if(!isImportStorageConflict(error)||attempt===2)throw error;

@@ -39,6 +39,22 @@ export function initialVitrinaCover(index, active, count) {
   return index === active || Math.min(distance, count - distance) <= 1;
 }
 
+// Cada cambio de diapositiva reconstruye el HTML. Sin esto, la portada central se
+// creaba de cero y dejaba ver el color del libro hasta que se volvía a decodificar.
+// Guardar solo las imágenes ya cargadas del montaje anterior, por URL.
+let loadedCovers = new Map();
+const isLoaded = img => !!img && img.complete && img.naturalWidth > 0;
+
+/** Espera acotada: nunca retiene la rotación más de `limit` ms. */
+export function coverReady(img, limit = 1200) {
+  if (!img || isLoaded(img)) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(timer); img.removeEventListener('load', done); img.removeEventListener('error', done); resolve(); };
+    const timer = setTimeout(done, limit);
+    img.addEventListener('load', done); img.addEventListener('error', done);
+  });
+}
+
 export function enhanceHomeVitrina(root, entries, activeIndex, {esc, media, newsBySeries={}, reasons={}, activeNotice=()=>null}={}) {
   const copy=root?.querySelector(':scope > .ob-txt');
   if (!copy || !Array.isArray(entries) || !entries.length || typeof esc!=='function' || typeof media!=='function') return ()=>{};
@@ -56,6 +72,62 @@ export function enhanceHomeVitrina(root, entries, activeIndex, {esc, media, news
   root.replaceChildren(vt);
   root.dataset.vtKeys=data.map(x=>x.key).join('|');
   const mq=matchMedia('(max-width:700px)'),stage=vt.querySelector('.vt-stage'),track=vt.querySelector('.vt-books'),buttons=[...vt.querySelectorAll('.vt-book')];
+  const previousCovers=loadedCovers, covers=loadedCovers=new Map(), retries=new Set();
+  let disposed=false, nextCover=null, nextTimer=0;
+  const remember=(url,img)=>{if(isLoaded(img))covers.set(url,img);};
+  const wantedUrl=i=>i===active?data[i].cover:(data[i].preview||data[i].cover);
+  const showTitle=(img,i)=>{
+    const label=document.createElement('span');label.className='vt-missing';label.textContent=data[i].title;img.replaceWith(label);
+  };
+  buttons.forEach((book,i)=>{
+    let img=book.querySelector('img');
+    if(!img)return;
+    const url=wantedUrl(i),reused=previousCovers.get(url);
+    if(reused){
+      previousCovers.delete(url);
+      reused.loading='eager';reused.decoding='sync';reused.style.backgroundImage='';
+      img.replaceWith(reused);img=reused;remember(url,img);
+    }else if(i===active&&data[i].preview!==url&&previousCovers.has(data[i].preview)){
+      // La miniatura que ya se veía queda debajo mientras llega la original;
+      // al abrir Inicio no se pide una imagen adicional.
+      img.style.backgroundImage=`url(${JSON.stringify(data[i].preview)})`;
+      img.style.backgroundSize='contain';img.style.backgroundPosition='center';img.style.backgroundRepeat='no-repeat';
+    }
+    img.onload=()=>{
+      if(disposed)return;
+      remember(img.dataset.vtUrl||url,img);
+      // Retirar la miniatura solo cuando la original ya puede pintarse.
+      img.decode?.().then(()=>{img.style.backgroundImage='';},()=>{});
+      if(i===active)scheduleNext();
+    };
+    img.onerror=()=>{
+      if(disposed||!img.isConnected)return;
+      const preview=data[i].preview;
+      if(!retries.has(i)){
+        retries.add(i);
+        setTimeout(()=>{if(!disposed&&img.isConnected)img.src=url;},1500);
+      }else if(preview&&preview!==url&&img.dataset.vtUrl!==preview){
+        img.dataset.vtUrl=preview;img.style.backgroundImage='';img.src=preview;
+      }else showTitle(img,i);
+    };
+  });
+  // Preparar únicamente la original de la siguiente obra, después de la activa.
+  function prepareNext(){
+    if(nextCover||disposed||data.length<2)return;
+    const j=(active+1)%data.length,url=data[j].cover;
+    if(!url)return;
+    if(url===wantedUrl(j)){nextCover=buttons[j].querySelector('img');return;}
+    const kept=previousCovers.get(url);
+    if(kept){covers.set(url,kept);nextCover=kept;return;}
+    if(navigator.connection?.saveData||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const img=new Image();
+    img.alt='';img.width=264;img.height=396;img.decoding='async';img.fetchPriority='low';
+    img.onload=()=>{if(!disposed)remember(url,img);};
+    img.src=url;nextCover=img;
+  }
+  // Dejar libre la red al abrir Inicio; la rotación dura cinco segundos.
+  function scheduleNext(){if(!nextTimer)nextTimer=setTimeout(prepareNext,2500);}
+  if(isLoaded(buttons[active].querySelector('img')))scheduleNext();
   // Prefetch controlado: durante el desplazamiento móvil se solicita la portada
   // cuando se aproxima al carrusel (no las ocho al abrir Inicio). En navegadores
   // sin IntersectionObserver conservamos todas las portadas como respaldo.
@@ -100,7 +172,7 @@ export function enhanceHomeVitrina(root, entries, activeIndex, {esc, media, news
       deferredCovers.forEach(img=>coverObserver.observe(img));
     } else deferredCovers.forEach(hydrateCover);
   }
-  let settle=0,frame=0,ignore=false,disposed=false;
+  let settle=0,frame=0,ignore=false;
   const sheet=vt.querySelector('.vt-side .ob-txt'),editorial=vt.querySelector('.vt-side .ob-hero-copy');
   const title=editorial?.querySelector('h2'),synopsis=editorial?.querySelector('.ob-syn');
   // Altura fija por tamaño de pantalla. La tipografía se ajusta dentro de la hoja;
@@ -164,5 +236,7 @@ export function enhanceHomeVitrina(root, entries, activeIndex, {esc, media, news
   const ro=typeof ResizeObserver!=='undefined'?new ResizeObserver(onResize):null;ro?.observe(stage);layout();hydrateNearby();
   // Reajustar cuando la tipografía web termine de cargarse.
   if(document.fonts?.ready)document.fonts.ready.then(()=>{if(!disposed)fitCopy();});
-  return ()=>{disposed=true;coverObserver?.disconnect();clearTimeout(settle);cancelAnimationFrame(frame);track.removeEventListener('scroll',onScroll);stage.removeEventListener('keydown',onKey);mq.removeEventListener('change',onResize);ro?.disconnect();};
+  const stop=()=>{disposed=true;clearTimeout(nextTimer);coverObserver?.disconnect();clearTimeout(settle);cancelAnimationFrame(frame);track.removeEventListener('scroll',onScroll);stage.removeEventListener('keydown',onKey);mq.removeEventListener('change',onResize);ro?.disconnect();};
+  stop.nextReady=()=>{prepareNext();return coverReady(nextCover);};
+  return stop;
 }
