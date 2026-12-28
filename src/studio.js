@@ -25,7 +25,7 @@ import { loadPublicUpcoming } from './prelaunch-discovery.js?v=1';
 import { loadTeamPrelaunchMetrics } from './prelaunch-metrics.js?v=1';
 import { loadTeamPrelaunchViews } from './prelaunch-views.js?v=1';
 import { renderPrelaunchInterestFunnel } from './prelaunch-funnel.js?v=1';
-import { createStudioWorksToolbar, createStudioWorkCard, createPrelaunchMetricsPanel, bindStudioWorksControls } from './studio-works-view.js?v=4';
+import { createStudioWorksToolbar, createStudioWorkCard, createPrelaunchMetricsPanel, bindStudioWorksControls } from './studio-works-view.js?v=5';
 document.addEventListener('click', e => { const i = e.target.closest?.('input[type=date],input[type=datetime-local]'); if (i && !i.disabled && !i.readOnly) try { i.showPicker(); } catch {} });
 const LIMITS = { file: 80 * 1024 * 1024, entries: 15000, unzipped: 300 * 1024 * 1024, image: 8 * 1024 * 1024 };
 const ACTIONS = [['view','Ver'],['edit','Editar'],['create','Crear'],['import','Importar'],['publish','Publicar'],['schedule','Programar'],['delete','Borrar'],['review','Revisar']];
@@ -457,6 +457,12 @@ export function createStudio(ctx){
 
   const newWork = createNewWork({ sb, app, $, esc, toast, go, getUser, T, can, ensure, shell, bindPicker, errMsg: (...args) => errMsg(...args), busy, LIMITS, slugify });
 
+  // Imagen de la ficha para redes: se dibuja en el navegador; el módulo se carga solo al pedirla.
+  const workImage = async seriesId => {
+    const { openWorkCard } = await import('./studio-work-card.js?v=1');
+    await openWorkCard({ sb, seriesId, team: T.team, media, toast, site: location.host, origin: location.origin });
+  };
+
   // ---------- obras ----------
   async function works(){
     const path = '/estudio/obras';
@@ -519,7 +525,7 @@ export function createStudio(ctx){
       ${(collab || []).length ? `<h2 class="s2-h2">Colaboraciones</h2><div class="s2-box">${collab.map(c => c.series?.slug ? `<p><a href="/serie/${esc(c.series.slug)}">${esc(c.series.title)}</a> <span class="mono">de ${esc(c.series.teams?.name || 'otro equipo')}${c.series.published === false ? ' · aún no publicada' : ''}</span>${can('edit') ? ` <button type="button" class="lnk danger" data-leave="${c.id}" data-leave-title="${esc(c.series.title)}">Dejar de colaborar</button>` : ''}</p>` : '<p class="mono">Obra en colaboración aún no visible</p>').join('')}</div>` : ''}`;
     if (!live()) return;
     app.innerHTML = shell('Mis obras', body, path); bindPicker(works);
-    const refreshWorks = bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,toast,works,newChapter,featuredSeriesId,copyPrelaunch});
+    const refreshWorks = bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,toast,works,newChapter,featuredSeriesId,copyPrelaunch,workImage});
     // Opción 2: calcular el color de cada obra desde su portada (en este navegador, sin servicios). Respeta los elegidos a mano.
     app.querySelector('#s2-work-colors')?.addEventListener('click', e => busy(e.currentTarget, async () => {
       const { colorFromImage, saveWorkColor, followsCover } = await import('./cover-color.js?v=1');
@@ -653,7 +659,7 @@ export function createStudio(ctx){
     if (!liveWork()) return;
     app.innerHTML = shell(esc(s.title), `<div class="wk">
       <div class="wk-top"><div class="wk-summary"><span class="pl" style="--p:${st[1]}">${st[0]}</span><span class="mono">${V.length} ${V.length === 1 ? 'volumen' : 'volúmenes'} · ${n('published')} publicados · ${n('scheduled')} programados · ${n('draft')} borradores</span></div>
-        <span class="wk-acts">${can('create') ? '<button class="btn sm" id="wk-new">＋ Nuevo capítulo</button>' : ''}${can('import') ? `<a class="btn ghost sm" href="${esc(importWorkUrl(s.id))}">Importar volumen</a>` : ''}<a class="btn ghost sm" href="?tab=datos" data-tab="datos">Editar datos</a><a class="lnk" href="/serie/${esc(s.slug)}">Ver en el sitio ↗</a>${s.published && can('diffusion_publish') ? `<a href="/estudio/difusion?k=o&id=${s.id}">Anunciar</a>` : ''}</span></div>
+        <span class="wk-acts">${can('create') ? '<button class="btn sm" id="wk-new">＋ Nuevo capítulo</button>' : ''}${can('import') ? `<a class="btn ghost sm" href="${esc(importWorkUrl(s.id))}">Importar volumen</a>` : ''}<a class="btn ghost sm" href="?tab=datos" data-tab="datos">Editar datos</a><button class="btn ghost sm" type="button" id="wk-cardimg">Crear imagen</button><a class="lnk" href="/serie/${esc(s.slug)}">Ver en el sitio ↗</a>${s.published && can('diffusion_publish') ? `<a href="/estudio/difusion?k=o&id=${s.id}">Anunciar</a>` : ''}</span></div>
       <div class="wk-tabs" role="tablist">${[['caps', 'Volúmenes y capítulos'], ['datos', 'Datos de la obra'], ['seo', 'SEO y compartir'], ['accesos', 'Acceso y Patreon'], ['avisos', 'Novedades'], ['media', 'Anime y galería'], ['descargas', 'Compra y archivos']].map(([k, l]) => `<a role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" href="${k === 'caps' ? location.pathname : '?tab=' + k}" data-tab="${k}">${l}</a>`).join('')}</div>
       ${tab === 'caps' ? `${filterBar()}${V.map(volHTML).join('') || '<p class="tb-empty">Esta obra aún no tiene volúmenes.</p>'}${can('create') ? '<button class="wk-addv" id="addvol"><span>＋</span>Nuevo volumen</button>' : ''}${trashHTML()}<div id="wk-bulkw"></div>` : tab === 'avisos' ? avisos() : tab === 'media' ? '<div id="wk-media"><p class="mono">Cargando…</p></div>' : tab === 'seo' ? '<div id="wk-seo-form"></div>' : tab === 'descargas' ? '<div id="wk-downloads"><p class="mono">Cargando enlaces…</p></div>' : tab === 'accesos' ? accesos() : datos()}</div>`, '/estudio/obra');
     bindPicker(home);
@@ -690,6 +696,7 @@ export function createStudio(ctx){
     if (tab === 'seo') bindSeriesSeo({ app, sb, series: s, volumes: V, canEdit: can('edit'), media, busy, toast, refresh: again });
     app.querySelectorAll('[data-tab]').forEach(a => a.onclick = e => { e.preventDefault(); history.replaceState({}, '', a.dataset.tab === 'caps' ? location.pathname : location.pathname + '?tab=' + a.dataset.tab); again(); });
     app.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { const id = b.dataset.tog; open.has(id) ? open.delete(id) : open.add(id); again(); });
+    on('#wk-cardimg', () => workImage(s.id));
     on('#wk-new', async () => { const v = V[V.length - 1]; if (!v) throw new Error('Crea primero un volumen'); const num = Math.max(0, ...allNums) + 1; const { data, error } = await sb.from('chapters').insert({ series_id: s.id, volume_id: v.id, vol: v.num, num, title: 'Capítulo ' + num, body: [], status: 'draft', section_type: 'Capítulo' }).select('id').single(); if (error) throw error; go('/estudio/editar/' + data.id); });
     on('#addvol', async () => { const nn = nextVolumeNumber([...V.map(v => v.num), ...TV.map(v => v.num)]); const { data, error } = await sb.from('volumes').insert({ series_id: s.id, num: nn, status: 'draft' }).select('id').single(); if (error) throw error; open.add(data.id); again(); });
     // La selección editorial se hace ANTES de publicar; el registro solo se escribe

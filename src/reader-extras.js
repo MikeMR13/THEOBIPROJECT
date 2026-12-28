@@ -58,7 +58,7 @@ export function openViewer({ items, index = 0, onGo, from }){
 //  Colores · 7 paletas, incluidas la de la temporada y la del equipo
 //  Formato · 4:5, 1:1, 9:16, 16:9 y qué datos mostrar (obra, volumen y capítulo, equipo, tu usuario). El sitio siempre aparece.
 const BASE = { noche: { bg: '#0d0c0a', fg: '#ece2c9', mute: '#a89f8a', ac: '#f2c230', veil: [13, 12, 10] } };
-const PAL = {
+export const PAL = {
   noche: ['Noche', BASE.noche],
   papel: ['Papel', { bg: '#f1e5cb', fg: '#2b2214', mute: '#6e5d42', ac: '#9a6a12', veil: [241, 229, 203] }],
   puerto: ['Puerto', { bg: ['#2b3a55', '#0f1626'], fg: '#f3ead6', mute: '#b9c2d6', ac: '#f2c230', veil: [15, 22, 38] }],
@@ -68,7 +68,7 @@ const PAL = {
   temporada: ['Temporada', null],
   equipo: ['Grupo', null]
 };
-const SIZES = { post: [1080, 1350, 'Publicación 4:5'], square: [1080, 1080, 'Cuadrado 1:1'], story: [1080, 1920, 'Historia 9:16'], wide: [1600, 900, 'Horizontal 16:9'] };
+export const SIZES = { post: [1080, 1350, 'Publicación 4:5'], square: [1080, 1080, 'Cuadrado 1:1'], story: [1080, 1920, 'Historia 9:16'], wide: [1600, 900, 'Horizontal 16:9'] };
 const FONTS = { mincho: ['Mincho', '500', '"Shippori Mincho B1", Literata, serif'], literata: ['Literata', '400', 'Literata, Georgia, serif'], mano: ['Manuscrita', '600', '"Klee One", "Shippori Mincho B1", cursive'], sans: ['Sans', '400', '"IBM Plex Sans", system-ui, sans-serif'] };
 const QUOTES = { ja: ['「', '」', '「 」'], la: ['«', '»', '« »'], en: ['“', '”', '“ ”'], none: ['', '', 'Sin comillas'] };
 const SCALE = { auto: 1, l: 1.15, m: .82, s: .64 };
@@ -78,13 +78,13 @@ export const QUOTE_TIP = 280;
 const QUOTE_MIN_PX = 16;
 const DEF = { bg: 'color', layout: 'obi', focus: .3, dim: 28, blur: 0, font: 'mincho', size: 'auto', align: 'left', quotes: 'ja', style: 'noche', fmt: 'post', showTitle: true, showSub: true, showTeam: true, showUser: false };
 
-function palette(o, st){
+export function palette(o, st){
   const ac = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : null;
   if (st.style === 'temporada') return { ...BASE.noche, ac: ac(o.season) || BASE.noche.ac };
   if (st.style === 'equipo') return { ...BASE.noche, ac: ac(o.teamColor) || BASE.noche.ac };
   return (PAL[st.style] || PAL.noche)[1];
 }
-function wrapLines(x, text, maxW){
+export function wrapLines(x, text, maxW){
   const words = text.split(/\s+/), lines = []; let line = '';
   for (const w of words) { const t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
   if (line) lines.push(line); return lines;
@@ -96,17 +96,17 @@ export function loadBitmap(src){
   if (!bitmaps.has(src)) bitmaps.set(src, fetch(src, { mode: 'cors', credentials: 'omit' }).then(r => { if (!r.ok) throw new Error('imagen ' + r.status); return r.blob(); }).then(b => createImageBitmap(b).catch(() => viaImg(b))).catch(e => { bitmaps.delete(src); throw e; }));
   return bitmaps.get(src);
 }
-function drawCover(x, img, dx, dy, dw, dh, fy = .5){
+export function drawCover(x, img, dx, dy, dw, dh, fy = .5){
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
   const s = Math.max(dw / iw, dh / ih), sw = dw / s, sh = dh / s;
   const sx = (iw - sw) / 2, sy = Math.max(0, Math.min(ih - sh, (ih - sh) * fy));
   x.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
 }
-const fillBg = (x, S, X, Y, w, h) => { if (Array.isArray(S.bg)) { const g = x.createLinearGradient(X, Y, X + w * .4, Y + h); g.addColorStop(0, S.bg[0]); g.addColorStop(1, S.bg[1]); x.fillStyle = g; } else x.fillStyle = S.bg; x.fillRect(X, Y, w, h); };
+export const fillBg = (x, S, X, Y, w, h) => { if (Array.isArray(S.bg)) { const g = x.createLinearGradient(X, Y, X + w * .4, Y + h); g.addColorStop(0, S.bg[0]); g.addColorStop(1, S.bg[1]); x.fillStyle = g; } else x.fillStyle = S.bg; x.fillRect(X, Y, w, h); };
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+export const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 // conserva los saltos entre párrafos (una cita puede abarcar varios) y limpia los espacios de cada uno
-const paras = s => String(s || '').split(/\n+/).map(clean).filter(Boolean).join('\n');
+export const paras = s => String(s || '').split(/\n+/).map(clean).filter(Boolean).join('\n');
 
 // o: { quote, title, sub, team, user, site, season, teamColor } · st: opciones · image: ImageBitmap | <img> | null
 export async function quoteCard(o, st, image){
