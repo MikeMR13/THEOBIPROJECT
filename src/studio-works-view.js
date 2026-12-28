@@ -61,6 +61,7 @@ export function createStudioWorkCard({chs,sched,prelaunchById=new Map(),prelaunc
               <details class="s2-more"><summary aria-label="Más acciones para ${esc(w.title)}">··· <span>Más acciones</span></summary>
                <div class="s2-more-content">
                  ${can('import') ? `<a class="btn ghost" href="${importWorkUrl(w.id)}">Importar volumen</a>` : ''}
+                 <button class="btn ghost" type="button" data-card-img="${w.id}">Crear imagen de la ficha</button>
                  ${announcement ? `<a class="btn ghost" href="/serie/${encodeURIComponent(w.slug)}">Ver primer vistazo ↗</a><button class="btn ghost" type="button" data-pre-copy="${esc(w.slug)}">Copiar enlace público</button>` : w.published ? `<a class="btn ghost" href="/serie/${encodeURIComponent(w.slug)}">Ver en el sitio ↗</a>` : '<span class="mono s2-private-note">Borrador sin ficha pública</span>'}
                  ${(can('edit')||can('publish')) && w.published ? `<button class="btn s2-feature-toggle" type="button" data-feature="${w.id}" aria-pressed="${featuredSeriesId===w.id}" aria-label="${featuredSeriesId===w.id ? 'Quitar recomendación de la obra del carrusel de Inicio' : 'Destacar esta obra en el carrusel de Inicio'}" title="${featuredSeriesId===w.id ? 'Quitar esta obra de la recomendación del equipo' : 'Destacar esta obra durante 7 días en el carrusel de Inicio'}"><span aria-hidden="true">${featuredSeriesId===w.id ? '★' : '☆'}</span><span>${featuredSeriesId===w.id ? 'Destacada · Quitar' : 'Destacar'}</span></button>` : ''}
                </div></details>
@@ -69,7 +70,7 @@ export function createStudioWorkCard({chs,sched,prelaunchById=new Map(),prelaunc
   return card;
 }
 
-export function bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,toast,works,newChapter,featuredSeriesId,copyPrelaunch}) {
+export function bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,toast,works,newChapter,featuredSeriesId,copyPrelaunch,workImage}) {
     const results = $('#s2-work-list');
     if (results) {
       const qs = key => $('#s2-work-' + key);
@@ -93,10 +94,12 @@ export function bindStudioWorksControls({app,$,state,chosen,card,list,busy,sb,T,
       }
       qs('att').onchange=e=>{state.attention=e.target.checked;renderResults();};
       results.addEventListener('click',e=>{
-        const btn=e.target.closest('[data-feature],[data-new],[data-pre-copy]');
+        const btn=e.target.closest('[data-feature],[data-new],[data-pre-copy],[data-card-img]');
         if(!btn)return;
         if(btn.dataset.preCopy){
           if (typeof copyPrelaunch === 'function') busy(btn, () => copyPrelaunch(btn.dataset.preCopy));
+        } else if(btn.dataset.cardImg){
+          if (typeof workImage === 'function') busy(btn, () => workImage(btn.dataset.cardImg));
         } else if(btn.dataset.feature){
           busy(btn,async()=>{
             const teamId=T.team.id,seriesId=btn.dataset.feature,next=featuredSeriesId===seriesId?null:seriesId;
