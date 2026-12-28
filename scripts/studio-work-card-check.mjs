@@ -65,7 +65,7 @@ try{
  const seen=new Set(),url=()=>img.src,change=async b=>{const u=url();b.click();await until(()=>url()!==u&&d.querySelector('.qc-busy').hidden,'redibujar '+b.textContent);};
  const {drawn}={drawn:async()=>{const t=await (await fetch(url())).arrayBuffer();return [...new Uint8Array(await crypto.subtle.digest('SHA-256',t))].join()}};
  const D=[...d.querySelectorAll('[data-k=design]')];check(D.length===${Object.keys(CARD_DESIGNS).length},'Seis diseños');
- for(const f of ['post','square','story','wide']){await change(d.querySelector('[data-v='+f+']'));for(const s of ['1','0']){await change(d.querySelector('[data-syn="'+s+'"]'));for(const b of D){await change(b);seen.add(await drawn());check(d.querySelector('#wc-err').textContent==='','Sin errores en '+b.dataset.v);}}}
+ for(const f of ['post','square','story','wide']){await change(d.querySelector('[data-v='+f+']'));for(const s of ['1','0']){await change(d.querySelector('[data-syn="'+s+'"]'));for(const b of D){fetch('/paso?'+encodeURIComponent([f,s,b.dataset.v]));await change(b);seen.add(await drawn());check(d.querySelector('#wc-err').textContent==='','Sin errores en '+b.dataset.v);}}}
  check(seen.size===D.length*8,'Cada combinación es distinta: '+seen.size);
  check(d.querySelector('#wc-synbox').hidden&&d.querySelector('#wc-cov').hidden,'Sin sinopsis no se pide su texto; Colección no pide portada');
  await change(d.querySelector('[data-syn="1"]'));await change(d.querySelector('[data-v=story]'));
@@ -93,11 +93,12 @@ try{
 }catch(e){out.dataset.qaStatus='fail';out.textContent='QA FAIL '+(e.stack||e);}
 fetch('/resultado',{method:'POST',body:out.textContent});
 </script></body></html>`;
-let report = () => {}, stop = async () => {};
+let step = 'sin abrir', report = () => {}, stop = async () => {};
 const server = createServer((q, r) => {
   const p = new URL(q.url, 'http://x').pathname;
   if (p === '/resultado') { let b = ''; q.on('data', x => b += x); q.on('end', () => { r.end(); report(b); }); return; }
-  if (p === '/') { r.setHeader('content-type', 'text/html; charset=utf-8'); return r.end(page); }
+  if (p === '/paso') { step = decodeURIComponent(q.url.split('?')[1] || ''); return r.end(); }
+  if (p === '/') { step = 'página servida'; r.setHeader('content-type', 'text/html; charset=utf-8'); return r.end(page); }
   const file = ['src', 'public'].map(d => d + p).find(f2 => !p.includes('..') && /\.(js|css|woff2)$/.test(p) && existsSync(f2));
   if (!file) { r.statusCode = 404; return r.end(); }
   r.setHeader('content-type', p.endsWith('.js') ? 'text/javascript' : p.endsWith('.css') ? 'text/css' : 'font/woff2'); r.end(readFileSync(file));
@@ -111,8 +112,9 @@ try {
     const result = await new Promise((ok, no) => {
       report = ok;
       const profile = mkdtempSync(join(tmpdir(), 'obi-card-'));
-      const p = spawn(bin, ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-background-networking', '--no-proxy-server', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=' + width + ',900', 'http://127.0.0.1:' + server.address().port + '/'], { stdio: 'ignore' });
-      const t = setTimeout(() => no(Error('Chromium no terminó')), 150000);
+      const p = spawn(bin, ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-background-networking', '--no-proxy-server', '--no-first-run', '--remote-debugging-port=0', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--user-data-dir=' + profile, '--window-size=' + width + ',900', 'http://127.0.0.1:' + server.address().port + '/'], { stdio: ['ignore', 'ignore', 'pipe'] });
+      let err = ''; p.stderr.on('data', x => { err = (err + x).slice(-600); });
+      const t = setTimeout(() => no(Error('Chromium no terminó. Último paso: ' + step + '\n' + err)), 150000);
       stop = () => new Promise(r => { clearTimeout(t); p.once('close', () => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} r(); }); p.kill('SIGKILL'); });
       p.on('error', no);
     }).finally(() => stop());
